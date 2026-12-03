@@ -1,0 +1,83 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: darbikhir-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-darbikhir}
+      POSTGRES_USER: ${DB_USERNAME:-darbikhir}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-darbikhir_dev}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - darbikhir_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-darbikhir} -d ${DB_NAME:-darbikhir}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3
+    container_name: darbikhir-keycloak
+    restart: unless-stopped
+    command:
+      - "start-dev"
+      - "--import-realm"
+    environment:
+      KC_DB: dev-file
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: "8080"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change_me_keycloak_admin}
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      - ./docker/keycloak/darbikhir-realm.json:/opt/keycloak/data/import/darbikhir-realm.json:ro
+      - darbikhir_kc_data:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\n\r\n' >&3 && grep -q '200' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  backend:
+    profiles: ["full-stack"]
+    build:
+      context: ./Darbikhir
+      dockerfile: Dockerfile
+    container_name: darbikhir-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8081
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-darbikhir}
+      DB_USERNAME: ${DB_USERNAME:-darbikhir}
+      DB_PASSWORD: ${DB_PASSWORD:-darbikhir_dev}
+      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/darbikhir
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/darbikhir/protocol/openid-connect/certs
+      KEYCLOAK_API_AUDIENCE: ${KEYCLOAK_API_AUDIENCE:-darbikhir-api}
+      KEYCLOAK_RESOURCE_CLIENT_ID: ${KEYCLOAK_RESOURCE_CLIENT_ID:-darbikhir-api}
+      KEYCLOAK_ENFORCE_AUDIENCE: "true"
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:8081,http://10.0.2.2:8081}
+    ports:
+      - "${SERVER_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+volumes:
+  darbikhir_pg_data:
+  darbikhir_kc_data:

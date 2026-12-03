@@ -1,0 +1,290 @@
+# DarBikhir — Authentication Prototype Backend
+
+Academic MVP authentication prototype for **DarBikhir**, a Moroccan real estate platform, implemented as a **Spring Boot modular monolith** acting as an **OAuth2 Resource Server** backed by **Keycloak (OIDC + JWT)** and **PostgreSQL**.
+
+---
+
+## 1. Architecture Overview
+
+- **Identity Provider**: Keycloak (`darbikhir` realm) handles user registration, login, password reset / account recovery, logout, and JWT issuance.
+- **Flutter Client**: Public OIDC client (`darbikhir-mobile`) authenticating via **Authorization Code Flow + PKCE (S256)** without storing any client secret.
+- **Spring Boot Resource Server**: Validates JWT signatures, issuer (`iss`), expiration (`exp`), not-before (`nbf`), and intended API audience (`aud = darbikhir-api`), maps Keycloak roles into Spring Security authorities, and stores/reconciles business profiles in PostgreSQL.
+- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`) and Hibernate schema validation (`ddl-auto: validate`).
+
+```mermaid
+flowchart LR
+    Flutter["Flutter App\n(darbikhir-mobile, PKCE S256)"] -->|"1. Auth Code + PKCE\nRegister / Login / Reset / Logout"| KC["Keycloak\nRealm: darbikhir"]
+    KC -->|"2. Access Token (JWT)\naud=darbikhir-api, roles"| Flutter
+    Flutter -->|"3. GET /api/v1/users/me\nAuthorization: Bearer <token>"| API["Spring Boot Backend\nOAuth2 Resource Server"]
+    API -->|"4. Validate JWKS\n(sig, iss, exp, nbf, aud)"| KC
+    API -->|"5. Read / Provision Profile\n(Flyway + JPA)"| DB[("PostgreSQL\ndarbikhir")]
+```
+
+---
+
+## 2. Project Structure
+
+```text
+DarBikhir/
+├── docker-compose.yml                      # PostgreSQL + Keycloak (+ optional full-stack backend)
+├── .env.example                            # Environment variable template (do not commit .env)
+├── docker/
+│   └── keycloak/
+│       └── darbikhir-realm.json            # Realm import: roles, darbikhir-mobile (PKCE), darbikhir-api
+├── README.md
+└── Darbikhir/                              # Spring Boot 4.2.0 / Java 21 Maven project
+    ├── Dockerfile
+    ├── pom.xml
+    └── src/
+        ├── main/
+        │   ├── java/com/darbikhir/
+        │   │   ├── DarbikhirApplication.java
+        │   │   ├── config/                 # AppProperties, OpenApiConfig
+        │   │   ├── security/               # SecurityConfig, KeycloakJwtAuthenticationConverter, AudienceValidator, 401/403 handlers
+        │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse
+        │   │   └── user/                   # User entity, repository, service, UserController, AdminUserController
+        │   └── resources/
+        │       ├── application.yml
+        │       └── db/migration/
+        │           └── V1__init_users.sql
+        └── test/
+            ├── java/com/darbikhir/         # JwtSecurityTests, UserControllerIntegrationTests, TestJwtSupport
+            └── resources/application-test.yml
+```
+
+> **Note on unfinished Phase 2 files**: Draft listing/storage files under `src/main/java/com/darbikhir/listing/` and `src/main/java/com/darbikhir/common/storage/` are preserved untouched on disk and isolated via `maven-compiler-plugin` `<excludes>` in `Darbikhir/pom.xml` plus explicit `@EntityScan("com.darbikhir.user")` and `@EnableJpaRepositories("com.darbikhir.user")` in `DarbikhirApplication.java` so the authentication prototype compiles and starts cleanly on its own.
+
+---
+
+## 3. Prerequisites
+
+- **Java 21** (JDK 21)
+- **Maven** (or the included `./mvnw` / `mvnw.cmd` inside `Darbikhir/`)
+- **Docker** and **Docker Compose**
+
+---
+
+## 4. Environment Configuration
+
+Copy `.env.example` to `.env` at the repository root and set strong development passwords:
+
+```bash
+cp .env.example .env
+```
+
+Key variables (all configurable via environment variables; never commit `.env`):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DB_URL` | `jdbc:postgresql://localhost:5432/darbikhir` | PostgreSQL JDBC URL |
+| `DB_USERNAME` | `darbikhir` | PostgreSQL user |
+| `DB_PASSWORD` | `darbikhir_dev` | PostgreSQL password |
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8080/realms/darbikhir` | Expected `iss` claim |
+| `KEYCLOAK_JWK_SET_URI` | `http://localhost:8080/realms/darbikhir/protocol/openid-connect/certs` | JWKS endpoint |
+| `KEYCLOAK_API_AUDIENCE` | `darbikhir-api` | Required `aud` claim |
+| `KEYCLOAK_RESOURCE_CLIENT_ID` | `darbikhir-api` | Client ID for `resource_access` role mapping |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:8081,http://10.0.2.2:8081` | Allowed dev origins |
+
+---
+
+## 5. Starting PostgreSQL and Keycloak (Docker Compose)
+
+From the root `DarBikhir/` directory:
+
+```bash
+docker compose up -d
+```
+
+Check container status and logs:
+
+```bash
+docker compose ps
+docker compose logs -f keycloak postgres
+```
+
+- **PostgreSQL** runs on `localhost:5432` (database `darbikhir`).
+- **Keycloak** runs on `http://localhost:8080` and automatically imports `docker/keycloak/darbikhir-realm.json`:
+  - Realm: `darbikhir`
+  - Registration enabled (`registrationAllowed: true`)
+  - Password reset / account recovery enabled (`resetPasswordAllowed: true`)
+  - Realm roles: `USER`, `OWNER`, `SEMSAR`, `ADMIN` (default role for self-registration: `USER`)
+  - Client `darbikhir-mobile`: Public client, **PKCE `S256`**, includes an `oidc-audience-mapper` adding `darbikhir-api` to the access token `aud` claim
+  - Client `darbikhir-api`: Bearer-only API audience identifier
+
+To also run the Spring Boot backend inside Docker:
+
+```bash
+docker compose --profile full-stack up -d --build
+```
+
+In `full-stack` mode, `backend` keeps `KEYCLOAK_ISSUER_URI=http://localhost:8080/realms/darbikhir` (matching tokens issued by Keycloak) while fetching keys internally via `KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/darbikhir/protocol/openid-connect/certs`, preserving full issuer and audience validation.
+
+---
+
+## 6. Creating Test Users and Assigning Roles in Keycloak
+
+No user passwords are stored in the realm export or repository. Create test users via the **Keycloak Admin Console** (`http://localhost:8080`, sign in with `KEYCLOAK_ADMIN_USERNAME` / `KEYCLOAK_ADMIN_PASSWORD` from `.env`):
+
+1. Switch to the **darbikhir** realm (top-left dropdown).
+2. Go to **Users -> Add user**:
+   - Enter username, email, first name, last name, and enable **Email verified**.
+   - Click **Create**.
+3. Open the **Credentials** tab -> **Set password** (toggle **Temporary** off for dev convenience).
+4. Open the **Role mapping** tab -> **Assign role** -> filter by **Filter by realm roles** -> select `USER`, `OWNER`, `SEMSAR`, or `ADMIN` and click **Assign**.
+
+Or via `kcadm.sh` inside the running `darbikhir-keycloak` container:
+
+```bash
+docker exec -it darbikhir-keycloak /opt/keycloak/bin/kcadm.sh config credentials \
+  --server http://localhost:8080 --realm master --user admin --password "$KEYCLOAK_ADMIN_PASSWORD"
+
+docker exec -it darbikhir-keycloak /opt/keycloak/bin/kcadm.sh create users -r darbikhir \
+  -s username=testuser -s email=user@darbikhir.local -s firstName=Test -s lastName=User -s enabled=true -s emailVerified=true
+
+docker exec -it darbikhir-keycloak /opt/keycloak/bin/kcadm.sh set-password -r darbikhir \
+  --username testuser --new-password "<DEV_PASSWORD>"
+
+docker exec -it darbikhir-keycloak /opt/keycloak/bin/kcadm.sh add-roles -r darbikhir \
+  --uusername testuser --rolename USER
+```
+
+---
+
+## 7. Running Spring Boot Locally (IntelliJ IDEA or Maven)
+
+Ensure PostgreSQL and Keycloak are running (`docker compose up -d`), then:
+
+- **IntelliJ IDEA**: Run `com.darbikhir.DarbikhirApplication` (working directory `Darbikhir/`).
+- **Maven**:
+
+```bash
+cd Darbikhir
+./mvnw spring-boot:run
+```
+
+On Windows PowerShell:
+
+```powershell
+cd Darbikhir
+.\mvnw.cmd spring-boot:run
+```
+
+Spring Boot starts on `http://localhost:8081` and runs Flyway `V1__init_users.sql` automatically.
+
+---
+
+## 8. Swagger UI & Health Endpoints
+
+- **Swagger UI**: `http://localhost:8081/swagger-ui.html`
+- **OpenAPI JSON**: `http://localhost:8081/v3/api-docs`
+- **Actuator Health**: `http://localhost:8081/actuator/health`
+- **Actuator Info**: `http://localhost:8081/actuator/info`
+
+Click **Authorize** in Swagger UI and paste `Bearer <ACCESS_TOKEN>` (or just `<ACCESS_TOKEN>` in the `bearerAuth` dialog).
+
+---
+
+## 9. API Endpoints & Role Permissions
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/users/me` | Authenticated (`USER`, `OWNER`, `SEMSAR`, `ADMIN`) | Validates JWT, provisions/reconciles profile in PostgreSQL, returns profile & roles |
+| `PUT` | `/api/v1/users/me` | Authenticated (`ACTIVE` user) | Updates `fullName`, `phone`, `city` (cannot alter `keycloakId`, `roles`, or `status`) |
+| `GET` | `/api/v1/users/{id}/public-profile` | Public | Returns non-sensitive public profile (`id`, `fullName`, `city`, `createdAt`) |
+| `GET` | `/api/v1/admin/users` | `ROLE_ADMIN` only | Paginated list of platform users (`403` for `USER`, `OWNER`, `SEMSAR`) |
+| `PATCH` | `/api/v1/admin/users/{id}/status` | `ROLE_ADMIN` only | Suspend (`SUSPENDED`) or reactivate (`ACTIVE`) a user account |
+
+---
+
+## 10. Testing Authentication with `curl`
+
+1. Obtain an access token for a test user created in Keycloak:
+
+```bash
+TOKEN=$(curl -s -X POST "http://localhost:8080/realms/darbikhir/protocol/openid-connect/token" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "client_id=darbikhir-mobile" \
+  -d "grant_type=password" \
+  -d "username=testuser" \
+  -d "password=<DEV_PASSWORD>" | jq -r '.access_token')
+```
+
+2. Call `/api/v1/users/me` without a token (expects `401`):
+
+```bash
+curl -i http://localhost:8081/api/v1/users/me
+```
+
+3. Call `/api/v1/users/me` with the token (expects `200` and persists the user in PostgreSQL):
+
+```bash
+curl -i http://localhost:8081/api/v1/users/me \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+4. Call `/api/v1/admin/users` as a `USER` (expects `403`):
+
+```bash
+curl -i http://localhost:8081/api/v1/admin/users \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## 11. Flutter Integration Contract (Authorization Code + PKCE S256)
+
+Flutter must authenticate directly with Keycloak using **Authorization Code Flow + PKCE (`S256`)** (for example via `flutter_appauth` or `openid_client`). Never store a client secret in Flutter.
+
+### OIDC Client Settings
+- **Issuer**: `http://localhost:8080/realms/darbikhir` (or matching host URL)
+- **Discovery URL**: `<ISSUER>/.well-known/openid-configuration`
+- **Client ID**: `darbikhir-mobile`
+- **Redirect URI**: `com.darbikhir.app://login-callback`
+- **Post-Logout Redirect URI**: `com.darbikhir.app://logout-callback`
+- **Scopes**: `openid`, `profile`, `email`
+- **Code Challenge Method**: `S256`
+
+### Base URLs by Environment
+
+| Environment | Backend Base URL | Keycloak Base URL | Notes |
+|---|---|---|---|
+| **Local Desktop / Web** | `http://localhost:8081` | `http://localhost:8080` | Works directly with `KC_HOSTNAME=localhost` |
+| **Android Emulator** | `http://10.0.2.2:8081` | `http://10.0.2.2:8080` | Add `10.0.2.2` port-forwarding (`adb reverse tcp:8080 tcp:8080` & `adb reverse tcp:8081 tcp:8081`) so the emulator can use `http://localhost:8080` and match Keycloak's `iss=http://localhost:8080/realms/darbikhir` |
+| **Physical Android Device** | `http://<LAN_IP>:8081` | `http://<LAN_IP>:8080` | Set `KC_HOSTNAME=<LAN_IP>` and `KEYCLOAK_ISSUER_URI=http://<LAN_IP>:8080/realms/darbikhir` (or use `adb reverse` over USB) |
+| **Docker Network** | `http://backend:8081` | `http://keycloak:8080` | Backend keeps `KEYCLOAK_ISSUER_URI=http://localhost:8080/realms/darbikhir` and uses `KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/darbikhir/protocol/openid-connect/certs` |
+
+### Calling the Backend from Flutter
+
+```http
+GET /api/v1/users/me HTTP/1.1
+Authorization: Bearer <ACCESS_TOKEN>
+Accept: application/json
+```
+
+Example `200 OK` response:
+
+```json
+{
+  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "keycloakId": "a1b2c3d4-...",
+  "fullName": "Amina El Fassi",
+  "email": "amina@darbikhir.ma",
+  "phone": null,
+  "city": null,
+  "status": "ACTIVE",
+  "roles": ["USER"],
+  "createdAt": "2026-12-03T21:50:00Z",
+  "updatedAt": "2026-12-03T21:50:00Z"
+}
+```
+
+---
+
+## 12. Running Automated Tests
+
+```powershell
+cd Darbikhir
+.\mvnw.cmd test
+```
+
+The test suite uses `application-test.yml` (H2 in PostgreSQL mode + Flyway `V1__init_users.sql` + Hibernate `ddl-auto: validate`) and real RSA-signed JWTs (`TestJwtSupport`) enforcing signature, issuer, expiration, not-before, and audience validation.
