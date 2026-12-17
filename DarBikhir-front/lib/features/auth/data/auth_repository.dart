@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/errors/app_exception.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_token_storage.dart';
@@ -16,6 +18,7 @@ class AuthRepository {
   final AuthService _authService;
   final TokenStorage _tokenStorage;
   final ApiClient Function() _apiClientProvider;
+  Completer<String?>? _refreshCompleter;
 
   Future<UserProfile?> restoreSession() async {
     final stored = await _tokenStorage.readTokens();
@@ -26,7 +29,6 @@ class AuthRepository {
     if (stored.isAccessTokenExpired) {
       final refreshed = await refreshSession();
       if (refreshed == null) {
-        await _tokenStorage.clearTokens();
         return null;
       }
     }
@@ -65,6 +67,29 @@ class AuthRepository {
   }
 
   Future<String?> refreshSession() async {
+    final existing = _refreshCompleter;
+    if (existing != null) {
+      return existing.future;
+    }
+
+    final completer = Completer<String?>();
+    _refreshCompleter = completer;
+
+    try {
+      final accessToken = await _performRefresh();
+      completer.complete(accessToken);
+      return accessToken;
+    } catch (e, st) {
+      completer.completeError(e, st);
+      rethrow;
+    } finally {
+      if (identical(_refreshCompleter, completer)) {
+        _refreshCompleter = null;
+      }
+    }
+  }
+
+  Future<String?> _performRefresh() async {
     final stored = await _tokenStorage.readTokens();
     final refreshToken = stored?.refreshToken;
     if (refreshToken == null || refreshToken.isEmpty) {
@@ -75,14 +100,31 @@ class AuthRepository {
       final updated = await _authService.refresh(refreshToken);
       await _tokenStorage.saveTokens(updated);
       return updated.accessToken;
-    } on AppException {
-      await _tokenStorage.clearTokens();
-      return null;
+    } on AppException catch (e) {
+      if (e.type == AppErrorType.unauthorized) {
+        await _tokenStorage.clearTokens();
+        return null;
+      }
+      // Keep stored tokens on transient network/timeout/availability errors.
+      rethrow;
     }
   }
 
   Future<UserProfile> fetchCurrentUser() async {
     final json = await _apiClientProvider().getJson('/api/v1/users/me');
+    return UserProfile.fromJson(json);
+  }
+
+  Future<UserProfile> updateProfile({
+    required String fullName,
+    String? phone,
+    String? city,
+  }) async {
+    final json = await _apiClientProvider().putJson('/api/v1/users/me', {
+      'fullName': fullName.trim(),
+      'phone': phone?.trim() ?? '',
+      'city': city?.trim() ?? '',
+    });
     return UserProfile.fromJson(json);
   }
 

@@ -68,19 +68,30 @@ class ApiClient {
     if (statusCode == 401 &&
         !alreadyRetried &&
         _isTargetBackendOrigin(err.requestOptions.uri)) {
-      final refreshedAccessToken = await _onRefreshToken();
-      if (refreshedAccessToken != null && refreshedAccessToken.isNotEmpty) {
-        final retryOptions = err.requestOptions;
-        retryOptions.extra[_retriedKey] = true;
-        retryOptions.headers['Authorization'] = 'Bearer $refreshedAccessToken';
-        try {
-          final response = await _dio.fetch<dynamic>(retryOptions);
-          handler.resolve(response);
-          return;
-        } on DioException catch (retryErr) {
-          handler.next(retryErr);
-          return;
+      try {
+        final refreshedAccessToken = await _onRefreshToken();
+        if (refreshedAccessToken != null && refreshedAccessToken.isNotEmpty) {
+          final retryOptions = err.requestOptions;
+          retryOptions.extra[_retriedKey] = true;
+          retryOptions.headers['Authorization'] = 'Bearer $refreshedAccessToken';
+          try {
+            final response = await _dio.fetch<dynamic>(retryOptions);
+            handler.resolve(response);
+            return;
+          } on DioException catch (retryErr) {
+            handler.next(retryErr);
+            return;
+          }
         }
+      } on AppException catch (appError) {
+        handler.reject(
+          DioException(
+            requestOptions: err.requestOptions,
+            error: appError,
+            type: DioExceptionType.unknown,
+          ),
+        );
+        return;
       }
     }
     handler.next(err);
@@ -102,25 +113,51 @@ class ApiClient {
   Future<Map<String, dynamic>> getJson(String path) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(path);
-      final data = response.data;
-      if (data == null) {
-        throw AppException.backendUnavailable(
-          'Réponse vide reçue depuis le serveur.',
-        );
-      }
-      return data;
+      return _requireJsonBody(response);
     } on DioException catch (e) {
       throw _mapDioException(e);
     }
   }
 
+  Future<Map<String, dynamic>> putJson(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final response = await _dio.put<Map<String, dynamic>>(path, data: body);
+      return _requireJsonBody(response);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  Map<String, dynamic> _requireJsonBody(Response<Map<String, dynamic>> response) {
+    final data = response.data;
+    if (data == null) {
+      throw AppException.backendUnavailable(
+        'Réponse vide reçue depuis le serveur.',
+      );
+    }
+    return data;
+  }
+
   AppException _mapDioException(DioException e) {
+    final underlyingError = e.error;
+    if (underlyingError is AppException) {
+      return underlyingError;
+    }
     final status = e.response?.statusCode;
     if (status == 401) {
       return AppException.unauthorized();
     }
     if (status == 403) {
       return AppException.forbidden();
+    }
+    if (status == 400 || status == 422) {
+      final serverMessage = _extractErrorMessage(e.response?.data);
+      return AppException.unknown(
+        serverMessage ?? 'Les données saisies sont invalides.',
+      );
     }
     if (status != null && status >= 500) {
       return AppException.backendUnavailable();
@@ -142,5 +179,20 @@ class ApiClient {
       case DioExceptionType.unknown:
         return AppException.network();
     }
+  }
+
+  String? _extractErrorMessage(dynamic data) {
+    if (data is! Map<String, dynamic>) {
+      return null;
+    }
+    final details = data['details'];
+    if (details is List && details.isNotEmpty) {
+      return details.map((e) => e.toString()).join(', ');
+    }
+    final message = data['message']?.toString();
+    if (message != null && message.trim().isNotEmpty) {
+      return message.trim();
+    }
+    return null;
   }
 }
