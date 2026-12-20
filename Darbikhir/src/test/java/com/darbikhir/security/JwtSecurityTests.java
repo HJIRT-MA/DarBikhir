@@ -2,10 +2,13 @@ package com.darbikhir.security;
 
 import com.darbikhir.support.TestJwtSupport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -23,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(TestJwtSupport.class)
+@ExtendWith(OutputCaptureExtension.class)
 class JwtSecurityTests {
 
     @Autowired
@@ -146,5 +150,22 @@ class JwtSecurityTests {
                 .andExpect(status().isOk());
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void auditLogsRecordDeniedRequestsWithoutLeakingTokens(CapturedOutput output) throws Exception {
+        String token = TestJwtSupport.createToken("kc-audit-user", "audit@darbikhir.ma", "Audit User", List.of("USER"));
+
+        mockMvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/admin/users")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+
+        String logs = output.getOut();
+        org.assertj.core.api.Assertions.assertThat(logs)
+                .contains("SECURITY_AUDIT event=UNAUTHORIZED method=GET path=/api/v1/users/me")
+                .contains("SECURITY_AUDIT event=FORBIDDEN")
+                .doesNotContain(token);
     }
 }

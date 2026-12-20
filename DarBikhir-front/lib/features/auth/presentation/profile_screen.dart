@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../../app/theme.dart';
 import '../../../shared/widgets/error_message.dart';
+import '../../../shared/widgets/primary_button.dart';
 import '../models/user_profile.dart';
 import 'auth_controller.dart';
 
@@ -53,6 +56,31 @@ class ProfileScreen extends StatelessWidget {
                         const SizedBox(height: 16),
                         _DetailsCard(profile: profile, theme: theme),
                         const SizedBox(height: 24),
+                        PrimaryButton(
+                          label: 'Modifier le profil',
+                          icon: Icons.edit_outlined,
+                          isLoading: false,
+                          onPressed: state.isBusy || profile.isSuspended
+                              ? null
+                              : () => _openEditSheet(context, profile),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: state.isBusy
+                              ? null
+                              : () => context.go(AppRoutes.publicProfile),
+                          icon: const Icon(Icons.public_outlined),
+                          label: const Text('Voir mon profil public'),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: state.isBusy
+                              ? null
+                              : () => context.go(AppRoutes.session),
+                          icon: const Icon(Icons.verified_user_outlined),
+                          label: const Text('Session & Accès'),
+                        ),
+                        const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: state.isBusy ? null : controller.logout,
                           icon: state.isBusy
@@ -71,6 +99,31 @@ class ProfileScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _openEditSheet(BuildContext context, UserProfile profile) async {
+    final updated = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: DarBikhirColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => _EditProfileSheet(
+        controller: controller,
+        profile: profile,
+      ),
+    );
+
+    if (updated == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profil mis à jour avec succès.'),
+          backgroundColor: DarBikhirColors.primaryGreen,
+        ),
+      );
+    }
   }
 }
 
@@ -241,22 +294,22 @@ class _DetailsCard extends StatelessWidget {
               label: 'Statut du compte',
               value: profile.statusLabel,
             ),
-            if (profile.city?.isNotEmpty == true) ...[
-              const Divider(height: 20),
-              _InfoRow(
-                icon: Icons.location_city_outlined,
-                label: 'Ville',
-                value: profile.city!,
-              ),
-            ],
-            if (profile.phone?.isNotEmpty == true) ...[
-              const Divider(height: 20),
-              _InfoRow(
-                icon: Icons.phone_outlined,
-                label: 'Téléphone',
-                value: profile.phone!,
-              ),
-            ],
+            const Divider(height: 20),
+            _InfoRow(
+              icon: Icons.location_city_outlined,
+              label: 'Ville',
+              value: profile.city?.isNotEmpty == true
+                  ? profile.city!
+                  : 'Non renseignée',
+            ),
+            const Divider(height: 20),
+            _InfoRow(
+              icon: Icons.phone_outlined,
+              label: 'Téléphone',
+              value: profile.phone?.isNotEmpty == true
+                  ? profile.phone!
+                  : 'Non renseigné',
+            ),
           ],
         ),
       ),
@@ -305,6 +358,174 @@ class _InfoRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _EditProfileSheet extends StatefulWidget {
+  const _EditProfileSheet({
+    required this.controller,
+    required this.profile,
+  });
+
+  final AuthController controller;
+  final UserProfile profile;
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  static final _phoneRegex = RegExp(r'^[+0-9 ()-]{6,32}$');
+
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _fullNameController;
+  late final TextEditingController _cityController;
+  late final TextEditingController _phoneController;
+  bool _submitting = false;
+  String? _submitError;
+
+  @override
+  void initState() {
+    super.initState();
+    _fullNameController = TextEditingController(text: widget.profile.fullName);
+    _cityController = TextEditingController(text: widget.profile.city ?? '');
+    _phoneController = TextEditingController(text: widget.profile.phone ?? '');
+  }
+
+  @override
+  void dispose() {
+    _fullNameController.dispose();
+    _cityController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() || _submitting) {
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _submitError = null;
+    });
+    final ok = await widget.controller.updateProfile(
+      fullName: _fullNameController.text,
+      city: _cityController.text,
+      phone: _phoneController.text,
+    );
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    if (!widget.controller.state.isAuthenticated) {
+      Navigator.of(context).pop(false);
+      return;
+    }
+    final err = widget.controller.state.errorMessage;
+    widget.controller.clearError();
+    setState(() {
+      _submitting = false;
+      _submitError = err ?? 'Impossible de mettre à jour le profil.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Modifier mon profil',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: DarBikhirColors.darkGreen,
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (_submitError != null) ...[
+                ErrorMessage(
+                  message: _submitError!,
+                  onDismiss: () => setState(() => _submitError = null),
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextFormField(
+                controller: _fullNameController,
+                enabled: !_submitting,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Nom complet',
+                  prefixIcon: Icon(Icons.person_outline_rounded),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  final trimmed = value?.trim() ?? '';
+                  if (trimmed.length < 2 || trimmed.length > 150) {
+                    return 'Le nom complet doit contenir entre 2 et 150 caractères.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _cityController,
+                enabled: !_submitting,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Ville',
+                  hintText: 'Ex : Casablanca, Rabat, Marrakech',
+                  prefixIcon: Icon(Icons.location_city_outlined),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if ((value?.trim().length ?? 0) > 100) {
+                    return 'La ville ne doit pas dépasser 100 caractères.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phoneController,
+                enabled: !_submitting,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(
+                  labelText: 'Téléphone',
+                  hintText: '+212 6 00 00 00 00',
+                  prefixIcon: Icon(Icons.phone_outlined),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  final trimmed = value?.trim() ?? '';
+                  if (trimmed.isNotEmpty && !_phoneRegex.hasMatch(trimmed)) {
+                    return 'Format de téléphone invalide (6 à 32 caractères).';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 20),
+              PrimaryButton(
+                label: 'Enregistrer',
+                icon: Icons.check_rounded,
+                isLoading: _submitting,
+                onPressed: _submit,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -18,20 +18,31 @@ class AppConfig {
       'KEYCLOAK_CLIENT_ID',
       defaultValue: 'darbikhir-mobile',
     );
-    const redirectUri = String.fromEnvironment(
+    const redirectUriEnv = String.fromEnvironment(
       'KEYCLOAK_REDIRECT_URI',
-      defaultValue: 'com.darbikhir.app://login-callback',
+      defaultValue: '',
     );
-    const postLogoutUri = String.fromEnvironment(
+    const postLogoutUriEnv = String.fromEnvironment(
       'KEYCLOAK_POST_LOGOUT_REDIRECT_URI',
-      defaultValue: 'com.darbikhir.app://logout-callback',
+      defaultValue: '',
     );
-    const apiBaseUrl = String.fromEnvironment(
+    const apiBaseUrlEnv = String.fromEnvironment(
       'API_BASE_URL',
-      defaultValue: 'http://10.0.2.2:8081',
+      defaultValue: '',
     );
 
-    return const AppConfig(
+    final defaultWebOrigin = kIsWeb ? Uri.base.origin : '';
+    final redirectUri = redirectUriEnv.isNotEmpty
+        ? redirectUriEnv
+        : (kIsWeb ? defaultWebOrigin : 'com.darbikhir.app://login-callback');
+    final postLogoutUri = postLogoutUriEnv.isNotEmpty
+        ? postLogoutUriEnv
+        : (kIsWeb ? defaultWebOrigin : 'com.darbikhir.app://logout-callback');
+    final apiBaseUrl = apiBaseUrlEnv.isNotEmpty
+        ? apiBaseUrlEnv
+        : (kIsWeb ? 'http://localhost:8081' : 'http://10.0.2.2:8081');
+
+    return AppConfig(
       keycloakIssuer: issuer,
       keycloakClientId: clientId,
       keycloakRedirectUri: redirectUri,

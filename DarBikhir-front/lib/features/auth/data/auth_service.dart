@@ -6,6 +6,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/storage/secure_token_storage.dart';
 
 abstract interface class AuthService {
+  Future<TokenBundle?> completePendingAuth();
   Future<TokenBundle> login();
   Future<TokenBundle> register();
   Future<TokenBundle> refresh(String refreshToken);
@@ -14,13 +15,15 @@ abstract interface class AuthService {
 
 class AppAuthService implements AuthService {
   AppAuthService({
-    required AppConfig config,
+    required this._config,
     FlutterAppAuth? appAuth,
-  })  : _config = config,
-        _appAuth = appAuth ?? const FlutterAppAuth();
+  }) : _appAuth = appAuth ?? const FlutterAppAuth();
 
   final AppConfig _config;
   final FlutterAppAuth _appAuth;
+
+  @override
+  Future<TokenBundle?> completePendingAuth() async => null;
 
   @override
   Future<TokenBundle> login() => _authorizeAndExchange();
@@ -49,6 +52,12 @@ class AppAuthService implements AuthService {
       throw AppException.cancelled();
     } on FlutterAppAuthPlatformException catch (e) {
       throw _mapPlatformError(e);
+    } on MissingPluginException {
+      throw _unsupportedPlatformError();
+    } on UnimplementedError {
+      throw _unsupportedPlatformError();
+    } on UnsupportedError {
+      throw _unsupportedPlatformError();
     } on PlatformException catch (e) {
       throw _mapGenericPlatformException(e);
     }
@@ -93,10 +102,19 @@ class AppAuthService implements AuthService {
       // Local state is already cleared; ignore user closing logout browser tab.
     } on FlutterAppAuthPlatformException {
       // Best-effort RP-initiated logout; local credentials are already cleared.
+    } on MissingPluginException {
+      // Best-effort logout when running on unsupported desktop/web platforms.
+    } on UnimplementedError {
+      // Best-effort logout when running on unsupported desktop/web platforms.
     } on PlatformException {
       // Ignore platform errors during best-effort end-session.
     }
   }
+
+  AppException _unsupportedPlatformError() => AppException.configuration(
+        'L’authentification Keycloak PKCE est uniquement supportée sur mobile (Android / iOS). '
+        'Lancez l’application sur un émulateur ou appareil Android.',
+      );
 
   TokenBundle _toTokenBundle(
     TokenResponse response, {

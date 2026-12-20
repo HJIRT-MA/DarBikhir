@@ -3,10 +3,11 @@ import 'package:flutter/foundation.dart';
 import '../../../core/errors/app_exception.dart';
 import '../data/auth_repository.dart';
 import '../models/auth_state.dart';
+import '../models/public_user_profile.dart';
+import '../models/user_profile.dart';
 
 class AuthController extends ChangeNotifier {
-  AuthController({required AuthRepository repository})
-      : _repository = repository;
+  AuthController({required this._repository});
 
   final AuthRepository _repository;
   AuthState _state = const AuthState.initial();
@@ -136,6 +137,56 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  Future<bool> updateProfile({
+    required String fullName,
+    String? phone,
+    String? city,
+  }) async {
+    if (_state.isBusy || !_state.isAuthenticated) return false;
+
+    _updateState(_state.copyWith(
+      isBusy: true,
+      clearError: true,
+      isForbidden: false,
+    ));
+
+    try {
+      final updated = await _repository.updateProfile(
+        fullName: fullName,
+        phone: phone,
+        city: city,
+      );
+      _updateState(AuthState(
+        status: AuthStatus.authenticated,
+        profile: updated,
+        isBusy: false,
+      ));
+      return true;
+    } on AppException catch (e) {
+      if (e.type == AppErrorType.unauthorized) {
+        await _repository.logout();
+        _updateState(AuthState(
+          status: AuthStatus.unauthenticated,
+          errorMessage: e.message,
+          isBusy: false,
+        ));
+      } else {
+        _updateState(_state.copyWith(
+          errorMessage: e.message,
+          isBusy: false,
+          isForbidden: e.type == AppErrorType.forbidden,
+        ));
+      }
+      return false;
+    } catch (_) {
+      _updateState(_state.copyWith(
+        errorMessage: 'Impossible de mettre à jour le profil.',
+        isBusy: false,
+      ));
+      return false;
+    }
+  }
+
   Future<void> logout() async {
     if (_state.isBusy) return;
 
@@ -152,6 +203,30 @@ class AuthController extends ChangeNotifier {
         status: AuthStatus.unauthenticated,
         isBusy: false,
       ));
+    }
+  }
+
+  Future<PublicUserProfile> fetchOwnPublicProfile() async {
+    final userId = _state.profile?.id;
+    if (userId == null || userId.isEmpty) {
+      throw AppException.unauthorized();
+    }
+    return _repository.fetchPublicProfile(userId);
+  }
+
+  Future<List<UserProfile>> fetchAdminUsers() async {
+    try {
+      return await _repository.fetchAdminUsers();
+    } on AppException catch (e) {
+      if (e.type == AppErrorType.unauthorized) {
+        await _repository.logout();
+        _updateState(AuthState(
+          status: AuthStatus.unauthenticated,
+          errorMessage: e.message,
+          isBusy: false,
+        ));
+      }
+      rethrow;
     }
   }
 
