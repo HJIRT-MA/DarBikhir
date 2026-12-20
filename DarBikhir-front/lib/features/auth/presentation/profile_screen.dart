@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../../app/theme.dart';
 import '../../../shared/widgets/error_message.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -61,6 +63,22 @@ class ProfileScreen extends StatelessWidget {
                           onPressed: state.isBusy || profile.isSuspended
                               ? null
                               : () => _openEditSheet(context, profile),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: state.isBusy
+                              ? null
+                              : () => context.go(AppRoutes.publicProfile),
+                          icon: const Icon(Icons.public_outlined),
+                          label: const Text('Voir mon profil public'),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: state.isBusy
+                              ? null
+                              : () => context.go(AppRoutes.session),
+                          icon: const Icon(Icons.verified_user_outlined),
+                          label: const Text('Session & Accès'),
                         ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(

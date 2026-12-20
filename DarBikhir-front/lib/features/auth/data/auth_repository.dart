@@ -3,6 +3,7 @@ import 'dart:async';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_token_storage.dart';
+import '../models/public_user_profile.dart';
 import '../models/user_profile.dart';
 import 'auth_service.dart';
 
@@ -19,6 +20,17 @@ class AuthRepository {
   Completer<String?>? _refreshCompleter;
 
   Future<UserProfile?> restoreSession() async {
+    final callbackTokens = await _authService.completePendingAuth();
+    if (callbackTokens != null) {
+      await _tokenStorage.saveTokens(callbackTokens);
+      try {
+        return await fetchCurrentUser();
+      } catch (e) {
+        await _tokenStorage.clearTokens();
+        rethrow;
+      }
+    }
+
     final stored = await _tokenStorage.readTokens();
     if (stored == null) {
       return null;
@@ -126,6 +138,24 @@ class AuthRepository {
       'city': city?.trim() ?? '',
     });
     return UserProfile.fromJson(json);
+  }
+
+  Future<PublicUserProfile> fetchPublicProfile(String userId) async {
+    final json =
+        await _apiClientProvider().getJson('/api/v1/users/$userId/public-profile');
+    return PublicUserProfile.fromJson(json);
+  }
+
+  Future<List<UserProfile>> fetchAdminUsers() async {
+    final json = await _apiClientProvider().getJson('/api/v1/admin/users');
+    final content = json['content'];
+    if (content is! List) {
+      return const [];
+    }
+    return content
+        .whereType<Map<String, dynamic>>()
+        .map(UserProfile.fromJson)
+        .toList(growable: false);
   }
 
   Future<void> logout() async {

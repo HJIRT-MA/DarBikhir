@@ -5,7 +5,7 @@ import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/secure_token_storage.dart';
 import '../features/auth/data/auth_repository.dart';
-import '../features/auth/data/auth_service.dart';
+import '../features/auth/data/auth_service_factory.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -45,7 +45,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
   AuthController _buildDefaultController() {
     final config = AppConfig.fromEnvironment()..validate();
     final tokenStorage = SecureTokenStorage();
-    final authService = AppAuthService(config: config);
+    final authService = createAuthService(config);
 
     late final ApiClient apiClient;
     final repository = AuthRepository(

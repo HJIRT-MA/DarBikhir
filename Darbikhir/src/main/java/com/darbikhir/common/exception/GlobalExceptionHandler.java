@@ -71,6 +71,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({AccessDeniedException.class, ForbiddenOperationException.class})
     public ResponseEntity<ApiErrorResponse> handleForbidden(Exception ex, HttpServletRequest request) {
+        log.warn("SECURITY_AUDIT event=FORBIDDEN method={} path={}",
+                request.getMethod(), request.getRequestURI());
         String message = ex instanceof ForbiddenOperationException
                 ? ex.getMessage()
                 : "You do not have permission to perform this action";

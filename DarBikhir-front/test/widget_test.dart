@@ -10,6 +10,9 @@ import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart'
 
 class _FakeAuthService implements AuthService {
   @override
+  Future<TokenBundle?> completePendingAuth() async => null;
+
+  @override
   Future<TokenBundle> login() => throw UnimplementedError();
 
   @override

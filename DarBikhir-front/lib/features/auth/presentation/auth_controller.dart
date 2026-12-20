@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../../../core/errors/app_exception.dart';
 import '../data/auth_repository.dart';
 import '../models/auth_state.dart';
+import '../models/public_user_profile.dart';
+import '../models/user_profile.dart';
 
 class AuthController extends ChangeNotifier {
   AuthController({required this._repository});
@@ -201,6 +203,30 @@ class AuthController extends ChangeNotifier {
         status: AuthStatus.unauthenticated,
         isBusy: false,
       ));
+    }
+  }
+
+  Future<PublicUserProfile> fetchOwnPublicProfile() async {
+    final userId = _state.profile?.id;
+    if (userId == null || userId.isEmpty) {
+      throw AppException.unauthorized();
+    }
+    return _repository.fetchPublicProfile(userId);
+  }
+
+  Future<List<UserProfile>> fetchAdminUsers() async {
+    try {
+      return await _repository.fetchAdminUsers();
+    } on AppException catch (e) {
+      if (e.type == AppErrorType.unauthorized) {
+        await _repository.logout();
+        _updateState(AuthState(
+          status: AuthStatus.unauthenticated,
+          errorMessage: e.message,
+          isBusy: false,
+        ));
+      }
+      rethrow;
     }
   }
 

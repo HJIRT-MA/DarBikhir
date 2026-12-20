@@ -113,6 +113,13 @@ class WelcomeScreen extends StatelessWidget {
                               icon: const Icon(Icons.explore_outlined, size: 18),
                               label: const Text('Continuer en tant que visiteur'),
                             ),
+                            TextButton.icon(
+                              onPressed: state.isBusy
+                                  ? null
+                                  : () => context.go(AppRoutes.about),
+                              icon: const Icon(Icons.info_outline_rounded, size: 18),
+                              label: const Text('À propos & sécurité'),
+                            ),
                             const SizedBox(height: 12),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,

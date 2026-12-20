@@ -3,6 +3,8 @@ package com.darbikhir.security;
 import com.darbikhir.common.response.ApiErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
@@ -16,6 +18,8 @@ import java.util.List;
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
+    private static final Logger log = LoggerFactory.getLogger(RestAuthenticationEntryPoint.class);
+
     private final ObjectMapper objectMapper;
 
     public RestAuthenticationEntryPoint(ObjectMapper objectMapper) {
@@ -27,6 +31,8 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
             HttpServletRequest request,
             HttpServletResponse response,
             AuthenticationException authException) throws IOException {
+        log.warn("SECURITY_AUDIT event=UNAUTHORIZED method={} path={}",
+                request.getMethod(), request.getRequestURI());
         ApiErrorResponse body = ApiErrorResponse.of(
                 HttpStatus.UNAUTHORIZED.value(),
                 "UNAUTHORIZED",

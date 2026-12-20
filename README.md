@@ -26,12 +26,20 @@ flowchart LR
 
 ```text
 DarBikhir/
+├── .github/
+│   ├── PULL_REQUEST_TEMPLATE.md            # PR checklist & Global DoD
+│   └── workflows/ci.yml                    # Backend JUnit, Flutter analyze/test, Gitleaks & Trivy CI
 ├── docker-compose.yml                      # PostgreSQL + Keycloak (+ optional full-stack backend)
 ├── .env.example                            # Environment variable template (do not commit .env)
 ├── docker/
 │   └── keycloak/
 │       └── darbikhir-realm.json            # Realm import: roles, darbikhir-mobile (PKCE), darbikhir-api
+├── infra/README.md                         # Infrastructure index
+├── docs/
+│   ├── design/j1-mobile-ui-mockups.md      # J1 mobile UI flow & screen specs
+│   └── report/                             # Chapter 4 J1 stubs & Table 1.4 schedule tracker
 ├── README.md
+├── DarBikhir-front/                        # Flutter client (Mobile PKCE via AppAuth + Web PKCE S256)
 └── Darbikhir/                              # Spring Boot 4.2.0 / Java 21 Maven project
     ├── Dockerfile
     ├── pom.xml
@@ -244,7 +252,7 @@ Flutter must authenticate directly with Keycloak using **Authorization Code Flow
 - **Scopes**: `openid`, `profile`, `email`
 - **Code Challenge Method**: `S256`
 - **Mobile URL Scheme Registration**: `DarBikhir-front/android/app/build.gradle.kts` (`appAuthRedirectScheme = "com.darbikhir.app"`) and `DarBikhir-front/ios/Runner/Info.plist` (`CFBundleURLTypes` with `com.darbikhir.app`).
-- **Scope Note**: Current client scope is **Flutter mobile (Android & iOS)**; Flutter Web OIDC is out of scope for this prototype.
+- **Flutter Web Support**: `WebAuthService` (`auth_service_web.dart` + `pkce_utils.dart`) implements Authorization Code + PKCE `S256` in browser dev builds (e.g., `flutter run -d edge --web-port=5000 --dart-define=API_BASE_URL=http://localhost:8081`).
 
 ### Base URLs by Environment
 

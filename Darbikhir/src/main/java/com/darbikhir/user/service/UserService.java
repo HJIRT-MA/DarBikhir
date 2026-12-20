@@ -10,6 +10,8 @@ import com.darbikhir.user.dto.UserProfileResponse;
 import com.darbikhir.user.entity.User;
 import com.darbikhir.user.entity.UserStatus;
 import com.darbikhir.user.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -22,6 +24,8 @@ import java.util.UUID;
 
 @Service
 public class UserService {
+
+    private static final Logger log = LoggerFactory.getLogger(UserService.class);
 
     private final UserRepository userRepository;
 
@@ -72,6 +76,7 @@ public class UserService {
     public User requireActiveUser(Jwt jwt) {
         User user = findOrCreateUser(jwt);
         if (user.getStatus() == UserStatus.SUSPENDED) {
+            log.warn("SECURITY_AUDIT event=SUSPENDED_USER_BLOCKED userId={}", user.getId());
             throw new ForbiddenOperationException("Account is suspended");
         }
         return user;
@@ -109,7 +114,9 @@ public class UserService {
     private User provisionNewUser(String keycloakId, String fullName, String email) {
         User candidate = new User(keycloakId, fullName, email);
         try {
-            return userRepository.saveAndFlush(candidate);
+            User saved = userRepository.saveAndFlush(candidate);
+            log.info("SECURITY_AUDIT event=USER_PROVISIONED userId={}", saved.getId());
+            return saved;
         } catch (DataIntegrityViolationException ex) {
             return userRepository.findByKeycloakId(keycloakId)
                     .orElseThrow(() -> ex);
