@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../../app/theme.dart';
 import '../../../shared/widgets/error_message.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -103,7 +105,15 @@ class WelcomeScreen extends StatelessWidget {
                               icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
                               label: const Text('Créer un compte'),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 8),
+                            TextButton.icon(
+                              onPressed: state.isBusy
+                                  ? null
+                                  : () => context.go(AppRoutes.visitor),
+                              icon: const Icon(Icons.explore_outlined, size: 18),
+                              label: const Text('Continuer en tant que visiteur'),
+                            ),
+                            const SizedBox(height: 12),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [

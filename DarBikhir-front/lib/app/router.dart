@@ -5,6 +5,7 @@ import '../features/auth/presentation/auth_controller.dart';
 import '../features/auth/presentation/profile_screen.dart';
 import '../features/auth/presentation/welcome_screen.dart';
 import '../features/splash/splash_screen.dart';
+import '../features/visitor/presentation/visitor_dashboard_screen.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -12,6 +13,7 @@ class AppRoutes {
   static const splash = '/';
   static const welcome = '/welcome';
   static const profile = '/profile';
+  static const visitor = '/visitor';
 }
 
 GoRouter createAppRouter(AuthController authController) {
@@ -51,6 +53,11 @@ GoRouter createAppRouter(AuthController authController) {
       GoRoute(
         path: AppRoutes.profile,
         builder: (context, state) => ProfileScreen(controller: authController),
+      ),
+      GoRoute(
+        path: AppRoutes.visitor,
+        builder: (context, state) =>
+            VisitorDashboardScreen(authController: authController),
       ),
     ],
   );

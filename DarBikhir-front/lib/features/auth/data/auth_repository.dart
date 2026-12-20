@@ -8,12 +8,10 @@ import 'auth_service.dart';
 
 class AuthRepository {
   AuthRepository({
-    required AuthService authService,
-    required TokenStorage tokenStorage,
-    required ApiClient Function() apiClientProvider,
-  })  : _authService = authService,
-        _tokenStorage = tokenStorage,
-        _apiClientProvider = apiClientProvider;
+    required this._authService,
+    required this._tokenStorage,
+    required this._apiClientProvider,
+  });
 
   final AuthService _authService;
   final TokenStorage _tokenStorage;
@@ -66,7 +64,7 @@ class AuthRepository {
     }
   }
 
-  Future<String?> refreshSession() async {
+  Future<String?> refreshSession() {
     final existing = _refreshCompleter;
     if (existing != null) {
       return existing.future;
@@ -75,18 +73,20 @@ class AuthRepository {
     final completer = Completer<String?>();
     _refreshCompleter = completer;
 
-    try {
-      final accessToken = await _performRefresh();
-      completer.complete(accessToken);
-      return accessToken;
-    } catch (e, st) {
-      completer.completeError(e, st);
-      rethrow;
-    } finally {
-      if (identical(_refreshCompleter, completer)) {
-        _refreshCompleter = null;
+    () async {
+      try {
+        final accessToken = await _performRefresh();
+        completer.complete(accessToken);
+      } catch (e, st) {
+        completer.completeError(e, st);
+      } finally {
+        if (identical(_refreshCompleter, completer)) {
+          _refreshCompleter = null;
+        }
       }
-    }
+    }();
+
+    return completer.future;
   }
 
   Future<String?> _performRefresh() async {

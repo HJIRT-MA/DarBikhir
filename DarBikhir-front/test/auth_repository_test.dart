@@ -128,6 +128,7 @@ void main() {
     final firstFuture = repository.refreshSession();
     final secondFuture = repository.refreshSession();
 
+    await Future<void>.delayed(Duration.zero);
     expect(authService.refreshCalls, 1);
 
     refreshCompleter.complete(

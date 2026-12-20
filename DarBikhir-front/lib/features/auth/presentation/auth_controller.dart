@@ -5,8 +5,7 @@ import '../data/auth_repository.dart';
 import '../models/auth_state.dart';
 
 class AuthController extends ChangeNotifier {
-  AuthController({required AuthRepository repository})
-      : _repository = repository;
+  AuthController({required this._repository});
 
   final AuthRepository _repository;
   AuthState _state = const AuthState.initial();

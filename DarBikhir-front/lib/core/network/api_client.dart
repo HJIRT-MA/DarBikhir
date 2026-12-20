@@ -9,12 +9,10 @@ typedef TokenRefreshCallback = Future<String?> Function();
 class ApiClient {
   ApiClient({
     required AppConfig config,
-    required TokenStorage tokenStorage,
-    required TokenRefreshCallback onRefreshToken,
+    required this._tokenStorage,
+    required this._onRefreshToken,
     Dio? dio,
   })  : _config = config,
-        _tokenStorage = tokenStorage,
-        _onRefreshToken = onRefreshToken,
         _dio = dio ??
             Dio(
               BaseOptions(
@@ -166,6 +164,7 @@ class ApiClient {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
+      case DioExceptionType.transformTimeout:
         return AppException.timeout();
       case DioExceptionType.connectionError:
         return AppException.backendUnavailable(

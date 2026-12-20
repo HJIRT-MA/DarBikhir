@@ -90,6 +90,32 @@ void main() {
     expect(find.text('DarBikhir'), findsOneWidget);
     expect(find.text('Se connecter'), findsOneWidget);
     expect(find.text('Créer un compte'), findsOneWidget);
+    expect(find.text('Continuer en tant que visiteur'), findsOneWidget);
+  });
+
+  testWidgets('Guest can open VisitorDashboardScreen and switch filters/tabs',
+      (WidgetTester tester) async {
+    final controller = AuthController(
+      repository: _FakeAuthRepository(tokenStorage: _InMemoryTokenStorage()),
+    );
+
+    await tester.pumpWidget(DarBikhirApp(authController: controller));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Continuer en tant que visiteur'));
+    await tester.tap(find.text('Continuer en tant que visiteur'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mode visiteur'), findsOneWidget);
+    expect(find.text('Aucune annonce publiée pour le moment'), findsOneWidget);
+
+    await tester.tap(find.text('Studio'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('(studio)'), findsOneWidget);
+
+    await tester.tap(find.text('Favoris'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vos favoris sont vides'), findsOneWidget);
   });
 
   testWidgets('Authenticated user can open edit profile sheet and save changes',
@@ -110,7 +136,7 @@ void main() {
     await tester.pumpWidget(DarBikhirApp(authController: controller));
     await tester.pumpAndSettle();
 
-    expect(find.text('Amina El Fassi'), findsOneWidget);
+    expect(find.text('Amina El Fassi'), findsNWidgets(2));
     await tester.scrollUntilVisible(
       find.text('Modifier le profil'),
       200,

@@ -14,10 +14,9 @@ abstract interface class AuthService {
 
 class AppAuthService implements AuthService {
   AppAuthService({
-    required AppConfig config,
+    required this._config,
     FlutterAppAuth? appAuth,
-  })  : _config = config,
-        _appAuth = appAuth ?? const FlutterAppAuth();
+  }) : _appAuth = appAuth ?? const FlutterAppAuth();
 
   final AppConfig _config;
   final FlutterAppAuth _appAuth;
