@@ -205,6 +205,95 @@ void main() {
     expect(profile!.fullName, 'Youssef Web');
     expect((await storage.readTokens())?.accessToken, 'web-access-token');
   });
+
+  test('becomeOwner posts to the owner endpoint and returns the updated roles',
+      () async {
+    final adapter = _FixedResponseAdapter(200, {
+      'id': '33333333-3333-3333-3333-333333333333',
+      'keycloakId': 'kc-owner-1',
+      'fullName': 'Salma Idrissi',
+      'status': 'ACTIVE',
+      'roles': ['OWNER', 'USER'],
+    });
+
+    final profile = await _repositoryWith(adapter).becomeOwner();
+
+    expect(adapter.lastRequest?.method, 'POST');
+    expect(adapter.lastRequest?.uri.path, '/api/v1/users/me/roles/owner');
+    expect(profile.roles, ['OWNER', 'USER']);
+    expect(profile.primaryRoleCode, 'OWNER');
+  });
+
+  test('a suspended account gets an explicit message instead of a generic 403',
+      () async {
+    final adapter = _FixedResponseAdapter(403, {
+      'status': 403,
+      'error': 'ACCOUNT_SUSPENDED',
+      'message': 'Account is suspended',
+    });
+
+    await expectLater(
+      _repositoryWith(adapter).becomeOwner(),
+      throwsA(
+        isA<AppException>()
+            .having((e) => e.type, 'type', AppErrorType.forbidden)
+            .having((e) => e.message, 'message', contains('suspendu')),
+      ),
+    );
+  });
+}
+
+AuthRepository _repositoryWith(HttpClientAdapter adapter) {
+  final storage = _InMemoryTokenStorage(
+    const TokenBundle(accessToken: 'access', refreshToken: 'refresh'),
+  );
+  late final ApiClient apiClient;
+  final repository = AuthRepository(
+    authService: _StubAuthService((_) => throw UnimplementedError()),
+    tokenStorage: storage,
+    apiClientProvider: () => apiClient,
+  );
+  apiClient = ApiClient(
+    config: const AppConfig(
+      keycloakIssuer: 'http://localhost:8080/realms/darbikhir',
+      keycloakClientId: 'darbikhir-mobile',
+      keycloakRedirectUri: 'com.darbikhir.app://login-callback',
+      keycloakPostLogoutRedirectUri: 'com.darbikhir.app://logout-callback',
+      apiBaseUrl: 'http://localhost:8081',
+    ),
+    tokenStorage: storage,
+    onRefreshToken: repository.refreshSession,
+    dio: Dio(BaseOptions(baseUrl: 'http://localhost:8081'))
+      ..httpClientAdapter = adapter,
+  );
+  return repository;
+}
+
+class _FixedResponseAdapter implements HttpClientAdapter {
+  _FixedResponseAdapter(this.statusCode, this.body);
+
+  final int statusCode;
+  final Map<String, dynamic> body;
+  RequestOptions? lastRequest;
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    lastRequest = options;
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      statusCode,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
 }
 
 class _FakeProfileAdapter implements HttpClientAdapter {

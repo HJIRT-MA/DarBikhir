@@ -64,6 +64,17 @@ class ProfileScreen extends StatelessWidget {
                               ? null
                               : () => _openEditSheet(context, profile),
                         ),
+                        if (profile.primaryRoleCode == 'USER' &&
+                            !profile.isSuspended) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: state.isBusy
+                                ? null
+                                : () => _confirmBecomeOwner(context),
+                            icon: const Icon(Icons.home_work_outlined),
+                            label: const Text('Devenir propriétaire'),
+                          ),
+                        ],
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: state.isBusy
@@ -99,6 +110,38 @@ class ProfileScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _confirmBecomeOwner(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Devenir propriétaire ?'),
+        content: const Text(
+          'Votre compte recevra le rôle Propriétaire, nécessaire pour publier et gérer des annonces.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Confirmer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final ok = await controller.becomeOwner();
+    if (ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Rôle propriétaire activé.'),
+          backgroundColor: DarBikhirColors.primaryGreen,
+        ),
+      );
+    }
   }
 
   Future<void> _openEditSheet(BuildContext context, UserProfile profile) async {

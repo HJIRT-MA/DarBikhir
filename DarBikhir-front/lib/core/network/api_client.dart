@@ -129,6 +129,18 @@ class ApiClient {
     }
   }
 
+  Future<Map<String, dynamic>> postJson(
+    String path, [
+    Map<String, dynamic>? body,
+  ]) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(path, data: body);
+      return _requireJsonBody(response);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
   Map<String, dynamic> _requireJsonBody(Response<Map<String, dynamic>> response) {
     final data = response.data;
     if (data == null) {
@@ -149,6 +161,12 @@ class ApiClient {
       return AppException.unauthorized();
     }
     if (status == 403) {
+      final data = e.response?.data;
+      if (data is Map && data['error'] == 'ACCOUNT_SUSPENDED') {
+        return AppException.forbidden(
+          'Votre compte est suspendu. Contactez l’administrateur.',
+        );
+      }
       return AppException.forbidden();
     }
     if (status == 400 || status == 422) {

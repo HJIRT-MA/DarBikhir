@@ -1,0 +1,259 @@
+% ======================================================================
+% DarBikhir - corrections du rapport, a copier dans main.tex (Overleaf)
+% Chaque bloc indique ou le coller. Ce fichier ne se compile pas seul.
+% Bibliotheques TikZ requises : \usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+% ======================================================================
+
+
+% ----------------------------------------------------------------------
+% BLOC 1 - Tableau 1.4 : remplacer la ligne J1
+% Formule du rapport : duree reelle - duree prevue = 12 - 10 = +2 jours ouvres.
+% A actualiser si la fusion de la PR 1 et les corrections decalent la fin reelle.
+% ----------------------------------------------------------------------
+J1 & Sem. 1--2 & 03/12/2026 -- 20/12/2026 & Ajout du client Web et de l'espace visiteur &
++2 jours ouvrés (12 réalisés pour 10 prévus) : \texttt{flutter\_appauth} ne prend pas en charge le Web \\
+
+
+% ----------------------------------------------------------------------
+% BLOC 2 - Figure 2.1 : remplacer le tikzpicture du diagramme de cas d'utilisation
+% L'heritage entre acteurs supprime les liens qui passaient derriere les ellipses.
+% ----------------------------------------------------------------------
+\begin{tikzpicture}[
+  uc/.style={ellipse, draw=teal!70!black, fill=teal!8, minimum width=4.3cm, minimum height=0.8cm, inner sep=1pt, font=\footnotesize},
+  lien/.style={draw=gray!80},
+  herite/.style={-{Triangle[open, length=3mm, width=3mm]}},
+  acteur/.pic={
+    \draw (0,0.55) circle (0.17);
+    \draw (0,0.38) -- (0,-0.1) (-0.27,0.2) -- (0.27,0.2) (0,-0.1) -- (-0.22,-0.45) (0,-0.1) -- (0.22,-0.45);
+    \node[font=\footnotesize] at (0,-0.7) {#1};
+  }]
+  \draw[teal!70!black, rounded corners] (1.9,1.4) rectangle (14.5,-11.5);
+  \node[anchor=north west, font=\bfseries] at (2,1.35) {DarBikhir -- MVP};
+
+  \pic at (0,0) {acteur=Visiteur};
+  \pic at (0,-4.2) {acteur=Membre};
+  \pic at (0,-7.7) {acteur=Propriétaire};
+  \pic at (0,-10.6) {acteur=Semsar};
+  \pic at (16.1,-2) {acteur=Administrateur};
+  \pic at (16.1,-6.6) {acteur=Service IA};
+
+  \node[uc] (rech)  at (5,0.3)   {Rechercher / filtrer};
+  \node[uc] (auth)  at (5,-0.8)  {S'inscrire / s'authentifier};
+  \node[uc] (fav)   at (5,-2.1)  {Gérer compte / favoris};
+  \node[uc] (publ)  at (5,-3.1)  {Publier / commenter / voter};
+  \node[uc] (sign)  at (5,-4.1)  {Signaler un contenu};
+  \node[uc] (nego)  at (5,-5.1)  {Messagerie / négociation};
+  \node[uc] (vis)   at (5,-6.1)  {Organiser une visite};
+  \node[uc] (ia)    at (5,-7.1)  {Rechercher avec DarAI};
+  \node[uc] (ann)   at (5,-8.6)  {Gérer les annonces};
+  \node[uc] (verif) at (5,-9.8)  {Demander vérification};
+  \node[uc] (crm)   at (5,-10.8) {Gérer prospects / CRM};
+  \node[uc] (trait) at (11.4,-0.9) {Traiter les signalements};
+  \node[uc] (adm)   at (11.4,-2)   {Administrer les comptes};
+  \node[uc] (exam)  at (11.4,-3.1) {Examiner les justificatifs};
+
+  \foreach \c in {rech,auth} \draw[lien] (0.4,0.1) -- (\c.west);
+  \foreach \c in {fav,publ,sign,nego,vis,ia} \draw[lien] (0.4,-4.1) -- (\c.west);
+  \draw[lien] (0.4,-7.6) -- (ann.west);
+  \foreach \c in {ann,verif,crm} \draw[lien] (0.4,-10.5) -- (\c.west);
+  \foreach \c in {trait,adm,exam} \draw[lien] (15.7,-1.9) -- (\c.east);
+  \draw[lien] (15.7,-6.5) -- (ia.east);
+
+  \draw[herite] (0,-3.4) -- (0,-1);
+  \draw[herite] (0,-6.9) -- (0,-5.2);
+  \draw[herite] (-0.4,-10.4) -- (-1.4,-10.4) -- (-1.4,-4.1) -- (-0.4,-4.1);
+\end{tikzpicture}
+% Phrase a ajouter sous la figure :
+Un membre hérite des possibilités du visiteur ; le propriétaire et le semsar héritent de celles du membre.
+Toutes les fonctionnalités privées ont pour précondition une authentification réussie.
+
+
+% ----------------------------------------------------------------------
+% BLOC 3 - Figure 3.2 : remplacer le tikzpicture du diagramme d'etats
+% ----------------------------------------------------------------------
+\begin{tikzpicture}[
+  etat/.style={draw=teal!70!black, fill=teal!8, rounded corners, minimum width=2.9cm, minimum height=0.9cm, font=\small},
+  fleche/.style={-{Stealth}, thick},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1.5pt, align=center}]
+  \fill[teal!70!black] (0,2) circle (0.16);
+  \node[etat] (att) at (0,0) {En attente};
+  \node[etat] (contre) at (-5.6,0) {Contre-offre};
+  \node[etat] (ref) at (-5.6,-3.4) {Refusée};
+  \node[etat] (acc) at (0,-3.4) {Acceptée};
+  \node[etat] (exp) at (5.6,-3.4) {Expirée / annulée};
+  \draw[fleche] (0,1.84) -- node[lab, right] {Création} (att);
+  \draw[fleche] (att.west) ++(0,-0.2) -- node[lab, below] {Proposer une\\contre-offre} ([yshift=-0.2cm]contre.east);
+  \draw[fleche] (contre.north) to[bend left=30] node[lab, above] {Nouvelle proposition} (att.north west);
+  \draw[fleche] (contre) -- node[lab, left] {Refuser} (ref);
+  \draw[fleche] (att.south west) -- node[lab, pos=0.62] {Refuser} (ref.north east);
+  \draw[fleche] (att) -- node[lab] {Accepter} (acc);
+  \draw[fleche] (att.south east) -- node[lab] {Délai ou retrait} (exp.north west);
+\end{tikzpicture}
+
+
+% ----------------------------------------------------------------------
+% BLOC 4 - Section 3.4 : remplacer la puce "Comptes et roles"
+% ----------------------------------------------------------------------
+\item \textbf{Comptes et rôles :} l'identité technique est gérée par le fournisseur OIDC. Les rôles effectifs
+réunissent ceux du jeton Keycloak et les rôles métier enregistrés avec le compte (attribut \texttt{roles} de la
+classe \texttt{Compte}). Le rôle administrateur provient exclusivement de Keycloak.
+
+
+% ----------------------------------------------------------------------
+% BLOC 5 - Section 3.5 : remplacer la premiere phrase
+% ----------------------------------------------------------------------
+Ce chapitre a détaillé la conception métier du MVP au moyen d'un diagramme de classes et de deux modèles
+comportementaux.
+
+
+% ----------------------------------------------------------------------
+% BLOC 6 - Tableau 4.1 : lignes a ajouter
+% ----------------------------------------------------------------------
+Intégration continue & GitHub Actions & Compilation, tests et analyse statique à chaque modification. \\ \hline
+Contrôles de sécurité & Gitleaks, Trivy & Détection de secrets et de dépendances vulnérables. \\ \hline
+Messagerie de test & Mailpit & Réception locale des e-mails de réinitialisation envoyés par Keycloak. \\ \hline
+
+
+% ----------------------------------------------------------------------
+% BLOC 7 - Sections 4.4.2 a 4.7 : remplacer les titres vides
+% Captures conseillees : page de connexion Keycloak, e-mail recu dans Mailpit,
+% Swagger UI, reponse 403, execution du pipeline GitHub Actions.
+% ----------------------------------------------------------------------
+\subsection{Intégration de l'authentification dans l'application mobile}
+
+L'application Flutter délègue la connexion et l'inscription à Keycloak au moyen de la bibliothèque
+\texttt{flutter\_appauth}. Elle utilise le flux \textit{Authorization Code} avec PKCE (\texttt{S256}) et ne contient
+aucun secret client. Le mot de passe est saisi uniquement sur la page de Keycloak.
+
+La bibliothèque \texttt{flutter\_secure\_storage} conserve les jetons d'accès, de rafraîchissement et d'identité. Le client
+HTTP \texttt{Dio} ajoute le jeton d'accès aux seules requêtes destinées à l'API DarBikhir. Lorsqu'une réponse
+\texttt{401} est reçue, il demande une seule fois un nouveau jeton ; un verrou évite les rafraîchissements simultanés.
+Enfin, \texttt{GoRouter} réserve les écrans privés aux utilisateurs connectés, tandis que l'accueil et l'espace
+visiteur restent publics.
+
+La bibliothèque mobile ne prenant pas en charge le navigateur, une implémentation Web distincte du même flux PKCE a
+été développée pour les démonstrations.
+
+\subsection{Sécurisation du backend}
+
+Le backend Spring Boot est configuré comme serveur de ressources OAuth2 sans session. Les règles d'accès sont
+appliquées côté serveur :
+
+\begin{itemize}
+  \item la documentation, l'état de santé et les profils publics sont accessibles sans authentification ;
+  \item les routes \texttt{/api/v1/admin} exigent le rôle \texttt{ADMIN} ;
+  \item toutes les autres routes exigent un compte authentifié et actif.
+\end{itemize}
+
+Le statut du compte est vérifié en base à chaque requête protégée. Une suspension prend donc effet immédiatement, même
+si le jeton est encore valide, y compris pour un administrateur. Un compte suspendu peut seulement consulter son propre
+profil, afin que l'application affiche son statut. Un administrateur ne peut pas suspendre son propre compte.
+
+Lors de la première connexion, le profil métier est créé dans PostgreSQL à partir de l'identifiant \texttt{sub} du
+jeton. Cette création est atomique : deux connexions simultanées produisent un seul compte. Un utilisateur peut ensuite
+activer le rôle \texttt{OWNER} depuis son profil ; les rôles \texttt{SEMSAR} et \texttt{ADMIN} ne peuvent pas être obtenus
+de cette manière.
+
+Les refus d'accès, les changements de statut et les attributions de rôle sont journalisés avec le préfixe
+\texttt{SECURITY\_AUDIT}, sans enregistrer de jeton ni de mot de passe (BNF09).
+
+\subsection{Validation des jetons JWT}
+
+Avant tout accès à une ressource protégée, le backend contrôle :
+
+\begin{itemize}
+  \item la signature du jeton, à l'aide des clés publiques publiées par Keycloak (JWKS) ;
+  \item l'émetteur (\texttt{iss}), qui doit être le realm \texttt{darbikhir} ;
+  \item la période de validité (\texttt{exp} et \texttt{nbf}) ;
+  \item l'audience (\texttt{aud}), qui doit contenir \texttt{darbikhir-api}.
+\end{itemize}
+
+Les rôles sont ensuite convertis en autorités Spring Security. Seuls \texttt{USER}, \texttt{OWNER}, \texttt{SEMSAR} et
+\texttt{ADMIN} sont reconnus ; toute autre valeur est ignorée. Un jeton absent ou invalide produit une réponse
+\texttt{401}, et des droits insuffisants une réponse \texttt{403}.
+
+\section{Documentation et vérification des API}
+
+\subsection{Documentation avec Swagger UI}
+
+La documentation OpenAPI est générée par Springdoc à partir du code et consultable à l'adresse
+\texttt{/swagger-ui.html}. Le schéma de sécurité \textit{Bearer JWT} permet de saisir un jeton et de tester les routes
+protégées depuis le navigateur.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{1.5cm}p{6.3cm}p{6cm}}
+\hline
+\textbf{Méthode} & \textbf{Route} & \textbf{Accès} \\ \hline
+GET & \texttt{/api/v1/users/me} & Utilisateur authentifié \\
+PUT & \texttt{/api/v1/users/me} & Compte actif \\
+POST & \texttt{/api/v1/users/me/roles/owner} & Compte actif \\
+GET & \texttt{/api/v1/users/\{id\}/public-profile} & Public \\
+GET & \texttt{/api/v1/admin/users} & Administrateur actif \\
+PATCH & \texttt{/api/v1/admin/users/\{id\}/status} & Administrateur actif \\ \hline
+\end{tabular}
+\caption{Routes de l'API d'authentification et de gestion des comptes}
+\label{tab:routes-auth}
+\end{table}
+
+\section{Tests et validation}
+
+\subsection{Tests automatisés de sécurité}
+
+Les tests du backend utilisent JUnit, une base H2 en mode PostgreSQL et des jetons réellement signés par une clé RSA de
+test. La suite comprend 32 tests, tous réussis. Elle a également été exécutée avec succès sur PostgreSQL 16.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{4.2cm}p{9.8cm}}
+\hline
+\textbf{Domaine} & \textbf{Vérifications} \\ \hline
+Jetons & Refus des jetons absents, mal formés, expirés, pas encore valides, falsifiés, ou dont l'émetteur ou
+l'audience est incorrect \\
+Rôles & Refus des routes d'administration aux non-administrateurs ; rôles inconnus ignorés ; activation du rôle
+\texttt{OWNER} \\
+Comptes & Création du profil, connexions simultanées, champs protégés, confidentialité du profil public \\
+Suspension & Blocage immédiat des utilisateurs et des administrateurs suspendus \\
+Traçabilité & Présence des événements d'audit et absence du jeton dans les journaux \\
+Erreurs HTTP & Codes \texttt{404}, \texttt{405}, \texttt{415} et \texttt{400} adaptés à la cause \\ \hline
+\end{tabular}
+\caption{Couverture des tests automatisés du backend}
+\label{tab:tests-backend}
+\end{table}
+
+Côté Flutter, des tests unitaires et de composants couvrent le rafraîchissement des jetons, la génération PKCE, la
+navigation du visiteur, la modification du profil et l'activation du rôle propriétaire.
+
+\subsection{Intégration continue et contrôles de sécurité}
+
+Le pipeline GitHub Actions met en œuvre la démarche DevSecOps (BNF08). Il est déclenché par les envois et les demandes
+de fusion concernant les branches principales, et exécute trois travaux :
+
+\begin{itemize}
+  \item la compilation et les tests du backend ;
+  \item l'analyse statique et les tests de l'application Flutter ;
+  \item la recherche de secrets avec Gitleaks et l'analyse des dépendances avec Trivy, qui échoue en présence d'une
+  vulnérabilité élevée ou critique disposant d'un correctif.
+\end{itemize}
+
+\section{Conclusion}
+
+Ce chapitre a présenté l'architecture de DarBikhir et la réalisation du premier jalon : une authentification déléguée à
+Keycloak, une API qui valide chaque jeton et contrôle chaque accès, une application Flutter et une chaîne
+d'intégration continue. Ce socle permet d'aborder le jalon suivant, consacré aux annonces et à la recherche.
+
+
+% ----------------------------------------------------------------------
+% BLOC 8 - Conclusion generale : remplacer les deux paragraphes
+% ----------------------------------------------------------------------
+DarBikhir vise à réunir recherche immobilière, communauté, négociation et outils professionnels dans une plateforme
+adaptée au contexte marocain. Le premier chapitre a précisé la problématique et le positionnement de la solution ; le
+deuxième a formalisé les besoins et les interactions ; le troisième a développé la conception ; le quatrième a présenté
+l'architecture et la réalisation du prototype d'authentification sécurisée.
+
+Ce prototype constitue une base testée, mais pas encore une mise en production. Les étapes suivantes consistent à
+intégrer progressivement les modules métier, en commençant par les annonces, à valider les hypothèses auprès des
+utilisateurs et à actualiser le planning réel. Les résultats de performance et de valeur commerciale devront être
+établis à partir de mesures observables.

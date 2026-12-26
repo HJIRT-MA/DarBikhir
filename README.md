@@ -9,7 +9,7 @@ Academic MVP authentication prototype for **DarBikhir**, a Moroccan real estate 
 - **Identity Provider**: Keycloak (`darbikhir` realm) handles user registration, login, password reset / account recovery, logout, and JWT issuance.
 - **Flutter Client**: Public OIDC client (`darbikhir-mobile`) authenticating via **Authorization Code Flow + PKCE (S256)** without storing any client secret.
 - **Spring Boot Resource Server**: Validates JWT signatures, issuer (`iss`), expiration (`exp`), not-before (`nbf`), and intended API audience (`aud = darbikhir-api`), maps Keycloak roles into Spring Security authorities, and stores/reconciles business profiles in PostgreSQL.
-- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`) and Hibernate schema validation (`ddl-auto: validate`).
+- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`) and Hibernate schema validation (`ddl-auto: validate`).
 
 ```mermaid
 flowchart LR
@@ -54,7 +54,8 @@ DarBikhir/
         │   └── resources/
         │       ├── application.yml
         │       └── db/migration/
-        │           └── V1__init_users.sql
+        │           ├── V1__init_users.sql
+        │           └── V2__user_granted_roles.sql
         └── test/
             ├── java/com/darbikhir/         # JwtSecurityTests, UserControllerIntegrationTests, TestJwtSupport
             └── resources/application-test.yml
@@ -91,7 +92,7 @@ Key variables (all configurable via environment variables; never commit `.env`):
 | `KEYCLOAK_JWK_SET_URI` | `http://localhost:8080/realms/darbikhir/protocol/openid-connect/certs` | JWKS endpoint |
 | `KEYCLOAK_API_AUDIENCE` | `darbikhir-api` | Required `aud` claim |
 | `KEYCLOAK_RESOURCE_CLIENT_ID` | `darbikhir-api` | Client ID for `resource_access` role mapping |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:8081,http://10.0.2.2:8081` | Allowed dev origins |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:8081` | Allowed dev origins |
 
 ---
 
@@ -118,6 +119,10 @@ docker compose logs -f keycloak postgres
   - Realm roles: `USER`, `OWNER`, `SEMSAR`, `ADMIN` (default role for self-registration: `USER`)
   - Client `darbikhir-mobile`: Public client, **PKCE `S256`**, includes an `oidc-audience-mapper` adding `darbikhir-api` to the access token `aud` claim
   - Client `darbikhir-api`: Bearer-only API audience identifier
+
+- **Mailpit** runs on `http://localhost:8025` and receives the password reset e-mails sent by Keycloak. Nothing is delivered to real mailboxes.
+
+> **Already have a Keycloak volume?** An existing realm is not imported again, so the SMTP settings must be added once by hand: Admin Console -> realm **darbikhir** -> **Realm settings** -> **Email** -> From `no-reply@darbikhir.local`, Host `mailpit`, Port `1025`, no encryption, no authentication -> **Save**.
 
 To also run the Spring Boot backend inside Docker:
 
@@ -177,7 +182,7 @@ cd Darbikhir
 .\mvnw.cmd spring-boot:run
 ```
 
-Spring Boot starts on `http://localhost:8081` and runs Flyway `V1__init_users.sql` automatically.
+Spring Boot starts on `http://localhost:8081` and runs the Flyway migrations in `db/migration` automatically.
 
 ---
 
@@ -187,6 +192,8 @@ Spring Boot starts on `http://localhost:8081` and runs Flyway `V1__init_users.sq
 - **OpenAPI JSON**: `http://localhost:8081/v3/api-docs`
 - **Actuator Health**: `http://localhost:8081/actuator/health`
 - **Actuator Info**: `http://localhost:8081/actuator/info`
+
+- **Mailpit** (development mailbox): `http://localhost:8025`
 
 Click **Authorize** in Swagger UI and paste `Bearer <ACCESS_TOKEN>` (or just `<ACCESS_TOKEN>` in the `bearerAuth` dialog).
 
@@ -198,9 +205,14 @@ Click **Authorize** in Swagger UI and paste `Bearer <ACCESS_TOKEN>` (or just `<A
 |---|---|---|---|
 | `GET` | `/api/v1/users/me` | Authenticated (`USER`, `OWNER`, `SEMSAR`, `ADMIN`) | Validates JWT, provisions/reconciles profile in PostgreSQL, returns profile & roles |
 | `PUT` | `/api/v1/users/me` | Authenticated (`ACTIVE` user) | Updates `fullName`, `phone`, `city` (cannot alter `keycloakId`, `roles`, or `status`) |
+| `POST` | `/api/v1/users/me/roles/owner` | Authenticated (`ACTIVE` user) | Activates the `OWNER` role for the current user (idempotent) |
 | `GET` | `/api/v1/users/{id}/public-profile` | Public | Returns non-sensitive public profile (`id`, `fullName`, `city`, `createdAt`) |
 | `GET` | `/api/v1/admin/users` | `ROLE_ADMIN` only | Paginated list of platform users (`403` for `USER`, `OWNER`, `SEMSAR`) |
-| `PATCH` | `/api/v1/admin/users/{id}/status` | `ROLE_ADMIN` only | Suspend (`SUSPENDED`) or reactivate (`ACTIVE`) a user account |
+| `PATCH` | `/api/v1/admin/users/{id}/status` | `ROLE_ADMIN` only | Suspend (`SUSPENDED`) or reactivate (`ACTIVE`) a user account (an admin cannot suspend their own account) |
+
+**Suspended accounts** are blocked on every protected route (`403`, `error: ACCOUNT_SUSPENDED`), including admin routes, even if their token is still valid. Only `GET /api/v1/users/me` stays available, so the app can display the status.
+
+**Where roles come from**: the backend merges the roles of the Keycloak token with the business roles stored in `user_granted_roles` (`V2__user_granted_roles.sql`). `OWNER` is self-service through the endpoint above. `SEMSAR` is reserved for the J5 verification workflow. `ADMIN` can only be assigned in Keycloak and is never read from the database.
 
 ---
 
@@ -297,7 +309,7 @@ cd Darbikhir
 .\mvnw.cmd test
 ```
 
-The test suite uses `application-test.yml` (H2 in PostgreSQL mode + Flyway `V1__init_users.sql` + Hibernate `ddl-auto: validate`) and real RSA-signed JWTs (`TestJwtSupport`) enforcing signature, issuer, expiration, not-before, and audience validation.
+The test suite uses `application-test.yml` (H2 in PostgreSQL mode + Flyway migrations + Hibernate `ddl-auto: validate`) and real RSA-signed JWTs (`TestJwtSupport`) enforcing signature, issuer, expiration, not-before, and audience validation.
 
 ---
 

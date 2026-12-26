@@ -78,6 +78,21 @@ class _FakeAuthRepository extends AuthRepository {
     initialProfile = updated;
     return updated;
   }
+
+  @override
+  Future<UserProfile> becomeOwner() async {
+    final current = initialProfile!;
+    final updated = UserProfile(
+      id: current.id,
+      keycloakId: current.keycloakId,
+      fullName: current.fullName,
+      email: current.email,
+      status: current.status,
+      roles: [...current.roles, 'OWNER'],
+    );
+    initialProfile = updated;
+    return updated;
+  }
 }
 
 void main() {
@@ -162,5 +177,35 @@ void main() {
 
     expect(find.text('Casablanca'), findsOneWidget);
     expect(find.text('+212 6 12 34 56 78'), findsOneWidget);
+  });
+
+  testWidgets('User can activate the owner role after confirmation',
+      (WidgetTester tester) async {
+    final controller = AuthController(
+      repository: _FakeAuthRepository(
+        tokenStorage: _InMemoryTokenStorage(),
+        initialProfile: const UserProfile(
+          id: '11111111-1111-1111-1111-111111111111',
+          keycloakId: 'kc-1',
+          fullName: 'Amina El Fassi',
+          email: 'amina@darbikhir.ma',
+          status: 'ACTIVE',
+          roles: ['USER'],
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(DarBikhirApp(authController: controller));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Devenir propriétaire'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Devenir propriétaire'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmer'));
+    await tester.pumpAndSettle();
+
+    expect(controller.state.profile?.roles, contains('OWNER'));
+    expect(find.text('Devenir propriétaire'), findsNothing);
   });
 }

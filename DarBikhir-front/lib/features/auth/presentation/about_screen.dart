@@ -94,7 +94,7 @@ class AboutScreen extends StatelessWidget {
                       const _RoleItem(
                         title: 'Propriétaire (OWNER)',
                         description:
-                            'Rôle attribué côté serveur pour la gestion de biens.',
+                            'Rôle à activer depuis votre profil pour publier et gérer des biens.',
                       ),
                       const Divider(height: 18),
                       const _RoleItem(

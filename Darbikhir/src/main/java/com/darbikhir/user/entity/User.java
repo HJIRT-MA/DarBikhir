@@ -1,17 +1,24 @@
 package com.darbikhir.user.entity;
 
+import com.darbikhir.security.AppRole;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -40,6 +47,13 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 24)
     private UserStatus status = UserStatus.ACTIVE;
+
+    /** Business roles granted by DarBikhir, in addition to the roles of the Keycloak token. */
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "user_granted_roles", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "role_name", nullable = false, length = 24)
+    @Enumerated(EnumType.STRING)
+    private Set<AppRole> grantedRoles = new HashSet<>();
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -118,6 +132,10 @@ public class User {
 
     public void setStatus(UserStatus status) {
         this.status = status;
+    }
+
+    public Set<AppRole> getGrantedRoles() {
+        return Set.copyOf(grantedRoles);
     }
 
     public Instant getCreatedAt() {

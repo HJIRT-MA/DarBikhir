@@ -46,6 +46,14 @@ services:
       retries: 10
       start_period: 30s
 
+  # Development mailbox: catches every e-mail sent by Keycloak (password reset). Web UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: darbikhir-mailpit
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+
   backend:
     profiles: ["full-stack"]
     build:

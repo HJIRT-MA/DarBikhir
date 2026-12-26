@@ -2,9 +2,9 @@ name: DarBikhir CI & Security Baseline
 
 on:
   push:
-    branches: ["main", "feat/*"]
+    branches: ["main", "develop", "feat/*"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "develop"]
 
 permissions:
   contents: read

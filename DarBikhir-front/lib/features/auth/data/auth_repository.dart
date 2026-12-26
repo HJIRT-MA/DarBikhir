@@ -140,6 +140,12 @@ class AuthRepository {
     return UserProfile.fromJson(json);
   }
 
+  Future<UserProfile> becomeOwner() async {
+    final json =
+        await _apiClientProvider().postJson('/api/v1/users/me/roles/owner');
+    return UserProfile.fromJson(json);
+  }
+
   Future<PublicUserProfile> fetchPublicProfile(String userId) async {
     final json =
         await _apiClientProvider().getJson('/api/v1/users/$userId/public-profile');

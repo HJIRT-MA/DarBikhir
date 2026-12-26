@@ -141,6 +141,24 @@ class AuthController extends ChangeNotifier {
     required String fullName,
     String? phone,
     String? city,
+  }) =>
+      _changeProfile(
+        () => _repository.updateProfile(
+          fullName: fullName,
+          phone: phone,
+          city: city,
+        ),
+        failureMessage: 'Impossible de mettre à jour le profil.',
+      );
+
+  Future<bool> becomeOwner() => _changeProfile(
+        _repository.becomeOwner,
+        failureMessage: 'Impossible d’activer le rôle propriétaire.',
+      );
+
+  Future<bool> _changeProfile(
+    Future<UserProfile> Function() action, {
+    required String failureMessage,
   }) async {
     if (_state.isBusy || !_state.isAuthenticated) return false;
 
@@ -151,11 +169,7 @@ class AuthController extends ChangeNotifier {
     ));
 
     try {
-      final updated = await _repository.updateProfile(
-        fullName: fullName,
-        phone: phone,
-        city: city,
-      );
+      final updated = await action();
       _updateState(AuthState(
         status: AuthStatus.authenticated,
         profile: updated,
@@ -180,7 +194,7 @@ class AuthController extends ChangeNotifier {
       return false;
     } catch (_) {
       _updateState(_state.copyWith(
-        errorMessage: 'Impossible de mettre à jour le profil.',
+        errorMessage: failureMessage,
         isBusy: false,
       ));
       return false;

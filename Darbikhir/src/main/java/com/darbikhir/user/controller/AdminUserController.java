@@ -1,6 +1,7 @@
 package com.darbikhir.user.controller;
 
 import com.darbikhir.common.response.PageResponse;
+import com.darbikhir.security.SecurityUtils;
 import com.darbikhir.user.dto.UpdateUserStatusRequest;
 import com.darbikhir.user.dto.UserProfileResponse;
 import com.darbikhir.user.service.UserService;
@@ -11,6 +12,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -42,8 +45,9 @@ public class AdminUserController {
     @PatchMapping("/{id}/status")
     @Operation(summary = "Suspend or reactivate a user account (ADMIN only)")
     public UserProfileResponse updateUserStatus(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
             @Valid @RequestBody UpdateUserStatusRequest request) {
-        return userService.updateUserStatus(id, request.status());
+        return userService.updateUserStatus(SecurityUtils.extractSubject(jwt), id, request.status());
     }
 }

@@ -13,6 +13,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -46,6 +47,14 @@ public class UserController {
             Authentication authentication,
             @Valid @RequestBody UpdateUserProfileRequest request) {
         return userService.updateCurrentUser(jwt, request, SecurityUtils.extractRoleNames(authentication));
+    }
+
+    @PostMapping("/me/roles/owner")
+    @Operation(summary = "Activate the OWNER role for the current user (idempotent)")
+    public UserProfileResponse becomeOwner(
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication) {
+        return userService.becomeOwner(jwt, SecurityUtils.extractRoleNames(authentication));
     }
 
     @GetMapping("/{id}/public-profile")

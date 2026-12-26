@@ -9,19 +9,25 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Maps Keycloak realm_access.roles and resource_access[client].roles into Spring Security ROLE_* authorities.
  * Only whitelisted {@link AppRole} values are accepted; arbitrary claims cannot grant privileges.
+ * Roles granted by DarBikhir itself (for example OWNER) are added from the database, except ADMIN.
  */
 public class KeycloakJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
     private final String resourceClientId;
+    private final Function<String, List<AppRole>> grantedRolesBySubject;
 
-    public KeycloakJwtAuthenticationConverter(String resourceClientId) {
+    public KeycloakJwtAuthenticationConverter(
+            String resourceClientId, Function<String, List<AppRole>> grantedRolesBySubject) {
         this.resourceClientId = resourceClientId;
+        this.grantedRolesBySubject = grantedRolesBySubject;
     }
 
     @Override
@@ -34,6 +40,10 @@ public class KeycloakJwtAuthenticationConverter implements Converter<Jwt, Abstra
         if (resourceAccessObj instanceof Map<?, ?> resourceAccess && resourceClientId != null) {
             extractRoles(resourceAccess.get(resourceClientId), authorities);
         }
+
+        grantedRolesBySubject.apply(jwt.getSubject()).stream()
+                .filter(role -> role != AppRole.ADMIN)
+                .forEach(role -> authorities.add(new SimpleGrantedAuthority(role.asAuthority())));
 
         return new JwtAuthenticationToken(jwt, authorities, jwt.getSubject());
     }

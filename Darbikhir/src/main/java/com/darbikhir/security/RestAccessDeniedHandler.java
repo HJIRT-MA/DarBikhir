@@ -35,12 +35,14 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
             AccessDeniedException accessDeniedException) throws IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String subject = auth != null ? auth.getName() : "anonymous";
-        log.warn("SECURITY_AUDIT event=FORBIDDEN subject={} method={} path={}",
+        boolean suspended = accessDeniedException instanceof AccountSuspendedException;
+        log.warn("SECURITY_AUDIT event={} subject={} method={} path={}",
+                suspended ? "SUSPENDED_USER_BLOCKED" : "FORBIDDEN",
                 subject, request.getMethod(), request.getRequestURI());
         ApiErrorResponse body = ApiErrorResponse.of(
                 HttpStatus.FORBIDDEN.value(),
-                "FORBIDDEN",
-                "You do not have permission to access this resource",
+                suspended ? AccountSuspendedException.ERROR_CODE : "FORBIDDEN",
+                suspended ? accessDeniedException.getMessage() : "You do not have permission to access this resource",
                 List.of(),
                 request.getRequestURI()
         );

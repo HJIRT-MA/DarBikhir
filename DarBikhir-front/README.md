@@ -1,6 +1,6 @@
 # DarBikhir Mobile (Flutter)
 
-Flutter mobile client (Android & iOS) for **DarBikhir**. Currently targets mobile platforms; Flutter Web OIDC is out of scope for this prototype.
+Flutter client for **DarBikhir**: Android and iOS through `flutter_appauth`, plus a Web build for browser demos (`WebAuthService`, same Authorization Code + PKCE `S256` flow).
 
 ## Authentication Flow
 

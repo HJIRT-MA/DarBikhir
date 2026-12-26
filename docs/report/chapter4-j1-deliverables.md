@@ -2,6 +2,8 @@
 
 Ce document rassemble les éléments vérifiables du **Jalon 1 (Cadrage, Architecture & Authentification)** pour intégration dans le rapport PFE / EMSI 4DDSI.
 
+> Texte à jour, numéroté comme le rapport PDF : [`corrections-rapport.tex`](corrections-rapport.tex). En cas de différence, ce fichier fait foi.
+
 ---
 
 ## §4.4.2 Intégration de l’authentification Flutter (OIDC + PKCE S256)

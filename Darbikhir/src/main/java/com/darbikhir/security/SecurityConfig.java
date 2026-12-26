@@ -1,11 +1,15 @@
 package com.darbikhir.security;
 
 import com.darbikhir.config.AppProperties;
+import com.darbikhir.user.repository.UserRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -19,6 +23,7 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.util.StringUtils;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -35,20 +40,30 @@ public class SecurityConfig {
     private final AppProperties appProperties;
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
     private final RestAccessDeniedHandler accessDeniedHandler;
+    private final ActiveAccountAuthorizationManager activeAccount;
+    private final UserRepository userRepository;
 
     public SecurityConfig(
             AppProperties appProperties,
             RestAuthenticationEntryPoint authenticationEntryPoint,
-            RestAccessDeniedHandler accessDeniedHandler) {
+            RestAccessDeniedHandler accessDeniedHandler,
+            ActiveAccountAuthorizationManager activeAccount,
+            UserRepository userRepository) {
         this.appProperties = appProperties;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
+        this.activeAccount = activeAccount;
+        this.userRepository = userRepository;
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         KeycloakJwtAuthenticationConverter jwtConverter =
-                new KeycloakJwtAuthenticationConverter(appProperties.getSecurity().getResourceClientId());
+                new KeycloakJwtAuthenticationConverter(
+                        appProperties.getSecurity().getResourceClientId(),
+                        userRepository::findGrantedRolesByKeycloakId);
+        AuthorizationManager<RequestAuthorizationContext> activeAdmin =
+                AuthorizationManagers.allOf(AuthorityAuthorizationManager.hasRole("ADMIN"), activeAccount);
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -66,10 +81,12 @@ public class SecurityConfig {
                                 "/actuator/health/**",
                                 "/actuator/info"
                         ).permitAll()
-                        .requestMatchers("/actuator/**").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/actuator/**").access(activeAdmin)
+                        .requestMatchers("/api/v1/admin/**").access(activeAdmin)
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/*/public-profile").permitAll()
-                        .anyRequest().authenticated())
+                        // Suspended users may still read their own profile, so the app can show their status.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
+                        .anyRequest().access(activeAccount))
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)

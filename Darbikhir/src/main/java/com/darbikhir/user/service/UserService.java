@@ -1,8 +1,10 @@
 package com.darbikhir.user.service;
 
+import com.darbikhir.common.exception.BusinessRuleException;
 import com.darbikhir.common.exception.ForbiddenOperationException;
 import com.darbikhir.common.exception.ResourceNotFoundException;
 import com.darbikhir.common.response.PageResponse;
+import com.darbikhir.security.AppRole;
 import com.darbikhir.security.SecurityUtils;
 import com.darbikhir.user.dto.PublicUserProfileResponse;
 import com.darbikhir.user.dto.UpdateUserProfileRequest;
@@ -12,15 +14,16 @@ import com.darbikhir.user.entity.UserStatus;
 import com.darbikhir.user.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 public class UserService {
@@ -50,6 +53,19 @@ public class UserService {
         return UserProfileResponse.from(saved, roles);
     }
 
+    @Transactional
+    public UserProfileResponse becomeOwner(Jwt jwt, List<String> currentRoles) {
+        User user = requireActiveUser(jwt);
+        if (userRepository.grantRoleIfAbsent(user.getId(), AppRole.OWNER.name()) == 1) {
+            log.info("SECURITY_AUDIT event=ROLE_GRANTED userId={} role={}", user.getId(), AppRole.OWNER);
+        }
+        List<String> roles = Stream.concat(currentRoles.stream(), Stream.of(AppRole.OWNER.name()))
+                .distinct()
+                .sorted()
+                .toList();
+        return UserProfileResponse.from(user, roles);
+    }
+
     @Transactional(readOnly = true)
     public PublicUserProfileResponse getPublicProfile(UUID userId) {
         User user = userRepository.findById(userId)
@@ -64,11 +80,19 @@ public class UserService {
     }
 
     @Transactional
-    public UserProfileResponse updateUserStatus(UUID userId, UserStatus status) {
+    public UserProfileResponse updateUserStatus(String actorKeycloakId, UUID userId, UserStatus status) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (status == UserStatus.SUSPENDED && user.getKeycloakId().equals(actorKeycloakId)) {
+            throw new BusinessRuleException("Administrators cannot suspend their own account");
+        }
+        UserStatus previous = user.getStatus();
         user.setStatus(status);
         User saved = userRepository.save(user);
+        if (previous != status) {
+            log.info("SECURITY_AUDIT event=USER_STATUS_CHANGED actor={} userId={} from={} to={}",
+                    actorKeycloakId, saved.getId(), previous, status);
+        }
         return UserProfileResponse.from(saved, List.of());
     }
 
@@ -112,15 +136,14 @@ public class UserService {
     }
 
     private User provisionNewUser(String keycloakId, String fullName, String email) {
-        User candidate = new User(keycloakId, fullName, email);
-        try {
-            User saved = userRepository.saveAndFlush(candidate);
-            log.info("SECURITY_AUDIT event=USER_PROVISIONED userId={}", saved.getId());
-            return saved;
-        } catch (DataIntegrityViolationException ex) {
-            return userRepository.findByKeycloakId(keycloakId)
-                    .orElseThrow(() -> ex);
+        int created = userRepository.insertIfAbsent(
+                UUID.randomUUID(), keycloakId, fullName, email, Instant.now());
+        User user = userRepository.findByKeycloakId(keycloakId)
+                .orElseThrow(() -> new IllegalStateException("User account could not be provisioned"));
+        if (created == 1) {
+            log.info("SECURITY_AUDIT event=USER_PROVISIONED userId={}", user.getId());
         }
+        return user;
     }
 
     private String extractFullName(Jwt jwt) {
