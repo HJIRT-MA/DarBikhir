@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/secure_token_storage.dart';
+import '../features/ai/data/ai_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/auth_service_factory.dart';
 import '../features/auth/presentation/auth_controller.dart';
@@ -30,13 +31,15 @@ class DarBikhirApp extends StatefulWidget {
     this.dealRepository,
     this.notificationRepository,
     this.proRepository,
+    this.aiRepository,
   }) : assert(
           (authController == null) == (listingRepository == null) &&
               (authController == null) == (communityRepository == null) &&
               (authController == null) == (moderationRepository == null) &&
               (authController == null) == (dealRepository == null) &&
               (authController == null) == (notificationRepository == null) &&
-              (authController == null) == (proRepository == null),
+              (authController == null) == (proRepository == null) &&
+              (authController == null) == (aiRepository == null),
           'Provide all the dependencies or none',
         );
 
@@ -47,6 +50,7 @@ class DarBikhirApp extends StatefulWidget {
   final DealRepository? dealRepository;
   final NotificationRepository? notificationRepository;
   final ProRepository? proRepository;
+  final AiRepository? aiRepository;
 
   @override
   State<DarBikhirApp> createState() => _DarBikhirAppState();
@@ -60,6 +64,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
   late final DealRepository _dealRepository;
   late final NotificationRepository _notificationRepository;
   late final ProRepository _proRepository;
+  late final AiRepository _aiRepository;
   late final ExploreController _exploreController;
   late final UnreadCountController _unreadController;
   late final GoRouter _router;
@@ -77,6 +82,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       _dealRepository = widget.dealRepository!;
       _notificationRepository = widget.notificationRepository!;
       _proRepository = widget.proRepository!;
+      _aiRepository = widget.aiRepository!;
     } else {
       _ownsController = true;
       _buildDefaultDependencies();
@@ -92,6 +98,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       dealRepository: _dealRepository,
       notificationRepository: _notificationRepository,
       proRepository: _proRepository,
+      aiRepository: _aiRepository,
       exploreController: _exploreController,
       unreadController: _unreadController,
     );
@@ -124,6 +131,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
     _dealRepository = DealRepository(apiClient: apiClient);
     _notificationRepository = NotificationRepository(apiClient: apiClient);
     _proRepository = ProRepository(apiClient: apiClient);
+    _aiRepository = AiRepository(apiClient: apiClient);
   }
 
   void _onAuthChanged() {

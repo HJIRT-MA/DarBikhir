@@ -46,6 +46,7 @@ Future<FakeAuthRepository> _openApp(
       dealRepository: FakeDealRepository(),
       notificationRepository: notifications ?? FakeNotificationRepository(),
       proRepository: pro ?? FakeProRepository(),
+      aiRepository: FakeAiRepository(),
     ),
   );
   await tester.pumpAndSettle();

@@ -6,6 +6,7 @@ import '../../../app/theme.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/paged_list_view.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../auth/presentation/sign_in_prompt.dart';
 import '../../notifications/presentation/notification_controllers.dart';
 import '../../notifications/presentation/widgets/member_actions.dart';
 import '../data/listing_repository.dart';
@@ -184,6 +185,23 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                onPressed: () {
+                  if (requireSignIn(
+                    context,
+                    widget.authController,
+                    'Connectez-vous pour utiliser la recherche DarAI.',
+                  )) {
+                    context.push(AppRoutes.aiSearch);
+                  }
+                },
+                icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                label: const Text('Recherche DarAI'),
+              ),
             ),
             const SizedBox(height: 12),
             SingleChildScrollView(

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/ai/data/ai_repository.dart';
+import '../features/ai/presentation/ai_search_screen.dart';
 import '../features/auth/models/auth_state.dart';
 import '../features/auth/presentation/about_screen.dart';
 import '../features/auth/presentation/auth_controller.dart';
@@ -44,6 +46,7 @@ class AppRoutes {
   static const welcome = '/welcome';
   static const about = '/about';
   static const explore = '/explore';
+  static const aiSearch = '/ai-search';
   static const community = '/community';
   static const favorites = '/favorites';
   static const myListings = '/my-listings';
@@ -96,6 +99,7 @@ bool _isProtectedRoute(String location) =>
     location == AppRoutes.publicProfile ||
     location == AppRoutes.session ||
     location == AppRoutes.notifications ||
+    location == AppRoutes.aiSearch ||
     location == AppRoutes.semsarApplication ||
     location == AppRoutes.messages ||
     location.startsWith('${AppRoutes.messages}/') ||
@@ -117,6 +121,7 @@ GoRouter createAppRouter({
   required DealRepository dealRepository,
   required NotificationRepository notificationRepository,
   required ProRepository proRepository,
+  required AiRepository aiRepository,
   required ExploreController exploreController,
   required UnreadCountController unreadController,
 }) {
@@ -334,6 +339,15 @@ GoRouter createAppRouter({
           key: ValueKey(state.pathParameters['id']),
           userId: state.pathParameters['id']!,
           repository: proRepository,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.aiSearch,
+        builder: (context, state) => AiSearchScreen(
+          repository: aiRepository,
+          listingRepository: listingRepository,
+          authController: authController,
+          exploreController: exploreController,
         ),
       ),
     ],

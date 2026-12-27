@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:darbikhir_front/core/errors/app_exception.dart';
+import 'package:darbikhir_front/features/ai/data/ai_repository.dart';
+import 'package:darbikhir_front/features/ai/models/ai_search.dart';
 import 'package:darbikhir_front/core/storage/secure_token_storage.dart';
 import 'package:darbikhir_front/features/auth/data/auth_repository.dart';
 import 'package:darbikhir_front/features/auth/data/auth_service.dart';
@@ -1063,5 +1065,78 @@ class FakeProRepository implements ProRepository {
   Future<void> deleteProspect(String id) async {
     _act('delete:$id');
     prospects.removeWhere((item) => item.id == id);
+  }
+}
+
+class FakeAiRepository implements AiRepository {
+  FakeAiRepository({
+    List<Listing>? listings,
+    AiCriteria? criteria,
+    this.engine = AiEngine.ruleBased,
+    this.fallbackUsed = false,
+  })  : listings = listings ?? [testListing()],
+        criteria = criteria ??
+            const AiCriteria(
+              city: 'Casablanca',
+              propertyType: PropertyType.apartment,
+              maxPrice: 5000,
+              furnished: true,
+              features: [ListingFeature.wifi],
+            );
+
+  final List<Listing> listings;
+  final AiCriteria criteria;
+  final AiEngine engine;
+  final bool fallbackUsed;
+  final List<String> queries = [];
+  AiCriteria? lastCriteriaSearch;
+  Object? error;
+
+  @override
+  Future<AiSearchResult> search(String query, {int page = 0}) async {
+    queries.add(query);
+    final pendingError = error;
+    if (pendingError != null) {
+      throw pendingError;
+    }
+    return AiSearchResult(
+      criteria: criteria,
+      engine: engine,
+      fallbackUsed: fallbackUsed,
+      results: ListingPage(
+        listings: listings,
+        page: page,
+        total: listings.length,
+        isLast: true,
+      ),
+    );
+  }
+
+  @override
+  Future<ListingPage> searchWithCriteria(
+    AiCriteria criteria, {
+    int page = 0,
+  }) async {
+    lastCriteriaSearch = criteria;
+    final pendingError = error;
+    if (pendingError != null) {
+      throw pendingError;
+    }
+    final filtered = listings.where((listing) {
+      if (criteria.city != null &&
+          listing.city.toLowerCase() != criteria.city!.toLowerCase()) {
+        return false;
+      }
+      if (criteria.maxPrice != null && listing.price > criteria.maxPrice!) {
+        return false;
+      }
+      return true;
+    }).toList(growable: false);
+    return ListingPage(
+      listings: filtered,
+      page: page,
+      total: filtered.length,
+      isLast: true,
+    );
   }
 }

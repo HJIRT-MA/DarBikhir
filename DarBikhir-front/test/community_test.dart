@@ -33,6 +33,7 @@ Future<void> _openApp(
       dealRepository: FakeDealRepository(),
       notificationRepository: FakeNotificationRepository(),
       proRepository: FakeProRepository(),
+      aiRepository: FakeAiRepository(),
     ),
   );
   await tester.pumpAndSettle();

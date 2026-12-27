@@ -29,6 +29,7 @@ Future<void> _openExplore(
       dealRepository: FakeDealRepository(),
       notificationRepository: FakeNotificationRepository(),
       proRepository: FakeProRepository(),
+      aiRepository: FakeAiRepository(),
     ),
   );
   await tester.pumpAndSettle();
