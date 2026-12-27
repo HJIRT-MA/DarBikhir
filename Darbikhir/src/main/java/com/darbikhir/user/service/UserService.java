@@ -28,6 +28,9 @@ import java.util.stream.Stream;
 @Service
 public class UserService {
 
+    /** Matches no account, so visitors can go through the same queries as members. */
+    private static final UUID VISITOR = new UUID(0, 0);
+
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
 
     private final UserRepository userRepository;
@@ -104,6 +107,14 @@ public class UserService {
             throw new ForbiddenOperationException("Account is suspended");
         }
         return user;
+    }
+
+    /** Reader of a public page: the token is optional, and reading never creates an account. */
+    @Transactional(readOnly = true)
+    public UUID viewerId(Jwt jwt) {
+        return jwt == null
+                ? VISITOR
+                : userRepository.findByKeycloakId(jwt.getSubject()).map(User::getId).orElse(VISITOR);
     }
 
     @Transactional(readOnly = true)

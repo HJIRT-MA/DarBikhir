@@ -11,6 +11,7 @@ public class AppProperties {
     private final Security security = new Security();
     private final Storage storage = new Storage();
     private final Ai ai = new Ai();
+    private final Limits limits = new Limits();
 
     public Cors getCors() {
         return cors;
@@ -26,6 +27,10 @@ public class AppProperties {
 
     public Ai getAi() {
         return ai;
+    }
+
+    public Limits getLimits() {
+        return limits;
     }
 
     public static class Cors {
@@ -79,6 +84,37 @@ public class AppProperties {
 
         public void setLocalRoot(String localRoot) {
             this.localRoot = localRoot;
+        }
+    }
+
+    /** Actions allowed per member over one hour. */
+    public static class Limits {
+        private int postsPerHour = 5;
+        private int commentsPerHour = 30;
+        private int reportsPerHour = 10;
+
+        public int getPostsPerHour() {
+            return postsPerHour;
+        }
+
+        public void setPostsPerHour(int postsPerHour) {
+            this.postsPerHour = postsPerHour;
+        }
+
+        public int getCommentsPerHour() {
+            return commentsPerHour;
+        }
+
+        public void setCommentsPerHour(int commentsPerHour) {
+            this.commentsPerHour = commentsPerHour;
+        }
+
+        public int getReportsPerHour() {
+            return reportsPerHour;
+        }
+
+        public void setReportsPerHour(int reportsPerHour) {
+            this.reportsPerHour = reportsPerHour;
         }
     }
 

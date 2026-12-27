@@ -90,7 +90,12 @@ public class SecurityConfig {
                                 HttpMethod.GET,
                                 "/api/v1/listings",
                                 "/api/v1/listings/*",
-                                "/api/v1/listings/*/images/*"
+                                "/api/v1/listings/*/images/*",
+                                "/api/v1/communities",
+                                "/api/v1/communities/*",
+                                "/api/v1/communities/*/posts",
+                                "/api/v1/posts/*",
+                                "/api/v1/posts/*/comments"
                         ).permitAll()
                         // Suspended users may still read their own profile, so the app can show their status.
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()

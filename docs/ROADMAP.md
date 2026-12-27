@@ -56,7 +56,7 @@ Branch `feat/j3-community`, from `main`.
 - [x] **DECIDE** Who creates communities: a fixed list by city and theme, created by a migration (chosen on 27 December).
 - [x] Write `docs/design/j3-community.md`: rules, states, endpoints, screens.
 - [ ] Migration: communities, posts, comments (one level of replies), votes, reports. One vote per member and target, enforced by a unique constraint.
-- [ ] API: read communities, posts and comments without an account; write, edit and delete one's own content; vote up, down or cancel; sort by newest or score; paging.
+- [x] API: read communities, posts and comments without an account; write, edit and delete one's own content; vote up, down or cancel; sort by newest or score; paging.
 - [ ] Reports (BF06): a member reports a post, a comment or a **listing**, with a reason. One open report per member and target. Nobody reports their own content.
 - [ ] Moderation for ADMIN: queue of open reports, then dismiss or hide the content, with a written reason. Hidden content disappears for everyone except its author, who sees that it was hidden. Every decision is audited.
 - [ ] A hidden listing leaves the search and the favorites, and its owner cannot publish it again.
