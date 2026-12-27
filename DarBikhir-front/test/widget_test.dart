@@ -17,6 +17,8 @@ Future<AuthController> _pumpApp(
     DarBikhirApp(
       authController: controller,
       listingRepository: FakeListingRepository(),
+      communityRepository: FakeCommunityRepository(),
+      moderationRepository: FakeModerationRepository(),
     ),
   );
   await tester.pumpAndSettle();

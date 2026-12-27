@@ -137,6 +137,17 @@ class ApiClient {
     }
   }
 
+  Future<List<Map<String, dynamic>>> getJsonList(String path) async {
+    try {
+      final response = await _dio.get<List<dynamic>>(path);
+      return (response.data ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList(growable: false);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
   Future<Uint8List> getBytes(String path) async {
     try {
       final response = await _dio.get<List<int>>(
@@ -244,6 +255,12 @@ class ApiClient {
     }
     if (status == 404) {
       return AppException.notFound();
+    }
+    if (status == 409) {
+      return AppException.conflict();
+    }
+    if (status == 429) {
+      return AppException.tooManyRequests();
     }
     if (status == 400 || status == 422) {
       final data = e.response?.data;

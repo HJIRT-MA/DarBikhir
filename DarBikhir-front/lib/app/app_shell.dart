@@ -28,6 +28,12 @@ class AppShell extends StatelessWidget {
         label: 'Explorer',
       ),
       const _Destination(
+        route: AppRoutes.community,
+        icon: Icons.forum_outlined,
+        selectedIcon: Icons.forum_rounded,
+        label: 'Communauté',
+      ),
+      const _Destination(
         route: AppRoutes.favorites,
         icon: Icons.favorite_border_rounded,
         selectedIcon: Icons.favorite_rounded,

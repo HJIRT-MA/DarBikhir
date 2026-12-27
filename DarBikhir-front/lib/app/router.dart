@@ -7,6 +7,11 @@ import '../features/auth/presentation/profile_screen.dart';
 import '../features/auth/presentation/public_profile_screen.dart';
 import '../features/auth/presentation/session_security_screen.dart';
 import '../features/auth/presentation/welcome_screen.dart';
+import '../features/community/data/community_repository.dart';
+import '../features/community/presentation/communities_screen.dart';
+import '../features/community/presentation/community_posts_screen.dart';
+import '../features/community/presentation/post_detail_screen.dart';
+import '../features/community/presentation/post_form_screen.dart';
 import '../features/listings/data/listing_repository.dart';
 import '../features/listings/presentation/explore_screen.dart';
 import '../features/listings/presentation/favorites_screen.dart';
@@ -14,6 +19,8 @@ import '../features/listings/presentation/listing_detail_screen.dart';
 import '../features/listings/presentation/listing_form_screen.dart';
 import '../features/listings/presentation/listing_list_controller.dart';
 import '../features/listings/presentation/my_listings_screen.dart';
+import '../features/moderation/data/moderation_repository.dart';
+import '../features/moderation/presentation/moderation_screen.dart';
 import '../features/splash/splash_screen.dart';
 import 'app_shell.dart';
 
@@ -24,26 +31,43 @@ class AppRoutes {
   static const welcome = '/welcome';
   static const about = '/about';
   static const explore = '/explore';
+  static const community = '/community';
   static const favorites = '/favorites';
   static const myListings = '/my-listings';
   static const newListing = '/my-listings/new';
   static const profile = '/profile';
   static const publicProfile = '/public-profile';
   static const session = '/session';
+  static const moderation = '/moderation';
 
   static String listing(String id) => '/listings/$id';
 
   static String editListing(String id) => '/my-listings/$id/edit';
+
+  static String communityPosts(String slug) => '/community/$slug';
+
+  static String newPost(String slug) => '/community/$slug/new';
+
+  static String post(String id) => '/posts/$id';
+
+  static String editPost(String id) => '/posts/$id/edit';
 }
 
 bool _isPublisherRoute(String location) =>
     location == AppRoutes.myListings ||
     location.startsWith('${AppRoutes.myListings}/');
 
+bool _isPostFormRoute(String location) =>
+    (location.startsWith('${AppRoutes.community}/') &&
+        location.endsWith('/new')) ||
+    (location.startsWith('/posts/') && location.endsWith('/edit'));
+
 bool _isProtectedRoute(String location) =>
     location == AppRoutes.profile ||
     location == AppRoutes.publicProfile ||
     location == AppRoutes.session ||
+    location == AppRoutes.moderation ||
+    _isPostFormRoute(location) ||
     _isPublisherRoute(location);
 
 bool _isPublicAuthRoute(String location) =>
@@ -54,6 +78,8 @@ bool _isPublicAuthRoute(String location) =>
 GoRouter createAppRouter({
   required AuthController authController,
   required ListingRepository listingRepository,
+  required CommunityRepository communityRepository,
+  required ModerationRepository moderationRepository,
   required ExploreController exploreController,
 }) {
   return GoRouter(
@@ -74,6 +100,10 @@ GoRouter createAppRouter({
         }
         if (_isPublisherRoute(location) &&
             !authState.profile!.canPublishListings) {
+          return AppRoutes.profile;
+        }
+        if (location == AppRoutes.moderation &&
+            !authState.profile!.canModerate) {
           return AppRoutes.profile;
         }
         return null;
@@ -111,6 +141,11 @@ GoRouter createAppRouter({
               repository: listingRepository,
               authController: authController,
             ),
+          ),
+          GoRoute(
+            path: AppRoutes.community,
+            builder: (context, state) =>
+                CommunitiesScreen(repository: communityRepository),
           ),
           GoRoute(
             path: AppRoutes.favorites,
@@ -166,7 +201,44 @@ GoRouter createAppRouter({
           repository: listingRepository,
           exploreController: exploreController,
           authController: authController,
+          moderationRepository: moderationRepository,
         ),
+      ),
+      GoRoute(
+        path: '${AppRoutes.community}/:slug',
+        builder: (context, state) => CommunityPostsScreen(
+          slug: state.pathParameters['slug']!,
+          repository: communityRepository,
+          authController: authController,
+        ),
+      ),
+      GoRoute(
+        path: '${AppRoutes.community}/:slug/new',
+        builder: (context, state) => PostFormScreen.create(
+          slug: state.pathParameters['slug']!,
+          repository: communityRepository,
+        ),
+      ),
+      GoRoute(
+        path: '/posts/:id',
+        builder: (context, state) => PostDetailScreen(
+          postId: state.pathParameters['id']!,
+          repository: communityRepository,
+          moderationRepository: moderationRepository,
+          authController: authController,
+        ),
+      ),
+      GoRoute(
+        path: '/posts/:id/edit',
+        builder: (context, state) => PostFormScreen.edit(
+          postId: state.pathParameters['id']!,
+          repository: communityRepository,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.moderation,
+        builder: (context, state) =>
+            ModerationScreen(repository: moderationRepository),
       ),
     ],
   );

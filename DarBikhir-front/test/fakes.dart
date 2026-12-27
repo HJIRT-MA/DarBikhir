@@ -6,9 +6,14 @@ import 'package:darbikhir_front/core/storage/secure_token_storage.dart';
 import 'package:darbikhir_front/features/auth/data/auth_repository.dart';
 import 'package:darbikhir_front/features/auth/data/auth_service.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
+import 'package:darbikhir_front/features/community/data/community_repository.dart';
+import 'package:darbikhir_front/features/community/models/community.dart';
 import 'package:darbikhir_front/features/listings/data/listing_repository.dart';
 import 'package:darbikhir_front/features/listings/models/listing.dart';
 import 'package:darbikhir_front/features/listings/models/listing_filter.dart';
+import 'package:darbikhir_front/features/moderation/data/moderation_repository.dart';
+import 'package:darbikhir_front/features/moderation/models/report.dart';
+import 'package:darbikhir_front/shared/paging/result_page.dart';
 
 UserProfile testProfile({List<String> roles = const ['USER']}) => UserProfile(
       id: '11111111-1111-1111-1111-111111111111',
@@ -25,6 +30,8 @@ Listing testListing({
   String title = 'Appartement à Maârif',
   ListingStatus status = ListingStatus.published,
   List<ListingImage> images = const [],
+  bool isHidden = false,
+  String? hiddenReason,
 }) =>
     Listing(
       id: id,
@@ -44,6 +51,32 @@ Listing testListing({
       features: const {ListingFeature.wifi},
       status: status,
       images: images,
+      isHidden: isHidden,
+      hiddenReason: hiddenReason,
+    );
+
+Post testPost({
+  String id = 'post-1',
+  String authorId = 'someone-else',
+  String title = 'Quel quartier choisir ?',
+  String body = 'Je cherche un quartier calme.',
+  int commentCount = 0,
+  bool isHidden = false,
+  String? hiddenReason,
+}) =>
+    Post(
+      id: id,
+      communitySlug: 'casablanca',
+      communityName: 'Casablanca',
+      authorId: authorId,
+      authorName: 'Salma Idrissi',
+      title: title,
+      body: body,
+      votes: const VoteResult(score: 3, myVote: 0),
+      commentCount: commentCount,
+      createdAt: DateTime(2027, 1, 20),
+      isHidden: isHidden,
+      hiddenReason: hiddenReason,
     );
 
 class FakeAuthService implements AuthService {
@@ -248,3 +281,210 @@ class FakeListingRepository implements ListingRepository {
 final Uint8List transparentPng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 );
+
+/// Keeps one community in memory; the signed-in member is [testProfile].
+class FakeCommunityRepository implements CommunityRepository {
+  FakeCommunityRepository({
+    List<Post> posts = const [],
+    List<Comment> comments = const [],
+  })  : posts = [...posts],
+        comments = [...comments];
+
+  final List<Post> posts;
+  final List<Comment> comments;
+  final List<ContributionSort> postSorts = [];
+  final List<String> votes = [];
+  AppException? nextError;
+
+  static const _casablanca = Community(
+    slug: 'casablanca',
+    kind: CommunityKind.city,
+    name: 'Casablanca',
+    description: 'Vivre à Casablanca',
+  );
+
+  void _failIfAsked() {
+    final error = nextError;
+    nextError = null;
+    if (error != null) throw error;
+  }
+
+  ResultPage<T> _page<T>(List<T> items) => ResultPage(
+        items: [...items],
+        page: 0,
+        total: items.length,
+        isLast: true,
+      );
+
+  @override
+  Future<List<Community>> fetchCommunities() async {
+    _failIfAsked();
+    return const [
+      _casablanca,
+      Community(
+        slug: 'arnaques',
+        kind: CommunityKind.theme,
+        name: 'Arnaques',
+        description: 'Reconnaître les fausses annonces',
+      ),
+    ];
+  }
+
+  @override
+  Future<Community> fetchCommunity(String slug) async => _casablanca;
+
+  @override
+  Future<ResultPage<Post>> fetchPosts(
+    String slug, {
+    required ContributionSort sort,
+    int page = 0,
+  }) async {
+    postSorts.add(sort);
+    return _page(posts);
+  }
+
+  @override
+  Future<Post> fetchPost(String id) async => posts.firstWhere(
+        (post) => post.id == id,
+        orElse: () => throw AppException.notFound(),
+      );
+
+  @override
+  Future<Post> createPost(String slug, String title, String body) async {
+    _failIfAsked();
+    final post = testPost(
+      id: 'created',
+      authorId: testProfile().id,
+      title: title,
+      body: body,
+    );
+    posts.add(post);
+    return post;
+  }
+
+  @override
+  Future<Post> updatePost(String id, String title, String body) async {
+    final updated = testPost(
+      id: id,
+      authorId: testProfile().id,
+      title: title,
+      body: body,
+    );
+    posts[posts.indexWhere((post) => post.id == id)] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> deletePost(String id) async =>
+      posts.removeWhere((post) => post.id == id);
+
+  @override
+  Future<VoteResult> votePost(String id, int direction) async {
+    _failIfAsked();
+    votes.add('$id:$direction');
+    return VoteResult(score: 3 + direction, myVote: direction);
+  }
+
+  @override
+  Future<ResultPage<Comment>> fetchComments(
+    String postId, {
+    required ContributionSort sort,
+    int page = 0,
+  }) async =>
+      _page(comments);
+
+  @override
+  Future<Comment> createComment(
+    String postId,
+    String body, {
+    String? parentId,
+  }) async {
+    _failIfAsked();
+    final comment = Comment(
+      id: 'comment-${comments.length + 1}-new',
+      authorId: testProfile().id,
+      authorName: testProfile().fullName,
+      body: body,
+      createdAt: DateTime(2027, 1, 21),
+    );
+    final parent = comments.indexWhere((comment) => comment.id == parentId);
+    if (parent < 0) {
+      comments.add(comment);
+    } else {
+      comments[parent] = comments[parent]
+          .copyWith(replies: [...comments[parent].replies, comment]);
+    }
+    return comment;
+  }
+
+  @override
+  Future<Comment> updateComment(String id, String body) async {
+    final position = comments.indexWhere((comment) => comment.id == id);
+    return comments[position] = Comment(
+      id: id,
+      authorId: comments[position].authorId,
+      authorName: comments[position].authorName,
+      body: body,
+      createdAt: comments[position].createdAt,
+      isEdited: true,
+    );
+  }
+
+  @override
+  Future<void> deleteComment(String id) async =>
+      comments.removeWhere((comment) => comment.id == id);
+
+  @override
+  Future<VoteResult> voteComment(String id, int direction) async {
+    votes.add('$id:$direction');
+    return VoteResult(score: direction, myVote: direction);
+  }
+}
+
+class FakeModerationRepository implements ModerationRepository {
+  FakeModerationRepository([List<Report> reports = const []])
+      : openReports = [...reports];
+
+  final List<Report> openReports;
+  final List<String> sentReports = [];
+  final List<String> decisions = [];
+  AppException? nextError;
+
+  void _failIfAsked() {
+    final error = nextError;
+    nextError = null;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<void> report({
+    required ReportTargetType targetType,
+    required String targetId,
+    required ReportReason reason,
+    required String details,
+  }) async {
+    _failIfAsked();
+    sentReports.add('${targetType.code}:$targetId:${reason.code}:$details');
+  }
+
+  @override
+  Future<ResultPage<Report>> fetchOpenReports({int page = 0}) async =>
+      ResultPage(
+        items: [...openReports],
+        page: 0,
+        total: openReports.length,
+        isLast: true,
+      );
+
+  @override
+  Future<void> decide(
+    String reportId, {
+    required bool hide,
+    required String note,
+  }) async {
+    final report = openReports.firstWhere((report) => report.id == reportId);
+    openReports.removeWhere((other) => other.targetId == report.targetId);
+    _failIfAsked();
+    decisions.add('$reportId:${hide ? 'HIDE' : 'DISMISS'}:$note');
+  }
+}

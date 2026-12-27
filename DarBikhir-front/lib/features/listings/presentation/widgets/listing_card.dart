@@ -52,7 +52,10 @@ class ListingCard extends StatelessWidget {
                     Positioned(
                       left: 10,
                       top: 10,
-                      child: ListingStatusChip(status: listing.status),
+                      child: ListingStatusChip(
+                        status: listing.status,
+                        isHidden: listing.isHidden,
+                      ),
                     ),
                   if (onFavoritePressed != null)
                     Positioned(
@@ -140,17 +143,24 @@ class FavoriteButton extends StatelessWidget {
 }
 
 class ListingStatusChip extends StatelessWidget {
-  const ListingStatusChip({super.key, required this.status});
+  const ListingStatusChip({
+    super.key,
+    required this.status,
+    this.isHidden = false,
+  });
 
   final ListingStatus status;
+  final bool isHidden;
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (status) {
-      ListingStatus.published => DarBikhirColors.primaryGreen,
-      ListingStatus.draft => DarBikhirColors.goldAccent,
-      ListingStatus.archived => DarBikhirColors.darkGreen,
-    };
+    final color = isHidden
+        ? Theme.of(context).colorScheme.error
+        : switch (status) {
+            ListingStatus.published => DarBikhirColors.primaryGreen,
+            ListingStatus.draft => DarBikhirColors.goldAccent,
+            ListingStatus.archived => DarBikhirColors.darkGreen,
+          };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -158,7 +168,7 @@ class ListingStatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        status.label,
+        isHidden ? 'Masquée' : status.label,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.w600,

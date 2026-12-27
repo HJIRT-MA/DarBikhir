@@ -8,24 +8,32 @@ import '../core/storage/secure_token_storage.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/auth_service_factory.dart';
 import '../features/auth/presentation/auth_controller.dart';
+import '../features/community/data/community_repository.dart';
 import '../features/listings/data/listing_repository.dart';
 import '../features/listings/presentation/listing_list_controller.dart';
+import '../features/moderation/data/moderation_repository.dart';
 import 'router.dart';
 import 'theme.dart';
 
 class DarBikhirApp extends StatefulWidget {
-  /// Tests inject both dependencies; the real app builds them from its configuration.
+  /// Tests inject all the dependencies; the real app builds them from its configuration.
   const DarBikhirApp({
     super.key,
     this.authController,
     this.listingRepository,
+    this.communityRepository,
+    this.moderationRepository,
   }) : assert(
-          (authController == null) == (listingRepository == null),
-          'Provide both dependencies or none',
+          (authController == null) == (listingRepository == null) &&
+              (authController == null) == (communityRepository == null) &&
+              (authController == null) == (moderationRepository == null),
+          'Provide all the dependencies or none',
         );
 
   final AuthController? authController;
   final ListingRepository? listingRepository;
+  final CommunityRepository? communityRepository;
+  final ModerationRepository? moderationRepository;
 
   @override
   State<DarBikhirApp> createState() => _DarBikhirAppState();
@@ -34,6 +42,8 @@ class DarBikhirApp extends StatefulWidget {
 class _DarBikhirAppState extends State<DarBikhirApp> {
   late final AuthController _authController;
   late final ListingRepository _listingRepository;
+  late final CommunityRepository _communityRepository;
+  late final ModerationRepository _moderationRepository;
   late final ExploreController _exploreController;
   late final GoRouter _router;
   bool _ownsController = false;
@@ -45,6 +55,8 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
     if (widget.authController != null) {
       _authController = widget.authController!;
       _listingRepository = widget.listingRepository!;
+      _communityRepository = widget.communityRepository!;
+      _moderationRepository = widget.moderationRepository!;
     } else {
       _ownsController = true;
       _buildDefaultDependencies();
@@ -53,6 +65,8 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
     _router = createAppRouter(
       authController: _authController,
       listingRepository: _listingRepository,
+      communityRepository: _communityRepository,
+      moderationRepository: _moderationRepository,
       exploreController: _exploreController,
     );
     _authController.addListener(_onAuthChanged);
@@ -79,6 +93,8 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
     );
     _authController = AuthController(repository: repository);
     _listingRepository = ListingRepository(apiClient: apiClient);
+    _communityRepository = CommunityRepository(apiClient: apiClient);
+    _moderationRepository = ModerationRepository(apiClient: apiClient);
   }
 
   void _onAuthChanged() {

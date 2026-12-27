@@ -1,3 +1,5 @@
+import '../../../shared/paging/result_page.dart';
+
 enum PropertyType {
   apartment('APARTMENT', 'Appartement'),
   house('HOUSE', 'Maison'),
@@ -87,6 +89,8 @@ class Listing {
     required this.status,
     this.images = const [],
     this.isFavorite = false,
+    this.isHidden = false,
+    this.hiddenReason,
   });
 
   factory Listing.fromJson(Map<String, dynamic> json) {
@@ -120,6 +124,8 @@ class Listing {
           .map(ListingImage.fromJson)
           .toList(growable: false),
       isFavorite: json['favorite'] == true,
+      isHidden: json['hidden'] == true,
+      hiddenReason: json['hiddenReason']?.toString(),
     );
   }
 
@@ -145,6 +151,10 @@ class Listing {
   final ListingStatus status;
   final List<ListingImage> images;
   final bool isFavorite;
+
+  /// Hidden by a moderator; only the owner still receives the listing, with the reason.
+  final bool isHidden;
+  final String? hiddenReason;
 
   bool get isPublished => status == ListingStatus.published;
 
@@ -181,31 +191,30 @@ class Listing {
         status: status,
         images: images,
         isFavorite: value,
+        isHidden: isHidden,
+        hiddenReason: hiddenReason,
       );
 }
 
-class ListingPage {
+class ListingPage extends ResultPage<Listing> {
   const ListingPage({
-    required this.listings,
-    required this.page,
-    required this.total,
-    required this.isLast,
-  });
+    required List<Listing> listings,
+    required super.page,
+    required super.total,
+    required super.isLast,
+  }) : super(items: listings);
 
-  factory ListingPage.fromJson(Map<String, dynamic> json) => ListingPage(
-        listings: (json['content'] as List? ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(Listing.fromJson)
-            .toList(growable: false),
-        page: (json['page'] as num).toInt(),
-        total: (json['totalElements'] as num).toInt(),
-        isLast: json['last'] == true,
-      );
+  factory ListingPage.fromJson(Map<String, dynamic> json) {
+    final result = ResultPage.fromJson(json, Listing.fromJson);
+    return ListingPage(
+      listings: result.items,
+      page: result.page,
+      total: result.total,
+      isLast: result.isLast,
+    );
+  }
 
-  final List<Listing> listings;
-  final int page;
-  final int total;
-  final bool isLast;
+  List<Listing> get listings => items;
 }
 
 /// What the owner types in the form; the status and the photos are managed separately.

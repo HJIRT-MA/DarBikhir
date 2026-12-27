@@ -5,7 +5,11 @@ import '../../../app/router.dart';
 import '../../../app/theme.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../shared/widgets/error_message.dart';
+import '../../../shared/widgets/hidden_notice.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../moderation/data/moderation_repository.dart';
+import '../../moderation/models/report.dart';
+import '../../moderation/presentation/report_dialog.dart';
 import '../data/listing_repository.dart';
 import '../models/listing.dart';
 import 'listing_list_controller.dart';
@@ -20,12 +24,14 @@ class ListingDetailScreen extends StatefulWidget {
     required this.repository,
     required this.exploreController,
     required this.authController,
+    required this.moderationRepository,
   });
 
   final String listingId;
   final ListingRepository repository;
   final ExploreController exploreController;
   final AuthController authController;
+  final ModerationRepository moderationRepository;
 
   @override
   State<ListingDetailScreen> createState() => _ListingDetailScreenState();
@@ -102,11 +108,23 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
               tooltip: 'Modifier l’annonce',
               icon: const Icon(Icons.edit_outlined),
             )
-          else if (listing != null)
+          else if (listing != null) ...[
+            IconButton(
+              onPressed: () => reportContent(
+                context,
+                authController: widget.authController,
+                repository: widget.moderationRepository,
+                targetType: ReportTargetType.listing,
+                targetId: listing.id,
+              ),
+              tooltip: 'Signaler l’annonce',
+              icon: const Icon(Icons.flag_outlined),
+            ),
             FavoriteButton(
               isFavorite: listing.isFavorite,
               onPressed: () => _toggleFavorite(listing),
             ),
+          ],
           const SizedBox(width: 8),
         ],
       ),
@@ -142,6 +160,7 @@ class _ListingDetails extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (listing.isHidden) HiddenNotice(reason: listing.hiddenReason),
             _Gallery(
               key: ValueKey(listing.images.map((image) => image.id).join()),
               listing: listing,

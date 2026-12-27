@@ -3,13 +3,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/paged_list_view.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/listing_repository.dart';
 import '../models/listing.dart';
 import 'listing_list_controller.dart';
 import 'toggle_favorite.dart';
 import 'widgets/listing_card.dart';
-import 'widgets/listing_list_view.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({
@@ -72,7 +72,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       appBar: AppBar(title: const Text('Mes favoris')),
       body: SafeArea(
         child: widget.authController.state.isAuthenticated
-            ? ListingListView(
+            ? PagedListView<Listing>(
+          moreLabel: 'Afficher plus d’annonces',
                 controller: _controller,
                 emptyState: const EmptyState(
                   icon: Icons.favorite_outline_rounded,

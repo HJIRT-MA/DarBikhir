@@ -1,71 +1,14 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:darbikhir_front/core/config/app_config.dart';
 import 'package:darbikhir_front/core/errors/app_exception.dart';
-import 'package:darbikhir_front/core/network/api_client.dart';
 import 'package:darbikhir_front/features/listings/data/listing_repository.dart';
 import 'package:darbikhir_front/features/listings/models/listing_filter.dart';
 
 import 'fakes.dart';
+import 'scripted_api.dart';
 
-/// Answers with the given status codes, in order, and records the requests.
-class _ScriptedAdapter implements HttpClientAdapter {
-  _ScriptedAdapter(this._statusCodes, this._body);
-
-  final List<int> _statusCodes;
-  final Object? _body;
-  final List<RequestOptions> requests = [];
-  final List<String> contentTypes = [];
-
-  @override
-  void close({bool force = false}) {}
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    final statusCode = _statusCodes[requests.length];
-    requests.add(options);
-    contentTypes.add('${options.headers[Headers.contentTypeHeader]}');
-    await requestStream?.drain<void>();
-    return ResponseBody.fromString(
-      _body == null ? '' : jsonEncode(_body),
-      statusCode,
-      headers: {
-        Headers.contentTypeHeader: ['application/json'],
-      },
-    );
-  }
-}
-
-ListingRepository _repositoryWith(HttpClientAdapter adapter) {
-  const baseUrl = 'http://localhost:8081';
-  return ListingRepository(
-    apiClient: ApiClient(
-      config: const AppConfig(
-        keycloakIssuer: 'http://localhost:8080/realms/darbikhir',
-        keycloakClientId: 'darbikhir-mobile',
-        keycloakRedirectUri: 'com.darbikhir.app://login-callback',
-        keycloakPostLogoutRedirectUri: 'com.darbikhir.app://logout-callback',
-        apiBaseUrl: baseUrl,
-      ),
-      tokenStorage: InMemoryTokenStorage(),
-      onRefreshToken: () async => 'new-token',
-      dio: Dio(
-        BaseOptions(
-          baseUrl: baseUrl,
-          headers: const {'Content-Type': 'application/json'},
-        ),
-      )..httpClientAdapter = adapter,
-    ),
-  );
-}
+ListingRepository _repositoryWith(ScriptedAdapter adapter) =>
+    ListingRepository(apiClient: apiClientWith(adapter));
 
 const _listingJson = {
   'id': 'abc',
@@ -90,7 +33,7 @@ const _listingJson = {
 
 void main() {
   test('search reads one page of results', () async {
-    final adapter = _ScriptedAdapter([200], {
+    final adapter = ScriptedAdapter([200], {
       'content': [_listingJson],
       'page': 1,
       'size': 20,
@@ -111,7 +54,7 @@ void main() {
   });
 
   test('a photo upload is sent again after the token was renewed', () async {
-    final adapter = _ScriptedAdapter([401, 201], _listingJson);
+    final adapter = ScriptedAdapter([401, 201], _listingJson);
 
     await _repositoryWith(adapter)
         .addPhoto('abc', transparentPng, 'salon.png');
@@ -122,7 +65,7 @@ void main() {
   });
 
   test('favorites use PUT and DELETE without a response body', () async {
-    final adapter = _ScriptedAdapter([204, 204], null);
+    final adapter = ScriptedAdapter([204, 204], null);
     final repository = _repositoryWith(adapter);
 
     await repository.setFavorite('abc', favorite: true);
@@ -133,7 +76,7 @@ void main() {
   });
 
   test('a listing that disappeared is reported as not found', () async {
-    final repository = _repositoryWith(_ScriptedAdapter([404], const {}));
+    final repository = _repositoryWith(ScriptedAdapter([404], const {}));
 
     await expectLater(
       repository.fetch('abc'),

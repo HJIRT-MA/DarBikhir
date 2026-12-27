@@ -17,12 +17,15 @@ Future<void> _openExplore(
   WidgetTester tester,
   FakeListingRepository repository, {
   UserProfile? profile,
+  FakeModerationRepository? moderation,
 }) async {
   await tester.pumpWidget(
     DarBikhirApp(
       authController:
           AuthController(repository: FakeAuthRepository(profile: profile)),
       listingRepository: repository,
+      communityRepository: FakeCommunityRepository(),
+      moderationRepository: moderation ?? FakeModerationRepository(),
     ),
   );
   await tester.pumpAndSettle();
@@ -225,6 +228,43 @@ void main() {
 
     expect(repository.listings.single.status, ListingStatus.archived);
     expect(find.text('Archivée'), findsOneWidget);
+  });
+
+  testWidgets('An owner sees why a listing is hidden and cannot publish it',
+      (WidgetTester tester) async {
+    final profile = testProfile(roles: ['USER', 'OWNER']);
+    final repository = FakeListingRepository([
+      testListing(
+        ownerId: profile.id,
+        status: ListingStatus.archived,
+        isHidden: true,
+        hiddenReason: 'Photos trompeuses',
+      ),
+    ]);
+    await _openExplore(tester, repository, profile: profile);
+    await tester.tap(find.text('Annonces'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masquée'), findsOneWidget);
+    expect(find.textContaining('Photos trompeuses'), findsOneWidget);
+    expect(find.text('Publier'), findsNothing);
+  });
+
+  testWidgets('A member reports a listing', (WidgetTester tester) async {
+    final moderation = FakeModerationRepository();
+    await _openExplore(
+      tester,
+      FakeListingRepository([testListing()]),
+      profile: testProfile(),
+      moderation: moderation,
+    );
+    await _tapVisible(tester, find.text('Appartement à Maârif'));
+    await _tapVisible(tester, find.byTooltip('Signaler l’annonce'));
+    await _tapVisible(tester, find.text('Arnaque ou fraude'));
+    await _tapVisible(tester, find.text('Envoyer'));
+
+    expect(moderation.sentReports, ['LISTING:listing-1:FRAUD:']);
+    expect(find.text('Merci, votre signalement sera examiné.'), findsOneWidget);
   });
 
   testWidgets('An owner writes a listing, adds a photo and publishes it',

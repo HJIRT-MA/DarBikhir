@@ -3,6 +3,8 @@ enum AppErrorType {
   unauthorized,
   forbidden,
   notFound,
+  conflict,
+  tooManyRequests,
   network,
   timeout,
   keycloakUnavailable,
@@ -36,6 +38,17 @@ class AppException implements Exception {
   factory AppException.notFound() => const AppException(
         type: AppErrorType.notFound,
         message: 'Ce contenu n’existe plus ou n’est plus disponible.',
+      );
+
+  factory AppException.conflict() => const AppException(
+        type: AppErrorType.conflict,
+        message: 'Ce contenu a changé entre-temps. Actualisez la page.',
+      );
+
+  factory AppException.tooManyRequests() => const AppException(
+        type: AppErrorType.tooManyRequests,
+        message:
+            'Vous avez fait trop d’actions en peu de temps. Réessayez plus tard.',
       );
 
   factory AppException.network([

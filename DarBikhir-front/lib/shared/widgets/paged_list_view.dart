@@ -1,24 +1,25 @@
 import 'package:flutter/material.dart';
 
-import '../../../../shared/widgets/error_message.dart';
-import '../../models/listing.dart';
-import '../listing_list_controller.dart';
+import '../paging/paged_list_controller.dart';
+import 'error_message.dart';
 
-/// Loading, error, empty and "load more" states around a list of listings.
-class ListingListView extends StatelessWidget {
-  const ListingListView({
+/// Loading, error, empty and "load more" states around a paged list.
+class PagedListView<T> extends StatelessWidget {
+  const PagedListView({
     super.key,
     required this.controller,
     required this.itemBuilder,
     required this.emptyState,
+    required this.moreLabel,
     this.header,
   });
 
   static const double _maxContentWidth = 720;
 
-  final ListingListController controller;
-  final Widget Function(BuildContext context, Listing listing) itemBuilder;
+  final PagedListController<T> controller;
+  final Widget Function(BuildContext context, T item) itemBuilder;
   final Widget emptyState;
+  final String moreLabel;
   final Widget? header;
 
   @override
@@ -28,7 +29,7 @@ class ListingListView extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final listings = controller.listings;
+        final items = controller.items;
         final leading = <Widget>[
           ?header,
           if (controller.errorMessage != null) ...[
@@ -41,12 +42,12 @@ class ListingListView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
-          if (listings.isEmpty && controller.isLoading)
+          if (items.isEmpty && controller.isLoading)
             const Padding(
               padding: EdgeInsets.all(40),
               child: Center(child: CircularProgressIndicator()),
             ),
-          if (listings.isEmpty &&
+          if (items.isEmpty &&
               controller.isLoaded &&
               !controller.isLoading &&
               controller.errorMessage == null)
@@ -64,14 +65,14 @@ class ListingListView extends StatelessWidget {
                 physics: const AlwaysScrollableScrollPhysics(),
                 // Leaves room for a floating button under the last card.
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 88),
-                itemCount: leading.length + listings.length + (showMore ? 1 : 0),
+                itemCount: leading.length + items.length + (showMore ? 1 : 0),
                 itemBuilder: (context, index) {
                   if (index < leading.length) {
                     return leading[index];
                   }
                   final position = index - leading.length;
-                  if (position < listings.length) {
-                    return itemBuilder(context, listings[position]);
+                  if (position < items.length) {
+                    return itemBuilder(context, items[position]);
                   }
                   return OutlinedButton(
                     onPressed:
@@ -79,7 +80,7 @@ class ListingListView extends StatelessWidget {
                     child: Text(
                       controller.isLoading
                           ? 'Chargement…'
-                          : 'Afficher plus d’annonces',
+                          : moreLabel,
                     ),
                   );
                 },

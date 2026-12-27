@@ -75,6 +75,14 @@ class ProfileScreen extends StatelessWidget {
                             label: const Text('Devenir propriétaire'),
                           ),
                         ],
+                        if (profile.canModerate) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => context.push(AppRoutes.moderation),
+                            icon: const Icon(Icons.shield_outlined),
+                            label: const Text('Modération'),
+                          ),
+                        ],
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: state.isBusy

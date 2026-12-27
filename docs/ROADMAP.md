@@ -61,7 +61,7 @@ Branch `feat/j3-community`, from `main`.
 - [x] Moderation for ADMIN: queue of open reports, then dismiss or hide the content, with a written reason. Hidden content disappears for everyone except its author, who sees that it was hidden. Every decision is audited.
 - [x] A hidden listing leaves the search and the favorites, and its owner cannot publish it again.
 - [x] Limit how often one member can post, comment and report, to stop spam.
-- [ ] Flutter: community list, posts, post detail with comments and votes, editor, report dialog (also on the listing detail), moderation screen for admins. Add the tab to `AppShell`; keep at most five tabs.
+- [x] Flutter: community list, posts, post detail with comments and votes, editor, report dialog (also on the listing detail), moderation screen for admins. Add the tab to `AppShell`; keep at most five tabs.
 - [x] Tests: double votes, votes from two devices at once, editing someone else's post, hidden content, reports by a suspended account.
 - [ ] Commits: migration and API, reports and moderation, Flutter screens, docs. Push after each one.
 - [ ] Close the milestone: tag `v0.3-j3`.

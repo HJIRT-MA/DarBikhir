@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/hidden_notice.dart';
+import '../../../shared/widgets/paged_list_view.dart';
 import '../data/listing_repository.dart';
 import '../models/listing.dart';
 import 'listing_list_controller.dart';
 import 'widgets/listing_card.dart';
-import 'widgets/listing_list_view.dart';
 
 class MyListingsScreen extends StatefulWidget {
   const MyListingsScreen({
@@ -62,26 +64,15 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   }
 
   Future<void> _archive(Listing listing) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Archiver cette annonce ?'),
-        content: const Text(
-          'Elle ne sera plus visible dans les recherches. Vous pourrez la publier de nouveau.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Archiver'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      title: 'Archiver cette annonce ?',
+      message: listing.isHidden
+          ? 'Elle restera masquée par la modération et ne pourra pas être publiée de nouveau.'
+          : 'Elle ne sera plus visible dans les recherches. Vous pourrez la publier de nouveau.',
+      action: 'Archiver',
     );
-    if (confirmed == true) {
+    if (confirmed) {
       await _changeStatus(listing, widget.repository.archive);
     }
   }
@@ -118,7 +109,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         label: const Text('Nouvelle annonce'),
       ),
       body: SafeArea(
-        child: ListingListView(
+        child: PagedListView<Listing>(
+          moreLabel: 'Afficher plus d’annonces',
           controller: _controller,
           emptyState: const EmptyState(
             icon: Icons.add_home_work_outlined,
@@ -131,7 +123,14 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             repository: widget.repository,
             showStatus: true,
             onTap: () => _open(AppRoutes.listing(listing.id)),
-            footer: _buildActions(listing),
+            footer: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (listing.isHidden)
+                  HiddenNotice(reason: listing.hiddenReason),
+                _buildActions(listing),
+              ],
+            ),
           ),
         ),
       ),
@@ -151,7 +150,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             icon: const Icon(Icons.edit_outlined, size: 18),
             label: const Text('Modifier'),
           ),
-          if (!listing.isPublished)
+          if (!listing.isPublished && !listing.isHidden)
             TextButton.icon(
               onPressed: isBusy ? null : () => _publish(listing),
               icon: const Icon(Icons.publish_rounded, size: 18),

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../app/router.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../auth/presentation/sign_in_prompt.dart';
 import '../data/listing_repository.dart';
 import '../models/listing.dart';
 import 'listing_list_controller.dart';
@@ -17,21 +16,14 @@ Future<Listing?> toggleFavorite(
   required ListingRepository repository,
   required ExploreController exploreController,
 }) async {
-  final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-  final router = GoRouter.of(context);
-
-  if (!authController.state.isAuthenticated) {
-    messenger.showSnackBar(
-      SnackBar(
-        content: const Text('Connectez-vous pour enregistrer des favoris.'),
-        action: SnackBarAction(
-          label: 'Se connecter',
-          onPressed: () => router.go(AppRoutes.welcome),
-        ),
-      ),
-    );
+  if (!requireSignIn(
+    context,
+    authController,
+    'Connectez-vous pour enregistrer des favoris.',
+  )) {
     return null;
   }
+  final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
 
   try {
     await repository.setFavorite(listing.id, favorite: !listing.isFavorite);
