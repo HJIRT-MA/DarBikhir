@@ -22,11 +22,12 @@ public final class ListingSpecifications {
     private ListingSpecifications() {
     }
 
-    /** Published listings whose owner is not suspended, narrowed by the criteria that are present. */
+    /** Published listings that are not hidden and whose owner is not suspended, narrowed by the criteria that are present. */
     public static Specification<Listing> visibleMatching(ListingSearchRequest search) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("status"), ListingStatus.PUBLISHED));
+            predicates.add(cb.isNull(root.get("hiddenAt")));
             predicates.add(cb.equal(root.get("owner").get("status"), UserStatus.ACTIVE));
 
             for (String word : SearchText.normalize(search.q()).split(" ")) {

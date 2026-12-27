@@ -1,0 +1,46 @@
+package com.darbikhir.moderation.repository;
+
+import com.darbikhir.moderation.entity.Report;
+import com.darbikhir.moderation.entity.ReportStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public interface ReportRepository extends JpaRepository<Report, UUID> {
+
+    boolean existsByOpenKey(String openKey);
+
+    /** Oldest first. A comment erased by its author has nothing left to judge. */
+    @Query("""
+            select r from Report r join fetch r.reporter left join r.comment c
+            where r.status = com.darbikhir.moderation.entity.ReportStatus.OPEN and c.deletedAt is null
+            order by r.createdAt, r.id
+            """)
+    Page<Report> findOpen(Pageable pageable);
+
+    /**
+     * Settles all the open reports about the same content. When two moderators decide at once,
+     * the second one finds no open report.
+     *
+     * @return the number of settled reports
+     */
+    @Modifying
+    @Query("""
+            update Report r set r.status = :status, r.openKey = null, r.decidedBy = :moderatorId,
+                r.decidedAt = :now, r.decisionNote = :note
+            where r.status = com.darbikhir.moderation.entity.ReportStatus.OPEN
+              and coalesce(r.post.id, r.comment.id, r.listing.id) = :targetId
+            """)
+    int settle(
+            @Param("targetId") UUID targetId,
+            @Param("status") ReportStatus status,
+            @Param("moderatorId") UUID moderatorId,
+            @Param("note") String note,
+            @Param("now") Instant now);
+}

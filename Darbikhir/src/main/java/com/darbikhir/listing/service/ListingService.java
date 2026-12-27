@@ -14,8 +14,6 @@ import com.darbikhir.listing.entity.ListingStatus;
 import com.darbikhir.listing.repository.ListingRepository;
 import com.darbikhir.listing.repository.ListingSpecifications;
 import com.darbikhir.user.entity.User;
-import com.darbikhir.user.entity.UserStatus;
-import com.darbikhir.user.repository.UserRepository;
 import com.darbikhir.user.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,19 +39,16 @@ public class ListingService {
     private static final String IMAGE_FOLDER = "listings";
 
     private final ListingRepository listingRepository;
-    private final UserRepository userRepository;
     private final UserService userService;
     private final FileStorageService fileStorage;
     private final PhotoProcessor photoProcessor;
 
     public ListingService(
             ListingRepository listingRepository,
-            UserRepository userRepository,
             UserService userService,
             FileStorageService fileStorage,
             PhotoProcessor photoProcessor) {
         this.listingRepository = listingRepository;
-        this.userRepository = userRepository;
         this.userService = userService;
         this.fileStorage = fileStorage;
         this.photoProcessor = photoProcessor;
@@ -65,24 +60,23 @@ public class ListingService {
     public PageResponse<ListingResponse> search(ListingSearchRequest search, Jwt jwt) {
         Page<Listing> page = listingRepository.findAll(
                 ListingSpecifications.visibleMatching(search), search.toPageable());
-        return toPageResponse(page, viewerId(jwt));
+        return toPageResponse(page, userService.viewerId(jwt));
     }
 
     @Transactional(readOnly = true)
     public ListingResponse get(UUID listingId, Jwt jwt) {
-        UUID viewerId = viewerId(jwt);
+        UUID viewerId = userService.viewerId(jwt);
         Listing listing = requireReadable(listingId, viewerId);
-        boolean favorite = viewerId != null
-                && !listingRepository.findFavoriteIds(viewerId, List.of(listingId)).isEmpty();
+        boolean favorite = !listingRepository.findFavoriteIds(viewerId, List.of(listingId)).isEmpty();
         return ListingResponse.from(listing, viewerId, favorite);
     }
 
     @Transactional(readOnly = true)
     public ListingPhoto getImage(UUID listingId, UUID imageId, Jwt jwt) {
-        Listing listing = requireReadable(listingId, viewerId(jwt));
+        Listing listing = requireReadable(listingId, userService.viewerId(jwt));
         ListingImage image = requireImage(listing, imageId);
         return new ListingPhoto(
-                fileStorage.load(image.getStorageKey()), image.getContentType(), listing.isPublished());
+                fileStorage.load(image.getStorageKey()), image.getContentType(), listing.isVisibleToEveryone());
     }
 
     // --- Owner space ---
@@ -114,6 +108,9 @@ public class ListingService {
     @Transactional
     public ListingResponse publish(UUID listingId, Jwt jwt) {
         Listing listing = requireOwned(listingId, jwt);
+        if (listing.isHidden()) {
+            throw new BusinessRuleException("A listing hidden by a moderator cannot be published");
+        }
         if (listing.getImages().isEmpty()) {
             throw new BusinessRuleException("At least one photo is required to publish a listing");
         }
@@ -185,10 +182,10 @@ public class ListingService {
 
     // --- Access rules ---
 
-    /** Visitors see published listings of active owners; owners also see their own drafts and archives. */
+    /** See Listing.isVisibleTo: a listing the viewer cannot see is reported as missing. */
     private Listing requireReadable(UUID listingId, UUID viewerId) {
         return listingRepository.findWithOwnerById(listingId)
-                .filter(listing -> isVisibleToEveryone(listing) || listing.getOwner().getId().equals(viewerId))
+                .filter(listing -> listing.isVisibleTo(viewerId))
                 .orElseThrow(ListingService::notFound);
     }
 
@@ -196,12 +193,8 @@ public class ListingService {
     private Listing requireOwned(UUID listingId, Jwt jwt) {
         UUID userId = userService.requireActiveUser(jwt).getId();
         return listingRepository.findWithOwnerById(listingId)
-                .filter(listing -> listing.getOwner().getId().equals(userId))
+                .filter(listing -> listing.isOwnedBy(userId))
                 .orElseThrow(ListingService::notFound);
-    }
-
-    private static boolean isVisibleToEveryone(Listing listing) {
-        return listing.isPublished() && listing.getOwner().getStatus() == UserStatus.ACTIVE;
     }
 
     private static ListingImage requireImage(Listing listing, UUID imageId) {
@@ -213,10 +206,6 @@ public class ListingService {
 
     private static ResourceNotFoundException notFound() {
         return new ResourceNotFoundException("Listing not found");
-    }
-
-    private UUID viewerId(Jwt jwt) {
-        return jwt == null ? null : userRepository.findByKeycloakId(jwt.getSubject()).map(User::getId).orElse(null);
     }
 
     // --- Mapping ---
@@ -245,7 +234,7 @@ public class ListingService {
     }
 
     private PageResponse<ListingResponse> toPageResponse(Page<Listing> page, UUID viewerId) {
-        Set<UUID> favorites = viewerId == null || page.isEmpty()
+        Set<UUID> favorites = page.isEmpty()
                 ? Set.of()
                 : listingRepository.findFavoriteIds(viewerId, page.map(Listing::getId).getContent());
         return PageResponse.from(page, listing ->

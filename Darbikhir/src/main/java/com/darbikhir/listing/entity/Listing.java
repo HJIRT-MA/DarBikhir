@@ -2,6 +2,7 @@ package com.darbikhir.listing.entity;
 
 import com.darbikhir.common.text.SearchText;
 import com.darbikhir.user.entity.User;
+import com.darbikhir.user.entity.UserStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -20,6 +21,7 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -31,7 +33,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+/** Only changed columns are written, so an edit cannot undo a simultaneous moderation decision. */
 @Entity
+@DynamicUpdate
 @Table(name = "listings")
 public class Listing {
 
@@ -114,6 +118,14 @@ public class Listing {
     @Column(name = "published_at")
     private Instant publishedAt;
 
+    /** Set by a moderator, whatever the status chosen by the owner. */
+    @Column(name = "hidden_at")
+    private Instant hiddenAt;
+
+    /** Written by the moderator and shown to the owner. */
+    @Column(name = "hidden_reason", length = 500)
+    private String hiddenReason;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -157,6 +169,30 @@ public class Listing {
 
     public boolean isPublished() {
         return status == ListingStatus.PUBLISHED;
+    }
+
+    public void hide(String reason) {
+        if (hiddenAt == null) {
+            this.hiddenAt = Instant.now();
+            this.hiddenReason = reason;
+        }
+    }
+
+    public boolean isHidden() {
+        return hiddenAt != null;
+    }
+
+    public boolean isOwnedBy(UUID userId) {
+        return owner.getId().equals(userId);
+    }
+
+    public boolean isVisibleToEveryone() {
+        return isPublished() && !isHidden() && owner.getStatus() == UserStatus.ACTIVE;
+    }
+
+    /** Owners also see their own drafts, archives and hidden listings. */
+    public boolean isVisibleTo(UUID viewerId) {
+        return isVisibleToEveryone() || isOwnedBy(viewerId);
     }
 
     public void replaceFeatures(Collection<ListingFeature> newFeatures) {
@@ -296,6 +332,10 @@ public class Listing {
 
     public List<ListingImage> getImages() {
         return List.copyOf(images);
+    }
+
+    public String getHiddenReason() {
+        return hiddenReason;
     }
 
     public Instant getPublishedAt() {

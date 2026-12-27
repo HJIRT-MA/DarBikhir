@@ -33,6 +33,7 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
             select l from ListingFavorite f join f.listing l join fetch l.owner o
             where f.userId = :userId
               and l.status = com.darbikhir.listing.entity.ListingStatus.PUBLISHED
+              and l.hiddenAt is null
               and o.status = com.darbikhir.user.entity.UserStatus.ACTIVE
             order by f.createdAt desc, l.id
             """)

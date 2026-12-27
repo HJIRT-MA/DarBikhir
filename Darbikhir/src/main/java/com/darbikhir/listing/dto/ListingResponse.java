@@ -33,15 +33,17 @@ public record ListingResponse(
         ListingStatus status,
         List<ListingImageResponse> images,
         boolean favorite,
+        boolean hidden,
+        String hiddenReason,
         Instant publishedAt,
         Instant createdAt,
         Instant updatedAt
 ) {
     /**
-     * @param viewerId user reading the listing, null for a visitor. The address is reserved for the owner.
+     * @param viewerId user reading the listing. The address and the moderation reason are reserved for the owner.
      */
     public static ListingResponse from(Listing listing, UUID viewerId, boolean favorite) {
-        boolean ownListing = listing.getOwner().getId().equals(viewerId);
+        boolean ownListing = listing.isOwnedBy(viewerId);
         return new ListingResponse(
                 listing.getId(),
                 listing.getOwner().getId(),
@@ -63,6 +65,8 @@ public record ListingResponse(
                 listing.getStatus(),
                 listing.getImages().stream().map(ListingImageResponse::from).toList(),
                 favorite,
+                listing.isHidden(),
+                ownListing ? listing.getHiddenReason() : null,
                 listing.getPublishedAt(),
                 listing.getCreatedAt(),
                 listing.getUpdatedAt());

@@ -55,14 +55,14 @@ Branch `feat/j3-community`, from `main`.
 
 - [x] **DECIDE** Who creates communities: a fixed list by city and theme, created by a migration (chosen on 27 December).
 - [x] Write `docs/design/j3-community.md`: rules, states, endpoints, screens.
-- [ ] Migration: communities, posts, comments (one level of replies), votes, reports. One vote per member and target, enforced by a unique constraint.
+- [x] Migration: communities, posts, comments (one level of replies), votes, reports. One vote per member and target, enforced by a unique constraint.
 - [x] API: read communities, posts and comments without an account; write, edit and delete one's own content; vote up, down or cancel; sort by newest or score; paging.
-- [ ] Reports (BF06): a member reports a post, a comment or a **listing**, with a reason. One open report per member and target. Nobody reports their own content.
-- [ ] Moderation for ADMIN: queue of open reports, then dismiss or hide the content, with a written reason. Hidden content disappears for everyone except its author, who sees that it was hidden. Every decision is audited.
-- [ ] A hidden listing leaves the search and the favorites, and its owner cannot publish it again.
-- [ ] Limit how often one member can post, comment and report, to stop spam.
+- [x] Reports (BF06): a member reports a post, a comment or a **listing**, with a reason. One open report per member and target. Nobody reports their own content.
+- [x] Moderation for ADMIN: queue of open reports, then dismiss or hide the content, with a written reason. Hidden content disappears for everyone except its author, who sees that it was hidden. Every decision is audited.
+- [x] A hidden listing leaves the search and the favorites, and its owner cannot publish it again.
+- [x] Limit how often one member can post, comment and report, to stop spam.
 - [ ] Flutter: community list, posts, post detail with comments and votes, editor, report dialog (also on the listing detail), moderation screen for admins. Add the tab to `AppShell`; keep at most five tabs.
-- [ ] Tests: double votes, votes from two devices at once, editing someone else's post, hidden content, reports by a suspended account.
+- [x] Tests: double votes, votes from two devices at once, editing someone else's post, hidden content, reports by a suspended account.
 - [ ] Commits: migration and API, reports and moderation, Flutter screens, docs. Push after each one.
 - [ ] Close the milestone: tag `v0.3-j3`.
 
