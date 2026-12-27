@@ -86,6 +86,8 @@ public class MemberRateLimiter {
             case POST -> limits.getPostsPerHour();
             case COMMENT -> limits.getCommentsPerHour();
             case REPORT -> limits.getReportsPerHour();
+            case CONVERSATION -> limits.getConversationsPerHour();
+            case MESSAGE -> limits.getMessagesPerHour();
         };
     }
 

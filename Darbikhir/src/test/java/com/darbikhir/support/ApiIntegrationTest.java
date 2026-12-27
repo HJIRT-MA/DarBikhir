@@ -9,6 +9,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,6 +27,7 @@ import java.util.concurrent.Future;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -89,6 +91,27 @@ public abstract class ApiIntegrationTest {
     protected static String idOf(ResultActions created) throws Exception {
         String body = created.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.id");
+    }
+
+    protected String draftListing(Member owner) throws Exception {
+        return idOf(create(owner, "/listings", listingJson()));
+    }
+
+    protected String publishedListing(Member owner) throws Exception {
+        String id = draftListing(owner);
+        MockMultipartFile photo = new MockMultipartFile("file", "photo.png", "image/png", TestImages.png(120, 80));
+        mockMvc.perform(multipart(API + "/listings/" + id + "/images").file(photo)
+                .header("Authorization", owner.token())).andExpect(status().isCreated());
+        create(owner, "/listings/" + id + "/publish", null).andExpect(status().isOk());
+        return id;
+    }
+
+    protected static String listingJson() {
+        return """
+                {"title": "Appartement à Maârif", "description": "Proche du tramway et des commerces.",
+                 "city": "Casablanca", "district": "Maârif", "price": 4500, "propertyType": "APARTMENT",
+                 "rentalType": "LONG_TERM", "bedrooms": 2, "bathrooms": 1, "area": 80, "furnished": false}
+                """;
     }
 
     protected void setStatus(Member member, UserStatus status) {

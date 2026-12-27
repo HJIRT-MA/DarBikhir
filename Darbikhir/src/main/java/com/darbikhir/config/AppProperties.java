@@ -92,6 +92,8 @@ public class AppProperties {
         private int postsPerHour = 5;
         private int commentsPerHour = 30;
         private int reportsPerHour = 10;
+        private int conversationsPerHour = 10;
+        private int messagesPerHour = 200;
         private int reportsBeforeHiding = 50;
 
         public int getPostsPerHour() {
@@ -116,6 +118,22 @@ public class AppProperties {
 
         public void setReportsPerHour(int reportsPerHour) {
             this.reportsPerHour = reportsPerHour;
+        }
+
+        public int getConversationsPerHour() {
+            return conversationsPerHour;
+        }
+
+        public void setConversationsPerHour(int conversationsPerHour) {
+            this.conversationsPerHour = conversationsPerHour;
+        }
+
+        public int getMessagesPerHour() {
+            return messagesPerHour;
+        }
+
+        public void setMessagesPerHour(int messagesPerHour) {
+            this.messagesPerHour = messagesPerHour;
         }
 
         public int getReportsBeforeHiding() {

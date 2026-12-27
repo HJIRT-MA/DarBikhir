@@ -76,8 +76,8 @@ Branch `feat/j4-deal`, from `main`. This is the most delicate milestone: do it i
 - [x] **DECIDE** How new messages arrive: refresh every few seconds (chosen on 27 December).
 - [x] **DECIDE** Notifications: inside the app only (chosen on 27 December).
 - [x] Write `docs/design/j4-deal.md`, with the state diagram of an offer from section 3.3.1 of the report.
-- [ ] **Conversations**: one per listing and seeker. Only the two participants can read them; anyone else gets `404`, admins included. Nobody writes to themselves. Archiving a listing keeps its conversations readable.
-- [ ] **Blocking a contact**: no new message, offer or visit in either direction; the history stays readable.
+- [x] **Conversations**: one per listing and seeker. Only the two participants can read them; anyone else gets `404`, admins included. Nobody writes to themselves. Archiving a listing keeps its conversations readable.
+- [x] **Blocking a contact**: no new message, offer or visit in either direction; the history stays readable.
 - [ ] **Offers**: PENDING, ACCEPTED, REFUSED, COUNTERED, EXPIRED, CANCELLED. A counter-offer creates a new offer linked to the previous one; nothing is overwritten. Only the receiver answers. At most one PENDING offer per conversation.
 - [ ] Protect answers with a version number (`@Version`): when two answers arrive together, one wins and the other gets `409`. Test it with real threads, as in `AccountSecurityIntegrationTests`.
 - [ ] Offers expire: an expired offer can never be accepted, even if no scheduled job has run yet.

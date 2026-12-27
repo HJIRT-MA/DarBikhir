@@ -4,5 +4,7 @@ package com.darbikhir.common.limit;
 public enum MemberAction {
     POST,
     COMMENT,
-    REPORT
+    REPORT,
+    CONVERSATION,
+    MESSAGE
 }

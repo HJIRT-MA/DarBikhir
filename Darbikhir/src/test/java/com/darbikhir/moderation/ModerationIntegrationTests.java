@@ -1,13 +1,11 @@
 package com.darbikhir.moderation;
 
 import com.darbikhir.support.ApiIntegrationTest;
-import com.darbikhir.support.TestImages;
 import com.darbikhir.user.entity.UserStatus;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.ArrayList;
@@ -21,7 +19,6 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -46,7 +43,7 @@ class ModerationIntegrationTests extends ApiIntegrationTest {
     void membersReportPostsCommentsAndListings(CapturedOutput output) throws Exception {
         String post = post(author, "Virement avant la visite");
         String comment = comment(author, post, "Payez d'avance, texte privé.", null);
-        String listing = publishedListing();
+        String listing = publishedListing(author);
 
         report(reporter, "POST", post).andExpect(status().isCreated());
         report(reporter, "COMMENT", comment).andExpect(status().isCreated());
@@ -72,13 +69,13 @@ class ModerationIntegrationTests extends ApiIntegrationTest {
         String post = post(author, "Une publication");
         create(VISITOR, "/reports", reportJson("POST", post, "SPAM", null)).andExpect(status().isUnauthorized());
         report(author, "POST", post).andExpect(status().is(422));
-        report(author, "LISTING", publishedListing()).andExpect(status().is(422));
+        report(author, "LISTING", publishedListing(author)).andExpect(status().is(422));
         report(author, "COMMENT", comment(author, post, "À moi", null)).andExpect(status().is(422));
 
         report(reporter, "POST", UUID.randomUUID().toString()).andExpect(status().isNotFound());
         // The type must match the content, and a draft must not be discovered through a report.
         report(reporter, "COMMENT", post).andExpect(status().isNotFound());
-        report(reporter, "LISTING", draftListing()).andExpect(status().isNotFound());
+        report(reporter, "LISTING", draftListing(author)).andExpect(status().isNotFound());
 
         create(reporter, "/reports", reportJson("POST", post, "OTHER", " ")).andExpect(status().isBadRequest());
         create(reporter, "/reports", reportJson("POST", post, "BORING", null)).andExpect(status().isBadRequest());
@@ -234,7 +231,7 @@ class ModerationIntegrationTests extends ApiIntegrationTest {
 
     @Test
     void hiddenListingLeavesTheSearchAndCannotBePublishedAgain() throws Exception {
-        String listing = publishedListing();
+        String listing = publishedListing(author);
         change(reporter, "/listings/" + listing + "/favorite", null).andExpect(status().isNoContent());
         String id = idOf(report(reporter, "LISTING", listing));
         decide(admin, id, "HIDE", "Photos volées").andExpect(status().isOk());
@@ -367,7 +364,7 @@ class ModerationIntegrationTests extends ApiIntegrationTest {
     void anAdminRestoresHiddenContents(CapturedOutput output) throws Exception {
         String post = post(reporter, "Une question");
         String comment = comment(author, post, "Un commentaire", null);
-        String listing = publishedListing();
+        String listing = publishedListing(author);
         decide(admin, idOf(report(reporter, "COMMENT", comment)), "HIDE", "Erreur 1").andExpect(status().isOk());
         decide(admin, idOf(report(reporter, "LISTING", listing)), "HIDE", "Erreur 2").andExpect(status().isOk());
         decide(admin, idOf(report(author, "POST", post)), "HIDE", "Erreur 3").andExpect(status().isOk());
@@ -469,26 +466,5 @@ class ModerationIntegrationTests extends ApiIntegrationTest {
     private String comment(Member member, String postId, String body, String parentId) throws Exception {
         return idOf(create(member, "/posts/" + postId + "/comments", "{\"body\": \"%s\", \"parentId\": %s}"
                 .formatted(body, parentId == null ? "null" : "\"" + parentId + "\"")));
-    }
-
-    private String draftListing() throws Exception {
-        return idOf(create(author, "/listings", listingJson()));
-    }
-
-    private String publishedListing() throws Exception {
-        String id = draftListing();
-        MockMultipartFile photo = new MockMultipartFile("file", "photo.png", "image/png", TestImages.png(120, 80));
-        mockMvc.perform(multipart(API + "/listings/" + id + "/images").file(photo)
-                .header("Authorization", author.token())).andExpect(status().isCreated());
-        create(author, "/listings/" + id + "/publish", null).andExpect(status().isOk());
-        return id;
-    }
-
-    private static String listingJson() {
-        return """
-                {"title": "Appartement à Maârif", "description": "Proche du tramway et des commerces.",
-                 "city": "Casablanca", "district": "Maârif", "price": 4500, "propertyType": "APARTMENT",
-                 "rentalType": "LONG_TERM", "bedrooms": 2, "bathrooms": 1, "area": 80, "furnished": false}
-                """;
     }
 }
