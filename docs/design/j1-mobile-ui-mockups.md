@@ -1,5 +1,7 @@
 # DarBikhir — Jalon 1 Mobile UI Screen & Navigation Specification (DBK-J1-04)
 
+> State at the end of J1. The navigation bar and the visitor screen were replaced in J2: see [`j2-listings.md`](j2-listings.md).
+
 This document captures the implemented J1 mobile UI screens and navigation flow for **DarBikhir** (`DarBikhir-front`), matching the brand palette (`#16665D` primary green, `#17343A` dark green, `#EAF3F0` light green, `#B78639` gold accent) and keeping layouts ready for FR/AR localization (`BNF06`, `BNF07`).
 
 ## Screen Flow

@@ -1,6 +1,6 @@
-# DarBikhir — Authentication Prototype Backend
+# DarBikhir
 
-Academic MVP authentication prototype for **DarBikhir**, a Moroccan real estate platform, implemented as a **Spring Boot modular monolith** acting as an **OAuth2 Resource Server** backed by **Keycloak (OIDC + JWT)** and **PostgreSQL**.
+Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication and rental listings), implemented as a **Spring Boot modular monolith** acting as an **OAuth2 Resource Server** backed by **Keycloak (OIDC + JWT)** and **PostgreSQL**.
 
 ---
 
@@ -9,7 +9,7 @@ Academic MVP authentication prototype for **DarBikhir**, a Moroccan real estate 
 - **Identity Provider**: Keycloak (`darbikhir` realm) handles user registration, login, password reset / account recovery, logout, and JWT issuance.
 - **Flutter Client**: Public OIDC client (`darbikhir-mobile`) authenticating via **Authorization Code Flow + PKCE (S256)** without storing any client secret.
 - **Spring Boot Resource Server**: Validates JWT signatures, issuer (`iss`), expiration (`exp`), not-before (`nbf`), and intended API audience (`aud = darbikhir-api`), maps Keycloak roles into Spring Security authorities, and stores/reconciles business profiles in PostgreSQL.
-- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`) and Hibernate schema validation (`ddl-auto: validate`).
+- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`) and Hibernate schema validation (`ddl-auto: validate`).
 
 ```mermaid
 flowchart LR
@@ -49,19 +49,19 @@ DarBikhir/
         │   │   ├── DarbikhirApplication.java
         │   │   ├── config/                 # AppProperties, OpenApiConfig
         │   │   ├── security/               # SecurityConfig, KeycloakJwtAuthenticationConverter, AudienceValidator, 401/403 handlers
-        │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse
+        │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse, photo processing and storage
+        │   │   ├── listing/                # Listings: search, owner space, photos, favorites
         │   │   └── user/                   # User entity, repository, service, UserController, AdminUserController
         │   └── resources/
         │       ├── application.yml
         │       └── db/migration/
         │           ├── V1__init_users.sql
-        │           └── V2__user_granted_roles.sql
+        │           ├── V2__user_granted_roles.sql
+        │           └── V3__listings.sql
         └── test/
-            ├── java/com/darbikhir/         # JwtSecurityTests, UserControllerIntegrationTests, TestJwtSupport
+            ├── java/com/darbikhir/         # Security, account, listing and photo tests
             └── resources/application-test.yml
 ```
-
-> **Note on unfinished Phase 2 files**: Draft listing/storage files under `src/main/java/com/darbikhir/listing/` and `src/main/java/com/darbikhir/common/storage/` are preserved untouched on disk and isolated via `maven-compiler-plugin` `<excludes>` in `Darbikhir/pom.xml` plus explicit `@EntityScan("com.darbikhir.user")` and `@EnableJpaRepositories("com.darbikhir.user")` in `DarbikhirApplication.java` so the authentication prototype compiles and starts cleanly on its own.
 
 ---
 
@@ -93,6 +93,7 @@ Key variables (all configurable via environment variables; never commit `.env`):
 | `KEYCLOAK_API_AUDIENCE` | `darbikhir-api` | Required `aud` claim |
 | `KEYCLOAK_RESOURCE_CLIENT_ID` | `darbikhir-api` | Client ID for `resource_access` role mapping |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:8081` | Allowed dev origins |
+| `STORAGE_ROOT` | `./storage` | Folder of the listing photos (a Docker volume with `--profile full-stack`) |
 
 ---
 
@@ -209,6 +210,24 @@ Click **Authorize** in Swagger UI and paste `Bearer <ACCESS_TOKEN>` (or just `<A
 | `GET` | `/api/v1/users/{id}/public-profile` | Public | Returns non-sensitive public profile (`id`, `fullName`, `city`, `createdAt`) |
 | `GET` | `/api/v1/admin/users` | `ROLE_ADMIN` only | Paginated list of platform users (`403` for `USER`, `OWNER`, `SEMSAR`) |
 | `PATCH` | `/api/v1/admin/users/{id}/status` | `ROLE_ADMIN` only | Suspend (`SUSPENDED`) or reactivate (`ACTIVE`) a user account (an admin cannot suspend their own account) |
+
+### Listings
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/listings` | Public | Search: `q`, `city`, `minPrice`, `maxPrice`, `propertyType`, `rentalType`, `minBedrooms`, `furnished`, `availableOn`, `features`, `sort`, `page`, `size` |
+| `GET` | `/api/v1/listings/{id}` | Public if published, otherwise its owner | Details; the exact `address` is only returned to the owner |
+| `GET` | `/api/v1/listings/{id}/images/{imageId}` | Same as the listing | Photo (JPEG) |
+| `GET` | `/api/v1/listings/mine` | `OWNER` or `SEMSAR` | Own listings, whatever their status |
+| `POST` | `/api/v1/listings` | `OWNER` or `SEMSAR` | Creates a draft |
+| `PUT` | `/api/v1/listings/{id}` | Owner of the listing | Updates the content |
+| `POST` | `/api/v1/listings/{id}/publish` | Owner of the listing | Publishes; at least one photo is required |
+| `POST` | `/api/v1/listings/{id}/archive` | Owner of the listing | Removes it from the search |
+| `POST` / `DELETE` | `/api/v1/listings/{id}/images[/{imageId}]` | Owner of the listing | Adds (`multipart`, field `file`) or removes a photo |
+| `GET` | `/api/v1/listings/favorites` | `ACTIVE` user | Own favorites that are still published |
+| `PUT` / `DELETE` | `/api/v1/listings/{id}/favorite` | `ACTIVE` user | Adds or removes a favorite (idempotent) |
+
+The rules are described in [`docs/design/j2-listings.md`](docs/design/j2-listings.md).
 
 **Suspended accounts** are blocked on every protected route (`403`, `error: ACCOUNT_SUSPENDED`), including admin routes, even if their token is still valid. Only `GET /api/v1/users/me` stays available, so the app can display the status.
 
