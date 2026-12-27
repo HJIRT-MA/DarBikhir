@@ -76,13 +76,25 @@ class VisitIntegrationTests extends DealIntegrationTest {
     }
 
     @Test
-    void anArchivedListingAcceptsNoNewVisit() throws Exception {
+    void anArchivedListingStopsVisitsButStillAllowsToCancel() throws Exception {
         String listing = publishedListing(owner);
         String conversation = conversationAbout(listing);
         String visit = idOf(propose(seeker, conversation, Duration.ofDays(2)));
         create(owner, "/listings/" + listing + "/archive", null).andExpect(status().isOk());
         propose(seeker, conversation, Duration.ofDays(3)).andExpect(status().is(422));
-        act(owner, conversation, visit, "confirm").andExpect(status().isOk());
+        act(owner, conversation, visit, "confirm").andExpect(status().is(422));
+        thread(owner, conversation).andExpect(jsonPath("$.visits[0].status").value("PROPOSED"));
+        act(owner, conversation, visit, "cancel").andExpect(status().isOk());
+    }
+
+    @Test
+    void aListingHiddenByModerationStopsVisits() throws Exception {
+        String listing = publishedListing(owner);
+        String conversation = conversationAbout(listing);
+        String visit = idOf(propose(seeker, conversation, Duration.ofDays(2)));
+        hideListing(listing);
+        act(owner, conversation, visit, "confirm").andExpect(status().is(422));
+        act(seeker, conversation, visit, "cancel").andExpect(status().isOk());
     }
 
     @Test

@@ -285,16 +285,19 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('An archived listing allows messages but no offer',
+  testWidgets('An archived listing allows messages but no offer or visit',
       (WidgetTester tester) async {
     final deals = FakeDealRepository()
       ..addOffer(_offer)
+      ..addVisit(DateTime.now().add(const Duration(days: 2)))
       ..isListingPublished = false;
     await _openApp(tester, deals: deals, location: _chat);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.byTooltip('Proposer une offre ou une visite'), findsNothing);
     expect(find.text('Accepter'), findsNothing);
     expect(find.text('Refuser'), findsOneWidget);
+    expect(find.text('Confirmer'), findsNothing);
+    expect(find.text('Décliner'), findsOneWidget);
   });
 
   testWidgets('The badge follows the notifications until the member signs out',

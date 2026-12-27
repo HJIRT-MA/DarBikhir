@@ -63,7 +63,7 @@ public class VisitService {
             throw new ConflictException("This visit is no longer waiting for an answer");
         }
         requireNotPast(visit);
-        access.requireOpen(mine);
+        access.requireOpenListing(mine);
         visit.confirm();
         return saved(visit, mine, NotificationType.VISIT_CONFIRMED);
     }

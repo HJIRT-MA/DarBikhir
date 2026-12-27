@@ -32,7 +32,7 @@ stateDiagram-v2
 | Conversation | Une par annonce et par demandeur, créée avec le premier message ; l'annonce doit être publiée |
 | Accès | Les deux participants seulement ; `404` pour tout autre compte, administrateurs compris |
 | Soi-même | Personne ne se contacte pour sa propre annonce (`422`) |
-| Annonce archivée | Conversation lisible, messages encore possibles ; plus de nouvelle offre, d'acceptation ni de nouvelle visite |
+| Annonce archivée | Conversation lisible, messages encore possibles ; plus de nouvelle offre, d'acceptation, de nouvelle visite ni de confirmation de visite ; refuser ou annuler reste possible |
 | Annonce masquée par la modération | Conversation lisible mais fermée ; le demandeur ne voit plus le titre de l'annonce |
 | Blocage | Porte sur le membre, dans toutes les conversations communes ; plus aucun message, offre ni visite dans les deux sens ; l'historique reste lisible ; refuser ou annuler reste possible |
 | Compte suspendu | Son nom et ses messages sont masqués pour l'autre participant ; la conversation est fermée |
