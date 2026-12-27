@@ -53,8 +53,8 @@ All checks passed on 27 December: 60 backend tests, 24 Flutter tests, no analyze
 
 Branch `feat/j3-community`, from `main`.
 
-- [ ] **DECIDE** Who creates communities: a fixed list by city and theme, created by a migration (recommended), or any member?
-- [ ] Write `docs/design/j3-community.md`: rules, states, endpoints, screens.
+- [x] **DECIDE** Who creates communities: a fixed list by city and theme, created by a migration (chosen on 27 December).
+- [x] Write `docs/design/j3-community.md`: rules, states, endpoints, screens.
 - [ ] Migration: communities, posts, comments (one level of replies), votes, reports. One vote per member and target, enforced by a unique constraint.
 - [ ] API: read communities, posts and comments without an account; write, edit and delete one's own content; vote up, down or cancel; sort by newest or score; paging.
 - [ ] Reports (BF06): a member reports a post, a comment or a **listing**, with a reason. One open report per member and target. Nobody reports their own content.
