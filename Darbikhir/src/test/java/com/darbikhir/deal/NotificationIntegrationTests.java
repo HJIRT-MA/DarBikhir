@@ -63,7 +63,7 @@ class NotificationIntegrationTests extends DealIntegrationTest {
 
         String first = idOf(create(seeker, offers, "{\"amount\": 4000}"));
         latest(owner, "OFFER_RECEIVED");
-        String second = idOf(create(owner, offers + "/" + first + "/counter", "{\"amount\": 4300}"));
+        String second = idOf(create(owner, offers + "/" + first + "/counter", "{\"amount\": 4300.25}"));
         latest(seeker, "OFFER_COUNTERED");
         create(seeker, offers + "/" + second + "/accept", null).andExpect(status().isOk());
         latest(owner, "OFFER_ACCEPTED");
@@ -82,7 +82,8 @@ class NotificationIntegrationTests extends DealIntegrationTest {
         latest(owner, "VISIT_CONFIRMED");
         create(owner, visits + "/" + visit + "/cancel", null).andExpect(status().isOk());
         latest(seeker, "VISIT_CANCELLED");
-        read(owner, "/notifications").andExpect(content().string(not(containsString("4300"))));
+        // The decimals matter: a random identifier can contain "4300".
+        read(owner, "/notifications").andExpect(content().string(not(containsString("4300.25"))));
     }
 
     @Test

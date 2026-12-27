@@ -41,14 +41,14 @@ class OfferIntegrationTests extends DealIntegrationTest {
     void anOfferIsCounteredThenAcceptedWithoutLosingTheHistory(CapturedOutput output) throws Exception {
         String conversation = conversationAbout(publishedListing(owner));
         String first = idOf(propose(seeker, conversation, 4000));
-        String second = idOf(counter(owner, conversation, first, 4300));
+        String second = idOf(counter(owner, conversation, first, 4300.25));
         answer(seeker, conversation, second, "accept")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
 
         thread(owner, conversation)
                 .andExpect(jsonPath("$.offers[*].status", contains("COUNTERED", "ACCEPTED")))
-                .andExpect(jsonPath("$.offers[*].amount", contains(4000.0, 4300.0)))
+                .andExpect(jsonPath("$.offers[*].amount", contains(4000.0, 4300.25)))
                 .andExpect(jsonPath("$.offers[*].mine", contains(false, true)))
                 .andExpect(jsonPath("$.offers[*].number", contains(2, 3)))
                 .andExpect(jsonPath("$.offers[1].previousId").value(first));
@@ -56,7 +56,8 @@ class OfferIntegrationTests extends DealIntegrationTest {
         propose(seeker, conversation, 4200).andExpect(status().isCreated());
         assertThat(output.getOut())
                 .contains("event=OFFER_SETTLED offerId=" + second)
-                .doesNotContain("4300");
+                // The decimals matter: a random identifier can contain "4300".
+                .doesNotContain("4300.25");
     }
 
     @Test
@@ -230,9 +231,9 @@ class OfferIntegrationTests extends DealIntegrationTest {
         return create(member, "/conversations/" + conversation + "/offers", "{\"amount\": %d}".formatted(amount));
     }
 
-    private ResultActions counter(Member member, String conversation, String offer, int amount) throws Exception {
+    private ResultActions counter(Member member, String conversation, String offer, Number amount) throws Exception {
         return create(member, "/conversations/" + conversation + "/offers/" + offer + "/counter",
-                "{\"amount\": %d}".formatted(amount));
+                "{\"amount\": %s}".formatted(amount));
     }
 
     private ResultActions answer(Member member, String conversation, String offer, String action) throws Exception {
