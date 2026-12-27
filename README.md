@@ -48,6 +48,7 @@ DarBikhir/
         ├── main/
         │   ├── java/com/darbikhir/
         │   │   ├── DarbikhirApplication.java
+        │   │   ├── ai/                     # DarAI natural-language search (LLM + rule-based fallback)
         │   │   ├── config/                 # AppProperties, OpenApiConfig
         │   │   ├── security/               # SecurityConfig, KeycloakJwtAuthenticationConverter, AudienceValidator, 401/403 handlers
         │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse, photo processing and storage, rate limits
@@ -113,6 +114,11 @@ Key variables (all configurable via environment variables; never commit `.env`):
 | `STORAGE_ROOT` | `./storage` | Folder of the listing photos and of the private verification documents (a Docker volume with `--profile full-stack`) |
 | `REPORTS_BEFORE_HIDING` | `50` | Open reports from different members that hide a post automatically; use a small value for a demo |
 | `OFFER_VALIDITY` | `3d` | Time to answer an offer before it expires (`2m` for a demo) |
+| `AI_PROVIDER` | `rule-based` | `rule-based` (offline) or `llm` (with automatic rule-based fallback) |
+| `AI_LLM_ENDPOINT` | empty | Chat Completions URL when `AI_PROVIDER=llm` |
+| `AI_LLM_API_KEY` | empty | API key for LLM provider (set in `.env` only, never committed) |
+| `AI_LLM_MODEL` | empty | Model identifier when `AI_PROVIDER=llm` |
+| `AI_TIMEOUT` | `4s` | Timeout before DarAI falls back to the deterministic rule-based parser |
 | `DOCUMENT_RETENTION` | `30d` | How long the documents of a semsar are kept after the decision |
 
 ---
@@ -313,6 +319,14 @@ Every route needs an `ACTIVE` account. A conversation answers `404` to everyone 
 | `GET` | `/api/v1/crm/dashboard` | `SEMSAR` | Prospects per stage and published listings |
 
 Documents are PDF, JPEG or PNG files of 5 MB at most, stored apart from the photos and deleted 30 days after the decision. **Use fake documents only**: the obligations of Moroccan Law 09-08 are still to be confirmed. The badge says which documents were checked; it is not a guarantee. The rules are described in [`docs/design/j5-pro.md`](docs/design/j5-pro.md).
+
+### DarAI natural-language search
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/ai/search` | `ACTIVE` user | Parses French, Darija or English queries into validated J2 search criteria (`LLM` or `RULE_BASED` fallback), returns understood filters (`criteria`) and matching published listings |
+
+Each member is limited to 30 DarAI searches per hour (`429`). User query sentences are never logged, and adversarial instructions inside the query cannot access drafts, hidden listings or other tables. The rules are described in [`docs/design/j6-ai.md`](docs/design/j6-ai.md).
 
 **Suspended accounts** are blocked on every protected route (`403`, `error: ACCOUNT_SUSPENDED`), including admin routes, even if their token is still valid. Only `GET /api/v1/users/me` stays available, so the app can display the status.
 
