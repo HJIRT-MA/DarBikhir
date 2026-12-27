@@ -1,0 +1,123 @@
+% ======================================================================
+% DarBikhir - realisation du jalon 3, a copier dans le chapitre 4 (Overleaf)
+% Ce fichier ne se compile pas seul.
+% Captures conseillees : liste des communautes, publications d'une ville,
+% publication avec commentaires et votes, signalement, ecran de moderation,
+% contenu masque vu par son auteur.
+% ======================================================================
+
+
+% ----------------------------------------------------------------------
+% BLOC 1 - Chapitre 4 : nouvelle section, a placer apres celle du jalon 2
+% ----------------------------------------------------------------------
+\section{Réalisation du jalon 3 : DarCommunity et modération}
+
+Le troisième jalon ajoute un espace d'échange entre membres et les outils qui permettent de le garder sain (BF05, BF06 et
+BNF12). Chacun peut lire les discussions sans compte ; un membre connecté publie, commente, vote et signale ; un
+administrateur traite les signalements.
+
+\subsection{Communautés, publications et commentaires}
+
+Les communautés forment une liste fixe, créée par une migration : six villes et cinq thèmes, comme la colocation ou les
+arnaques. Ce choix évite les communautés vides ou en double au lancement. Les publications et les commentaires sont triés
+par date ou par score, et paginés. Les réponses sont limitées à un seul niveau, ce qui reste lisible sur un téléphone.
+
+Lorsqu'un commentaire qui a reçu des réponses est retiré, une mention neutre le remplace : les réponses des autres membres
+ne sont pas perdues.
+
+\subsection{Fiabilité des votes}
+
+Un membre dispose d'un seul vote par contenu, pour ou contre, qu'il peut modifier ou annuler. Il ne peut pas voter pour
+son propre contenu. L'unicité est garantie par la clé primaire de la table des votes, et non par une simple vérification
+dans le code.
+
+Deux votes peuvent arriver au même instant, par exemple depuis deux appareils. Le contenu voté est donc verrouillé pendant
+l'opération, et son score est recalculé à partir des votes enregistrés. Des tests qui lancent plusieurs requêtes
+simultanées vérifient que le score reste exact.
+
+\subsection{Signalement et modération}
+
+Un membre peut signaler une publication, un commentaire ou une annonce, en choisissant un motif. Il ne peut avoir qu'un
+signalement ouvert par contenu, et ne peut pas signaler le sien. L'administrateur consulte la file des signalements
+ouverts, puis classe le signalement sans suite ou masque le contenu. Dans les deux cas, il rédige un motif.
+
+\begin{itemize}
+  \item une décision règle tous les signalements ouverts du même contenu ;
+  \item si deux administrateurs traitent le même signalement, le second reçoit une réponse \texttt{409} ;
+  \item un contenu masqué disparaît pour tous, sauf pour son auteur, qui voit le motif et peut seulement le supprimer ;
+  \item une annonce masquée quitte la recherche et les favoris, et son propriétaire ne peut plus la publier ;
+  \item les publications et les commentaires d'un compte suspendu disparaissent, puis reviennent à la réactivation.
+\end{itemize}
+
+Chaque signalement et chaque décision est inscrit dans le journal d'audit avec les identifiants concernés, sans le texte du
+contenu. Un contenu masqué ne peut pas être rétabli dans cette version.
+
+\subsection{Limitation des abus}
+
+Chaque membre est limité, par heure, à 5 publications, 30 commentaires et 10 signalements ; au-delà, l'API répond
+\texttt{429}. Le compteur est conservé en mémoire, ce qui suffit pour une seule instance du backend. Un déploiement sur
+plusieurs instances demanderait un stockage partagé.
+
+\subsection{Écrans de l'application Flutter}
+
+Un onglet \og Communauté \fg{} rejoint la barre de navigation. Il mène aux publications d'une communauté, puis au détail
+d'une publication avec ses commentaires. Un visiteur qui souhaite publier, voter ou signaler est invité à se connecter.
+L'écran de modération est accessible depuis le profil, pour les administrateurs uniquement ; le backend contrôle ce droit
+à chaque requête, indépendamment de l'affichage.
+
+La liste paginée écrite pour les annonces a été rendue générique : elle sert aussi aux publications, aux commentaires et
+aux signalements.
+
+\subsection{Routes de l'API}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{2.4cm}p{7.4cm}p{4cm}}
+\hline
+\textbf{Méthode} & \textbf{Route} & \textbf{Accès} \\ \hline
+GET & \texttt{/api/v1/communities} & Public \\
+GET & \texttt{/api/v1/communities/\{slug\}} & Public \\
+GET & \texttt{/api/v1/communities/\{slug\}/posts} & Public \\
+POST & \texttt{/api/v1/communities/\{slug\}/posts} & Compte actif \\
+GET & \texttt{/api/v1/posts/\{id\}} & Public \\
+PUT, DELETE & \texttt{/api/v1/posts/\{id\}} & Auteur \\
+PUT, DELETE & \texttt{/api/v1/posts/\{id\}/vote} & Compte actif \\
+GET & \texttt{/api/v1/posts/\{id\}/comments} & Public \\
+POST & \texttt{/api/v1/posts/\{id\}/comments} & Compte actif \\
+PUT, DELETE & \texttt{/api/v1/comments/\{id\}} & Auteur \\
+PUT, DELETE & \texttt{/api/v1/comments/\{id\}/vote} & Compte actif \\
+POST & \texttt{/api/v1/reports} & Compte actif \\
+GET & \texttt{/api/v1/admin/reports} & Administrateur \\
+POST & \texttt{/api/v1/admin/reports/\{id\}/decision} & Administrateur \\ \hline
+\end{tabular}
+\caption{Routes de l'API de la communauté et de la modération}
+\label{tab:routes-communaute}
+\end{table}
+
+\subsection{Tests du jalon 3}
+
+À la fin du jalon, la suite automatisée comprend 91 tests pour le backend et 42 pour l'application Flutter, tous réussis.
+Les tests du backend ont été exécutés sur H2 et sur PostgreSQL~16, la base utilisée en production.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{4.2cm}p{9.8cm}}
+\hline
+\textbf{Domaine} & \textbf{Vérifications} \\ \hline
+Droits d'accès & Lecture par un visiteur, écriture refusée ; contenu d'autrui non modifiable ; compte suspendu bloqué \\
+Votes & Double vote, changement, annulation, votes simultanés, vote sur son propre contenu refusé \\
+Commentaires & Un seul niveau de réponse, suppression avec réponses conservées \\
+Signalement & Doublon, contenu personnel, motif obligatoire, compte suspendu \\
+Modération & Accès réservé à l'administrateur, contenu masqué, décision déjà prise, annonce masquée non publiable \\
+Fréquence & Limite atteinte puis levée après une heure \\
+Flutter & Parcours du visiteur, publication, votes, commentaires, contenu masqué, signalement et modération ; écrans de la
+communauté testés à la taille d'un petit téléphone \\ \hline
+\end{tabular}
+\caption{Couverture des tests automatisés du jalon 3}
+\label{tab:tests-communaute}
+\end{table}
+
+% A ajouter apres l'essai du jalon dans l'application : une phrase sur la verification manuelle,
+% et la ligne J3 du tableau 1.4 avec les dates reelles.

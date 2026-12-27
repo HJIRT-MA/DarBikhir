@@ -37,7 +37,7 @@ CI (`.github/workflows/ci.yml`) runs the backend tests, `flutter analyze` (fails
 
 - State is `ChangeNotifier` controllers with constructor injection. Do not add a state management package.
 - HTTP goes through `ApiClient` (token, refresh, error mapping), called by a repository per feature.
-- Reuse `EmptyState`, `ErrorMessage`, `PrimaryButton`, and `ListingListController` for paged lists.
+- Reuse `EmptyState`, `ErrorMessage`, `PrimaryButton`, and `PagedListController` with `PagedListView` for paged lists.
 - Texts shown to users are in French. Code, comments and commit messages are in English.
 - In widget tests, call `pumpAndSettle()` after `enterText()` before scrolling. Fakes are in `test/fakes.dart`.
 

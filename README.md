@@ -1,6 +1,6 @@
 # DarBikhir
 
-Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication and rental listings), implemented as a **Spring Boot modular monolith** acting as an **OAuth2 Resource Server** backed by **Keycloak (OIDC + JWT)** and **PostgreSQL**.
+Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication, rental listings, community and moderation), implemented as a **Spring Boot modular monolith** acting as an **OAuth2 Resource Server** backed by **Keycloak (OIDC + JWT)** and **PostgreSQL**.
 
 ---
 
@@ -9,7 +9,7 @@ Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication a
 - **Identity Provider**: Keycloak (`darbikhir` realm) handles user registration, login, password reset / account recovery, logout, and JWT issuance.
 - **Flutter Client**: Public OIDC client (`darbikhir-mobile`) authenticating via **Authorization Code Flow + PKCE (S256)** without storing any client secret.
 - **Spring Boot Resource Server**: Validates JWT signatures, issuer (`iss`), expiration (`exp`), not-before (`nbf`), and intended API audience (`aud = darbikhir-api`), maps Keycloak roles into Spring Security authorities, and stores/reconciles business profiles in PostgreSQL.
-- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`) and Hibernate schema validation (`ddl-auto: validate`).
+- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`) and Hibernate schema validation (`ddl-auto: validate`).
 
 ```mermaid
 flowchart LR
@@ -36,8 +36,9 @@ DarBikhir/
 │       └── darbikhir-realm.json            # Realm import: roles, darbikhir-mobile (PKCE), darbikhir-api
 ├── infra/README.md                         # Infrastructure index
 ├── docs/
-│   ├── design/j1-mobile-ui-mockups.md      # J1 mobile UI flow & screen specs
-│   └── report/                             # Chapter 4 J1 stubs & Table 1.4 schedule tracker
+│   ├── ROADMAP.md                          # Work to do, in order
+│   ├── design/                             # Rules and screens of each milestone
+│   └── report/                             # Text for the report & Table 1.4 schedule tracker
 ├── README.md
 ├── DarBikhir-front/                        # Flutter client (Mobile PKCE via AppAuth + Web PKCE S256)
 └── Darbikhir/                              # Spring Boot 4.2.0 / Java 21 Maven project
@@ -49,17 +50,21 @@ DarBikhir/
         │   │   ├── DarbikhirApplication.java
         │   │   ├── config/                 # AppProperties, OpenApiConfig
         │   │   ├── security/               # SecurityConfig, KeycloakJwtAuthenticationConverter, AudienceValidator, 401/403 handlers
-        │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse, photo processing and storage
+        │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse, photo processing and storage, rate limits
+        │   │   ├── community/              # Communities, posts, comments and votes
         │   │   ├── listing/                # Listings: search, owner space, photos, favorites
+        │   │   ├── moderation/             # Reports and decisions of the administrators
         │   │   └── user/                   # User entity, repository, service, UserController, AdminUserController
         │   └── resources/
         │       ├── application.yml
         │       └── db/migration/
         │           ├── V1__init_users.sql
         │           ├── V2__user_granted_roles.sql
-        │           └── V3__listings.sql
+        │           ├── V3__listings.sql
+        │           ├── V4__communities.sql
+        │           └── V5__reports.sql
         └── test/
-            ├── java/com/darbikhir/         # Security, account, listing and photo tests
+            ├── java/com/darbikhir/         # Security, account, listing, photo, community and moderation tests
             └── resources/application-test.yml
 ```
 
@@ -228,6 +233,25 @@ Click **Authorize** in Swagger UI and paste `Bearer <ACCESS_TOKEN>` (or just `<A
 | `PUT` / `DELETE` | `/api/v1/listings/{id}/favorite` | `ACTIVE` user | Adds or removes a favorite (idempotent) |
 
 The rules are described in [`docs/design/j2-listings.md`](docs/design/j2-listings.md).
+
+### Community and moderation
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/communities`, `/api/v1/communities/{slug}` | Public | Fixed list of communities, by city and by theme |
+| `GET` | `/api/v1/communities/{slug}/posts` | Public | Posts: `sort` (`NEWEST` or `TOP`), `page`, `size` |
+| `POST` | `/api/v1/communities/{slug}/posts` | `ACTIVE` user | Writes a post |
+| `GET` | `/api/v1/posts/{id}` | Public | One post |
+| `PUT` / `DELETE` | `/api/v1/posts/{id}` | Author | Edits or deletes the post |
+| `GET` | `/api/v1/posts/{id}/comments` | Public | Comments with their replies: `sort`, `page`, `size` |
+| `POST` | `/api/v1/posts/{id}/comments` | `ACTIVE` user | Comments, or replies to a comment with `parentId` (one level) |
+| `PUT` / `DELETE` | `/api/v1/comments/{id}` | Author | Edits or deletes the comment |
+| `PUT` / `DELETE` | `/api/v1/posts/{id}/vote`, `/api/v1/comments/{id}/vote` | `ACTIVE` user, not the author | Votes (`UP` or `DOWN`) or cancels the vote |
+| `POST` | `/api/v1/reports` | `ACTIVE` user, not the author | Reports a post, a comment or a listing; `409` if already reported |
+| `GET` | `/api/v1/admin/reports` | `ROLE_ADMIN` only | Queue of open reports |
+| `POST` | `/api/v1/admin/reports/{id}/decision` | `ROLE_ADMIN` only | `DISMISS` or `HIDE`, with a written reason; `409` if already settled |
+
+Hidden content answers `404` to everyone except its author. Each member is limited per hour to 5 posts, 30 comments and 10 reports (`429`). The rules are described in [`docs/design/j3-community.md`](docs/design/j3-community.md).
 
 **Suspended accounts** are blocked on every protected route (`403`, `error: ACCOUNT_SUSPENDED`), including admin routes, even if their token is still valid. Only `GET /api/v1/users/me` stays available, so the app can display the status.
 

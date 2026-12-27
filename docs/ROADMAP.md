@@ -10,7 +10,7 @@ Work through the tasks in order and tick each box in the same commit as the work
 |---|---|---|
 | J1 Authentication | 21 Dec – 3 Jan | Done, tagged `v0.1-j1` |
 | J2 Listings, search, favorites | 4 – 17 Jan | Done, tagged `v0.2-j2` |
-| J3 Community and moderation | 18 – 31 Jan | To do |
+| J3 Community and moderation | 18 – 31 Jan | Built, to be tried in the app |
 | J4 Messages, offers, visits, notifications | 1 – 14 Feb | To do |
 | J5 Semsar verification and CRM | 15 – 28 Feb | To do |
 | J6 DarAI, staging, demo | 1 – 14 Mar | To do |
@@ -63,7 +63,8 @@ Branch `feat/j3-community`, from `main`.
 - [x] Limit how often one member can post, comment and report, to stop spam.
 - [x] Flutter: community list, posts, post detail with comments and votes, editor, report dialog (also on the listing detail), moderation screen for admins. Add the tab to `AppShell`; keep at most five tabs.
 - [x] Tests: double votes, votes from two devices at once, editing someone else's post, hidden content, reports by a suspended account.
-- [ ] Commits: migration and API, reports and moderation, Flutter screens, docs. Push after each one.
+- [x] Commits: migration and API, reports and moderation, Flutter screens, docs. Push after each one.
+- [ ] **[YOU]** Try the full path: publish, comment, vote, report, then hide the content as an administrator. Take the screenshots.
 - [ ] Close the milestone: tag `v0.3-j3`.
 
 ## 2. J4: DarDeal (BF07, BF08, BF09, BF14, BNF02)
