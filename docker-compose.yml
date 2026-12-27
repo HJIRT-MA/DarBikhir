@@ -78,6 +78,7 @@ services:
       KEYCLOAK_ENFORCE_AUDIENCE: "true"
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:8081}
       STORAGE_ROOT: /app/storage
+      DOCUMENT_RETENTION: ${DOCUMENT_RETENTION:-30d}
     volumes:
       - darbikhir_storage:/app/storage
     ports:

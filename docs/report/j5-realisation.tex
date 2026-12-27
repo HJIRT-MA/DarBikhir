@@ -1,0 +1,113 @@
+% ======================================================================
+% DarBikhir - realisation du jalon 5, a copier dans le chapitre 4 (Overleaf)
+% Ce fichier ne se compile pas seul.
+% Captures conseillees (avec de FAUX documents uniquement) : demande avec les
+% trois documents, demande en cours d'examen, file des verifications, refus avec
+% motif, page publique avec badge, tableau de bord et prospects, fiche prospect.
+% ======================================================================
+
+
+% ----------------------------------------------------------------------
+% BLOC 1 - Tableau 1.4 : la ligne J5 sera ajoutee a la cloture du jalon
+% ----------------------------------------------------------------------
+
+
+% ----------------------------------------------------------------------
+% BLOC 2 - Chapitre 4 : nouvelle section, a placer apres celle du jalon 4
+% ----------------------------------------------------------------------
+\section{Réalisation du jalon 5 : DarPro}
+
+Le cinquième jalon s'adresse aux \emph{semsars} (BF10, BF11, BF12 et BNF02). Un membre fait contrôler ses documents par un
+administrateur, obtient un badge et une page publique, puis suit ses prospects dans un mini-CRM.
+
+\subsection{Vérification}
+
+Le demandeur fournit sa carte d'identité, recto et verso, et un justificatif professionnel : registre de commerce,
+attestation de taxe professionnelle ou carte d'auto-entrepreneur. L'administrateur approuve la demande, ou la refuse avec un
+motif obligatoire ; le membre peut alors faire une nouvelle demande. Une approbation peut être retirée, également avec un
+motif. Le membre reçoit une notification de chaque décision.
+
+L'approbation accorde le rôle \texttt{SEMSAR} dans la base de l'application. Le badge dépend de cette approbation, et non
+d'un simple rôle du jeton d'accès. Il indique les documents contrôlés et la date du contrôle, et précise qu'il ne garantit ni
+les annonces ni la conduite du semsar. Un administrateur ne peut pas décider de sa propre demande.
+
+Si deux administrateurs décident en même temps, un verrou sur la demande impose un ordre : la première décision est
+enregistrée et la seconde reçoit une réponse \texttt{409}.
+
+\subsection{Protection des documents}
+
+Les documents d'identité sont les données les plus sensibles de l'application. Les mesures suivantes ont été retenues :
+\begin{itemize}
+  \item seuls le demandeur et les administrateurs peuvent les lire ; pour un autre membre, la réponse est \texttt{404} ;
+  \item chaque lecture par un administrateur est inscrite au journal d'audit, sans le contenu du document ;
+  \item les fichiers sont stockés à part des photos, sans adresse publique, et ne sont pas gardés en cache ;
+  \item les images sont décodées puis réencodées, ce qui supprime leurs métadonnées ; un PDF contenant un script, une
+  commande ou un fichier joint visibles est refusé ;
+  \item les fichiers sont supprimés 30 jours après la décision, et tout de suite si le membre annule sa demande. Il ne reste
+  que la décision, sa date, son motif et le type de justificatif.
+\end{itemize}
+
+Ces mesures ont des limites. Le contrôle des PDF ne remplace pas un antivirus, et les fichiers ne sont pas chiffrés sur le
+disque. Les obligations issues de la loi 09-08 restent à confirmer ; le prototype n'a donc été utilisé qu'avec des documents
+fictifs.
+
+\subsection{Page professionnelle et mini-CRM}
+
+Un semsar vérifié dispose d'une page publique : agence, zone d'activité, présentation et nombre d'annonces publiées. Elle ne
+contient ni adresse électronique ni téléphone et disparaît si la vérification est retirée ou le compte suspendu.
+
+Le mini-CRM classe les prospects en six étapes : nouveau, contacté, visite, négociation, gagné et perdu. Un prospect peut être
+lié à une annonce du semsar ou à une conversation à laquelle il participe. Chaque semsar ne voit que ses propres prospects.
+Le tableau de bord affiche le nombre de prospects par étape et le nombre d'annonces publiées.
+
+\subsection{Routes de l'API}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{2.4cm}p{8.4cm}p{3cm}}
+\hline
+\textbf{Méthode} & \textbf{Route} & \textbf{Accès} \\ \hline
+GET & \texttt{/api/v1/semsar-applications/mine} & Compte actif \\
+POST & \texttt{/api/v1/semsar-applications} & Compte actif \\
+POST & \texttt{/api/v1/semsar-applications/\{id\}/documents} & Demandeur \\
+GET & \texttt{.../\{id\}/documents/\{documentId\}} & Demandeur \\
+POST & \texttt{/api/v1/semsar-applications/\{id\}/submit} & Demandeur \\
+DELETE & \texttt{/api/v1/semsar-applications/\{id\}} & Demandeur \\
+GET & \texttt{/api/v1/admin/semsar-applications} & Administrateur \\
+GET & \texttt{/api/v1/admin/.../documents/\{documentId\}} & Administrateur \\
+POST & \texttt{/api/v1/admin/.../decision}, \texttt{/revocation} & Administrateur \\
+GET & \texttt{/api/v1/semsars/\{userId\}} & Public \\
+GET, PUT & \texttt{/api/v1/semsars/me} & Semsar \\
+GET, POST & \texttt{/api/v1/crm/prospects} & Semsar \\
+PUT, DELETE & \texttt{/api/v1/crm/prospects/\{id\}} & Semsar \\
+PUT & \texttt{/api/v1/crm/prospects/\{id\}/stage} & Semsar \\
+GET & \texttt{/api/v1/crm/dashboard} & Semsar \\ \hline
+\end{tabular}
+\caption{Routes de l'API de la vérification et de l'espace professionnel}
+\label{tab:routes-pro}
+\end{table}
+
+\subsection{Tests du jalon 5}
+
+La suite automatisée comprend désormais 166 tests pour le backend et 87 pour l'application Flutter, tous réussis. Les tests
+du backend ont été exécutés sur H2 et sur PostgreSQL~16, la base utilisée en production.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{4.2cm}p{9.8cm}}
+\hline
+\textbf{Domaine} & \textbf{Vérifications} \\ \hline
+Documents & Visiteur, autre membre et compte suspendu refusés ; lecture par un administrateur inscrite au journal ; fichiers
+dangereux refusés \\
+Conservation & Suppression après le délai, à l'annulation et pour un brouillon abandonné ; demande en attente conservée \\
+Décisions & Motif obligatoire, propre demande, compte suspendu, demande déjà traitée, nouvelle demande après un refus, retrait \\
+Simultanéité & Approbation et refus parallèles, demandes commencées en même temps \\
+Page publique & Absence de coordonnées, disparition après un retrait ou une suspension, rôle Keycloak sans badge \\
+Prospects & Prospects d'un autre semsar inaccessibles, liens limités à ses annonces et conversations, tableau de bord \\
+Flutter & Envoi des documents, fichier refusé ou trop lourd, décision, ouverture de l'espace professionnel, prospects \\ \hline
+\end{tabular}
+\caption{Couverture des tests automatisés du jalon 5}
+\label{tab:tests-pro}
+\end{table}

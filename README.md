@@ -1,6 +1,6 @@
 # DarBikhir
 
-Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication, rental listings, community and moderation, private negotiation), implemented as a **Spring Boot modular monolith** acting as an **OAuth2 Resource Server** backed by **Keycloak (OIDC + JWT)** and **PostgreSQL**.
+Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication, rental listings, community and moderation, private negotiation, semsar verification and prospects), implemented as a **Spring Boot modular monolith** acting as an **OAuth2 Resource Server** backed by **Keycloak (OIDC + JWT)** and **PostgreSQL**.
 
 ---
 
@@ -9,7 +9,7 @@ Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication, 
 - **Identity Provider**: Keycloak (`darbikhir` realm) handles user registration, login, password reset / account recovery, logout, and JWT issuance.
 - **Flutter Client**: Public OIDC client (`darbikhir-mobile`) authenticating via **Authorization Code Flow + PKCE (S256)** without storing any client secret.
 - **Spring Boot Resource Server**: Validates JWT signatures, issuer (`iss`), expiration (`exp`), not-before (`nbf`), and intended API audience (`aud = darbikhir-api`), maps Keycloak roles into Spring Security authorities, and stores/reconciles business profiles in PostgreSQL.
-- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`, `V6__automatic_hiding.sql`, `V7__conversations.sql`, `V8__offers_and_visits.sql`, `V9__notifications.sql`) and Hibernate schema validation (`ddl-auto: validate`).
+- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`, `V6__automatic_hiding.sql`, `V7__conversations.sql`, `V8__offers_and_visits.sql`, `V9__notifications.sql`, `V10__semsar_applications.sql`, `V11__professional_profiles.sql`, `V12__prospects.sql`) and Hibernate schema validation (`ddl-auto: validate`).
 
 ```mermaid
 flowchart LR
@@ -52,11 +52,14 @@ DarBikhir/
         │   │   ├── security/               # SecurityConfig, KeycloakJwtAuthenticationConverter, AudienceValidator, 401/403 handlers
         │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse, photo processing and storage, rate limits
         │   │   ├── community/              # Communities, posts, comments and votes
+        │   │   ├── crm/                    # Prospects and dashboard of a semsar
         │   │   ├── deal/                   # Conversations, contact blocking, offers and visits
         │   │   ├── listing/                # Listings: search, owner space, photos, favorites
         │   │   ├── moderation/             # Reports and decisions of the administrators
         │   │   ├── notification/           # Notifications shown in the app
-        │   │   └── user/                   # User entity, repository, service, UserController, AdminUserController
+        │   │   ├── pro/                    # Professional profile and public page of a semsar
+        │   │   ├── user/                   # User entity, repository, service, UserController, AdminUserController
+        │   │   └── verification/           # Semsar applications, private documents and decisions
         │   └── resources/
         │       ├── application.yml
         │       └── db/migration/
@@ -68,9 +71,12 @@ DarBikhir/
         │           ├── V6__automatic_hiding.sql
         │           ├── V7__conversations.sql
         │           ├── V8__offers_and_visits.sql
-        │           └── V9__notifications.sql
+        │           ├── V9__notifications.sql
+        │           ├── V10__semsar_applications.sql
+        │           ├── V11__professional_profiles.sql
+        │           └── V12__prospects.sql
         └── test/
-            ├── java/com/darbikhir/         # Security, account, listing, photo, community, moderation, negotiation and notification tests
+            ├── java/com/darbikhir/         # Security, account, listing, photo, community, moderation, negotiation, notification, verification and CRM tests
             └── resources/application-test.yml
 ```
 
@@ -104,9 +110,10 @@ Key variables (all configurable via environment variables; never commit `.env`):
 | `KEYCLOAK_API_AUDIENCE` | `darbikhir-api` | Required `aud` claim |
 | `KEYCLOAK_RESOURCE_CLIENT_ID` | `darbikhir-api` | Client ID for `resource_access` role mapping |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:8081` | Allowed dev origins |
-| `STORAGE_ROOT` | `./storage` | Folder of the listing photos (a Docker volume with `--profile full-stack`) |
+| `STORAGE_ROOT` | `./storage` | Folder of the listing photos and of the private verification documents (a Docker volume with `--profile full-stack`) |
 | `REPORTS_BEFORE_HIDING` | `50` | Open reports from different members that hide a post automatically; use a small value for a demo |
 | `OFFER_VALIDITY` | `3d` | Time to answer an offer before it expires (`2m` for a demo) |
+| `DOCUMENT_RETENTION` | `30d` | How long the documents of a semsar are kept after the decision |
 
 ---
 
@@ -285,9 +292,31 @@ Every route needs an `ACTIVE` account. A conversation answers `404` to everyone 
 
 **Accepting an offer is not signing a lease.** Each member is limited per hour to 10 new conversations, 200 messages, and 20 offers or visits (`429`). The rules are described in [`docs/design/j4-deal.md`](docs/design/j4-deal.md).
 
+### Semsar verification, professional page and prospects
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/semsar-applications/mine` | `ACTIVE` user | Own open application, or the latest one |
+| `POST` | `/api/v1/semsar-applications` | `ACTIVE` user | Starts an application; `409` if one is open or the member is verified |
+| `POST` | `/api/v1/semsar-applications/{id}/documents?kind=` | Applicant | Adds or replaces a document (`multipart`, field `file`): `ID_FRONT`, `ID_BACK` or `PROFESSIONAL_PROOF` |
+| `GET` | `/api/v1/semsar-applications/{id}/documents/{documentId}` | Applicant | Reads a document |
+| `POST` | `/api/v1/semsar-applications/{id}/submit` | Applicant | Sends the three documents to the administrators |
+| `DELETE` | `/api/v1/semsar-applications/{id}` | Applicant, before the decision | Deletes the application and its files |
+| `GET` | `/api/v1/admin/semsar-applications` | `ROLE_ADMIN` only | Applications by `status` (`PENDING` by default) |
+| `GET` | `/api/v1/admin/semsar-applications/{id}/documents/{documentId}` | `ROLE_ADMIN` only | Reads a document; each reading is audited |
+| `POST` | `/api/v1/admin/semsar-applications/{id}/decision` | `ROLE_ADMIN` only | Approves, or refuses with a reason; `409` if already settled |
+| `POST` | `/api/v1/admin/semsar-applications/{id}/revocation` | `ROLE_ADMIN` only | Withdraws an approval, with a reason |
+| `GET` | `/api/v1/semsars/{userId}` | Public | Page of a verified and active semsar, without contact details |
+| `GET` / `PUT` | `/api/v1/semsars/me` | `SEMSAR` | Own professional profile |
+| `GET` / `POST` | `/api/v1/crm/prospects` | `SEMSAR` | Own prospects by `stage`, or a new one |
+| `PUT` / `DELETE` | `/api/v1/crm/prospects/{id}`, `PUT` `/api/v1/crm/prospects/{id}/stage` | `SEMSAR` | Changes, deletes or moves one's own prospect |
+| `GET` | `/api/v1/crm/dashboard` | `SEMSAR` | Prospects per stage and published listings |
+
+Documents are PDF, JPEG or PNG files of 5 MB at most, stored apart from the photos and deleted 30 days after the decision. **Use fake documents only**: the obligations of Moroccan Law 09-08 are still to be confirmed. The badge says which documents were checked; it is not a guarantee. The rules are described in [`docs/design/j5-pro.md`](docs/design/j5-pro.md).
+
 **Suspended accounts** are blocked on every protected route (`403`, `error: ACCOUNT_SUSPENDED`), including admin routes, even if their token is still valid. Only `GET /api/v1/users/me` stays available, so the app can display the status.
 
-**Where roles come from**: the backend merges the roles of the Keycloak token with the business roles stored in `user_granted_roles` (`V2__user_granted_roles.sql`). `OWNER` is self-service through the endpoint above. `SEMSAR` is reserved for the J5 verification workflow. `ADMIN` can only be assigned in Keycloak and is never read from the database.
+**Where roles come from**: the backend merges the roles of the Keycloak token with the business roles stored in `user_granted_roles` (`V2__user_granted_roles.sql`). `OWNER` is self-service through the endpoint above. `SEMSAR` is granted when an administrator approves the documents, and removed when the approval is withdrawn; given in Keycloak only, it opens the professional space without the badge. `ADMIN` can only be assigned in Keycloak and is never read from the database.
 
 ---
 

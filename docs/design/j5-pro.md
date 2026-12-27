@@ -32,7 +32,9 @@ Choix validé le 27 décembre : carte d'identité (recto et verso) et **un** jus
 | Brouillon abandonné | Supprimé avec ses documents après la même durée sans modification |
 | Demande annulée | Ses documents sont supprimés tout de suite |
 
-La loi 09-08 s'applique aux données personnelles : les obligations exactes, dont une éventuelle déclaration à la CNDP, restent à confirmer avec l'encadrant. D'ici là, n'utiliser que de faux documents.
+Les fichiers ne sont pas chiffrés sur le disque du serveur : ce serait nécessaire avant d'accepter de vrais documents.
+
+La loi 09-08 s'applique aux données personnelles, y compris aux noms et téléphones des prospects : les obligations exactes, dont une éventuelle déclaration à la CNDP, restent à confirmer avec l'encadrant. D'ici là, n'utiliser que de faux documents.
 
 ## Règles
 
@@ -42,6 +44,7 @@ La loi 09-08 s'applique aux données personnelles : les obligations exactes, don
 | Accès | La demande d'un autre membre répond `404` ; un administrateur ne voit pas les brouillons |
 | Décision | Réservée aux administrateurs, jamais sur sa propre demande ; une demande déjà traitée répond `409` |
 | Rôle | L'approbation accorde `SEMSAR` dans `user_granted_roles` ; le retrait l'enlève. Un rôle `SEMSAR` donné dans Keycloak ouvre l'espace professionnel, mais ne donne ni badge ni page publique |
+| Compte suspendu | Sa demande peut être refusée, mais pas approuvée (`422`) |
 | Page publique | Visible seulement si le semsar est vérifié et son compte actif ; ni e-mail ni téléphone |
 | Prospects | Chaque semsar ne voit que les siens ; ceux d'un autre répondent `404` |
 | Étapes | `NEW`, `CONTACTED`, `VISIT`, `NEGOTIATION`, `WON`, `LOST` ; tout changement est possible, pour corriger une erreur |
