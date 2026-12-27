@@ -15,6 +15,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Formula;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -54,6 +55,10 @@ public class User {
     @Column(name = "role_name", nullable = false, length = 24)
     @Enumerated(EnumType.STRING)
     private Set<AppRole> grantedRoles = new HashSet<>();
+
+    /** Read with the user, so that a list of listings does not need another query for the badge. */
+    @Formula("(exists (select 1 from user_granted_roles r where r.user_id = id and r.role_name = 'SEMSAR'))")
+    private boolean verifiedSemsar;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -136,7 +141,7 @@ public class User {
 
     /** True after an approved verification. A SEMSAR role given in Keycloak does not count. */
     public boolean isVerifiedSemsar() {
-        return grantedRoles.contains(AppRole.SEMSAR);
+        return verifiedSemsar;
     }
 
     public Set<AppRole> getGrantedRoles() {

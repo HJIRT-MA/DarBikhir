@@ -42,6 +42,12 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
     @Query("select l from Listing l join fetch l.owner where l.hiddenAt is not null order by l.hiddenAt desc, l.id")
     Page<Listing> findHidden(Pageable pageable);
 
+    @Query("""
+            select count(l.id) from Listing l where l.owner.id = :ownerId and l.hiddenAt is null
+              and l.status = com.darbikhir.listing.entity.ListingStatus.PUBLISHED
+            """)
+    long countVisibleByOwner(@Param("ownerId") UUID ownerId);
+
     @Query("select f.listingId from ListingFavorite f where f.userId = :userId and f.listingId in :listingIds")
     Set<UUID> findFavoriteIds(@Param("userId") UUID userId, @Param("listingIds") Collection<UUID> listingIds);
 

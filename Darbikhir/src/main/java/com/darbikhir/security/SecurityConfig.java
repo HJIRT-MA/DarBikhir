@@ -84,8 +84,12 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").access(activeAdmin)
                         .requestMatchers("/api/v1/admin/**").access(activeAdmin)
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/*/public-profile").permitAll()
-                        // Personal lists live under the public listings path, so they must be matched first.
-                        .requestMatchers("/api/v1/listings/mine", "/api/v1/listings/favorites").access(activeAccount)
+                        // Personal pages live under public paths, so they must be matched first.
+                        .requestMatchers(
+                                "/api/v1/listings/mine",
+                                "/api/v1/listings/favorites",
+                                "/api/v1/semsars/me"
+                        ).access(activeAccount)
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/listings",
@@ -95,7 +99,8 @@ public class SecurityConfig {
                                 "/api/v1/communities/*",
                                 "/api/v1/communities/*/posts",
                                 "/api/v1/posts/*",
-                                "/api/v1/posts/*/comments"
+                                "/api/v1/posts/*/comments",
+                                "/api/v1/semsars/*"
                         ).permitAll()
                         // Suspended users may still read their own profile, so the app can show their status.
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
