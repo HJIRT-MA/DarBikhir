@@ -8,6 +8,7 @@ import 'package:darbikhir_front/core/errors/app_exception.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart';
 import 'package:darbikhir_front/features/community/models/community.dart';
+import 'package:darbikhir_front/features/moderation/models/hidden_content.dart';
 import 'package:darbikhir_front/features/moderation/models/report.dart';
 
 import 'fakes.dart';
@@ -73,13 +74,35 @@ Comment _comment({
       createdAt: DateTime(2027, 1, 20),
     );
 
-Report _report({String id = 'r1', String targetId = 'post-1'}) => Report(
+HiddenContent _hidden(
+  ReportTargetType type,
+  String id, {
+  bool isAutomatic = false,
+}) =>
+    HiddenContent(
+      type: type,
+      id: id,
+      title: 'Titre masqué $id',
+      text: 'Texte masqué',
+      authorName: 'Youssef Alami',
+      hiddenReason: 'Arnaque',
+      hiddenAt: DateTime(2027, 1, 20),
+      isAutomatic: isAutomatic,
+    );
+
+Report _report({
+  String id = 'r1',
+  String targetId = 'post-1',
+  bool isTargetHidden = false,
+}) =>
+    Report(
       id: id,
       targetType: ReportTargetType.post,
       targetId: targetId,
       targetTitle: 'Titre signalé $targetId',
       targetText: 'Texte signalé',
       targetAuthorName: 'Youssef Alami',
+      isTargetHidden: isTargetHidden,
       reason: ReportReason.fraud,
       reporterName: 'Salma Idrissi',
       createdAt: DateTime(2027, 1, 20),
@@ -339,5 +362,51 @@ void main() {
     await _tapVisible(tester, find.text('Classer'));
     expect(find.text('Ce signalement a déjà été traité.'), findsOneWidget);
     expect(find.text('Aucun signalement en attente'), findsOneWidget);
+  });
+
+  testWidgets('An administrator sees that a post was hidden automatically',
+      (WidgetTester tester) async {
+    final moderation = FakeModerationRepository([_report(isTargetHidden: true)]);
+    await _openApp(tester, moderation: moderation, profile: _admin);
+    await _tapVisible(tester, find.text('Modération'));
+
+    expect(find.textContaining('Masqué automatiquement'), findsOneWidget);
+    expect(find.text('Voir le contenu'), findsNothing);
+
+    await _tapVisible(tester, find.text('Classer sans suite'));
+    expect(find.text('Le contenu sera de nouveau visible.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Campagne abusive');
+    await _tapVisible(tester, find.text('Classer'));
+    expect(moderation.decisions, ['r1:DISMISS:Campagne abusive']);
+  });
+
+  testWidgets('An administrator restores hidden contents',
+      (WidgetTester tester) async {
+    final moderation = FakeModerationRepository(const [], [
+      _hidden(ReportTargetType.post, 'post-1', isAutomatic: true),
+      _hidden(ReportTargetType.listing, 'listing-1'),
+    ]);
+    await _openApp(tester, moderation: moderation, profile: _admin);
+    await _tapVisible(tester, find.text('Modération'));
+    await _tapVisible(tester, find.text('Masqués'));
+    expect(find.text('Titre masqué post-1'), findsOneWidget);
+    expect(find.text('Titre masqué listing-1'), findsNothing);
+    expect(find.textContaining('Masqué automatiquement le'), findsOneWidget);
+
+    await _tapVisible(tester, find.text('Rétablir'));
+    await _tapVisible(tester, find.text('Annuler'));
+    expect(moderation.decisions, isEmpty);
+
+    await _tapVisible(tester, find.text('Rétablir'));
+    await _tapVisible(tester, find.widgetWithText(FilledButton, 'Rétablir').last);
+    expect(moderation.decisions, ['POST:post-1:RESTORE']);
+    expect(find.text('Contenu rétabli.'), findsOneWidget);
+    expect(find.text('Aucun contenu masqué'), findsOneWidget);
+
+    moderation.nextError = AppException.conflict();
+    await _tapVisible(tester, find.text('Annonces'));
+    await _tapVisible(tester, find.text('Rétablir'));
+    await _tapVisible(tester, find.widgetWithText(FilledButton, 'Rétablir').last);
+    expect(find.text('Ce contenu a déjà été rétabli.'), findsOneWidget);
   });
 }

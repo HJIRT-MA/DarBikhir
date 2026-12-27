@@ -1,11 +1,13 @@
 import '../../../core/network/api_client.dart';
 import '../../../shared/paging/result_page.dart';
+import '../models/hidden_content.dart';
 import '../models/report.dart';
 
 class ModerationRepository {
   ModerationRepository({required this._apiClient});
 
   static const _queue = '/api/v1/admin/reports';
+  static const _hidden = '/api/v1/admin/hidden-contents';
 
   final ApiClient _apiClient;
 
@@ -38,4 +40,17 @@ class ModerationRepository {
         'action': hide ? 'HIDE' : 'DISMISS',
         'note': note,
       });
+
+  Future<ResultPage<HiddenContent>> fetchHidden(
+    ReportTargetType type, {
+    int page = 0,
+  }) async =>
+      ResultPage.fromJson(
+        await _apiClient
+            .getJson('$_hidden/${type.code}', query: {'page': page}),
+        HiddenContent.fromJson,
+      );
+
+  Future<void> restore(ReportTargetType type, String id) =>
+      _apiClient.sendWithoutBody('POST', '$_hidden/${type.code}/$id/restore');
 }

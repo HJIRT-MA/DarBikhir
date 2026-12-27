@@ -13,6 +13,8 @@ import '../../../shared/widgets/text_prompt_dialog.dart';
 import '../../listings/models/listing.dart' show formatDate;
 import '../data/moderation_repository.dart';
 import '../models/report.dart';
+import 'widgets/content_excerpt.dart';
+import 'widgets/hidden_contents_view.dart';
 
 class ReportQueueController extends PagedListController<Report> {
   ReportQueueController({required this._repository});
@@ -30,16 +32,49 @@ class ReportQueueController extends PagedListController<Report> {
   String get loadErrorMessage => 'Impossible de charger les signalements.';
 }
 
-class ModerationScreen extends StatefulWidget {
+class ModerationScreen extends StatelessWidget {
   const ModerationScreen({super.key, required this.repository});
 
   final ModerationRepository repository;
 
   @override
-  State<ModerationScreen> createState() => _ModerationScreenState();
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Modération'),
+            leading: backOrHomeButton(
+              context,
+              route: AppRoutes.profile,
+              tooltip: 'Mon profil',
+            ),
+            bottom: const TabBar(
+              tabs: [Tab(text: 'Signalements'), Tab(text: 'Masqués')],
+            ),
+          ),
+          body: SafeArea(
+            // A tab reloads each time it is opened, so it shows the latest decisions.
+            child: TabBarView(
+              children: [
+                _ReportQueueView(repository: repository),
+                HiddenContentsView(repository: repository),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
-class _ModerationScreenState extends State<ModerationScreen> {
+class _ReportQueueView extends StatefulWidget {
+  const _ReportQueueView({required this.repository});
+
+  final ModerationRepository repository;
+
+  @override
+  State<_ReportQueueView> createState() => _ReportQueueViewState();
+}
+
+class _ReportQueueViewState extends State<_ReportQueueView> {
   late final _controller = ReportQueueController(repository: widget.repository);
   bool _isDeciding = false;
 
@@ -60,8 +95,10 @@ class _ModerationScreenState extends State<ModerationScreen> {
       context,
       title: hide ? 'Masquer ce contenu ?' : 'Classer sans suite ?',
       message: hide
-          ? 'Il disparaîtra pour tout le monde, sans retour possible. Son auteur verra votre motif.'
-          : 'Le contenu restera en ligne.',
+          ? 'Il disparaîtra pour tout le monde. Son auteur verra votre motif.'
+          : report.isTargetHidden
+              ? 'Le contenu sera de nouveau visible.'
+              : 'Le contenu restera en ligne.',
       label: 'Motif de la décision',
       action: hide ? 'Masquer' : 'Classer',
     );
@@ -89,27 +126,15 @@ class _ModerationScreenState extends State<ModerationScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Text('Modération'),
-          leading: backOrHomeButton(
-            context,
-            route: AppRoutes.profile,
-            tooltip: 'Mon profil',
-          ),
+  Widget build(BuildContext context) => PagedListView<Report>(
+        controller: _controller,
+        moreLabel: 'Afficher plus de signalements',
+        emptyState: const EmptyState(
+          icon: Icons.verified_user_outlined,
+          title: 'Aucun signalement en attente',
+          message: 'Les nouveaux signalements apparaîtront ici.',
         ),
-        body: SafeArea(
-          child: PagedListView<Report>(
-            controller: _controller,
-            moreLabel: 'Afficher plus de signalements',
-            emptyState: const EmptyState(
-              icon: Icons.verified_user_outlined,
-              title: 'Aucun signalement en attente',
-              message: 'Les nouveaux signalements apparaîtront ici.',
-            ),
-            itemBuilder: (context, report) => _buildReport(context, report),
-          ),
-        ),
+        itemBuilder: (context, report) => _buildReport(context, report),
       );
 
   Widget _buildReport(BuildContext context, Report report) {
@@ -144,29 +169,17 @@ class _ModerationScreenState extends State<ModerationScreen> {
               const SizedBox(height: 6),
               Text('« $details »'),
             ],
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: DarBikhirColors.background,
-                borderRadius: BorderRadius.circular(12),
+            if (report.isTargetHidden) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Masqué automatiquement : trop de signalements',
+                style: TextStyle(color: theme.colorScheme.error),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    report.targetTitle,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    'Par ${report.targetAuthorName}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(report.targetText),
-                ],
-              ),
+            ],
+            ContentExcerpt(
+              title: report.targetTitle,
+              authorName: report.targetAuthorName,
+              text: report.targetText,
             ),
             Wrap(
               spacing: 8,
@@ -183,7 +196,8 @@ class _ModerationScreenState extends State<ModerationScreen> {
                       _isDeciding ? null : () => _decide(report, hide: false),
                   child: const Text('Classer sans suite'),
                 ),
-                if (contentRoute != null)
+                // A hidden content has no page any more, even for administrators.
+                if (contentRoute != null && !report.isTargetHidden)
                   TextButton(
                     onPressed: () => context.push(contentRoute),
                     child: const Text('Voir le contenu'),

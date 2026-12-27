@@ -12,6 +12,7 @@ import 'package:darbikhir_front/features/listings/data/listing_repository.dart';
 import 'package:darbikhir_front/features/listings/models/listing.dart';
 import 'package:darbikhir_front/features/listings/models/listing_filter.dart';
 import 'package:darbikhir_front/features/moderation/data/moderation_repository.dart';
+import 'package:darbikhir_front/features/moderation/models/hidden_content.dart';
 import 'package:darbikhir_front/features/moderation/models/report.dart';
 import 'package:darbikhir_front/shared/paging/result_page.dart';
 
@@ -442,8 +443,13 @@ class FakeCommunityRepository implements CommunityRepository {
 }
 
 class FakeModerationRepository implements ModerationRepository {
-  FakeModerationRepository([List<Report> reports = const []])
-      : openReports = [...reports];
+  FakeModerationRepository([
+    List<Report> reports = const [],
+    List<HiddenContent> hidden = const [],
+  ])  : openReports = [...reports],
+        hiddenContents = [...hidden];
+
+  final List<HiddenContent> hiddenContents;
 
   final List<Report> openReports;
   final List<String> sentReports = [];
@@ -486,5 +492,22 @@ class FakeModerationRepository implements ModerationRepository {
     openReports.removeWhere((other) => other.targetId == report.targetId);
     _failIfAsked();
     decisions.add('$reportId:${hide ? 'HIDE' : 'DISMISS'}:$note');
+  }
+
+  @override
+  Future<ResultPage<HiddenContent>> fetchHidden(
+    ReportTargetType type, {
+    int page = 0,
+  }) async {
+    final items =
+        hiddenContents.where((content) => content.type == type).toList();
+    return ResultPage(items: items, page: 0, total: items.length, isLast: true);
+  }
+
+  @override
+  Future<void> restore(ReportTargetType type, String id) async {
+    hiddenContents.removeWhere((content) => content.id == id);
+    _failIfAsked();
+    decisions.add('${type.code}:$id:RESTORE');
   }
 }

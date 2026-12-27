@@ -125,6 +125,36 @@ void main() {
     expect(adapter.requests[1].data, {'action': 'HIDE', 'note': 'Insultes'});
   });
 
+  test('hidden contents are read by type and restored without a body', () async {
+    final adapter = ScriptedAdapter([200, 204], {
+      'content': [
+        {
+          'type': 'LISTING',
+          'id': 'abc',
+          'title': 'Studio',
+          'text': 'Au centre',
+          'authorName': 'Salma',
+          'hiddenReason': 'Photos volées',
+          'hiddenAt': '2027-01-20T10:00:00Z',
+          'automatic': false,
+        },
+      ],
+      'page': 0,
+      'totalElements': 1,
+      'last': true,
+    });
+    final repository = _moderationWith(adapter);
+
+    final page = await repository.fetchHidden(ReportTargetType.listing);
+    await repository.restore(ReportTargetType.listing, 'abc');
+
+    expect(page.items.single.hiddenReason, 'Photos volées');
+    expect(adapter.requests.map((r) => '${r.method} ${r.uri.path}'), [
+      'GET /api/v1/admin/hidden-contents/LISTING',
+      'POST /api/v1/admin/hidden-contents/LISTING/abc/restore',
+    ]);
+  });
+
   test('conflicts and limits have their own errors', () async {
     final repository =
         _communityWith(ScriptedAdapter([409, 429], const {}));

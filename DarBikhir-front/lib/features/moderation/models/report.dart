@@ -29,6 +29,7 @@ class Report {
     required this.targetTitle,
     required this.targetText,
     required this.targetAuthorName,
+    this.isTargetHidden = false,
     required this.reason,
     this.details,
     required this.reporterName,
@@ -43,6 +44,7 @@ class Report {
         targetTitle: json['targetTitle'].toString(),
         targetText: json['targetText'].toString(),
         targetAuthorName: json['targetAuthorName'].toString(),
+        isTargetHidden: json['targetHiddenAutomatically'] == true,
         reason: ReportReason.values
             .firstWhere((reason) => reason.code == json['reason']),
         details: json['details']?.toString(),
@@ -58,6 +60,9 @@ class Report {
   final String targetTitle;
   final String targetText;
   final String targetAuthorName;
+
+  /// Already hidden because of its number of reports, until a moderator decides.
+  final bool isTargetHidden;
   final ReportReason reason;
   final String? details;
   final String reporterName;

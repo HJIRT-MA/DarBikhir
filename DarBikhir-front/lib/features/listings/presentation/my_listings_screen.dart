@@ -68,7 +68,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       context,
       title: 'Archiver cette annonce ?',
       message: listing.isHidden
-          ? 'Elle restera masquée par la modération et ne pourra pas être publiée de nouveau.'
+          ? 'Elle est masquée par la modération : vous ne pourrez pas la publier de nouveau tant qu’elle n’est pas rétablie.'
           : 'Elle ne sera plus visible dans les recherches. Vous pourrez la publier de nouveau.',
       action: 'Archiver',
     );
