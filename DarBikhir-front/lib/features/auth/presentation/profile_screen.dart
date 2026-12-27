@@ -75,6 +75,19 @@ class ProfileScreen extends StatelessWidget {
                             label: const Text('Devenir propriétaire'),
                           ),
                         ],
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => context.push(AppRoutes.messages),
+                          icon: const Icon(Icons.chat_bubble_outline_rounded),
+                          label: const Text('Messages'),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              context.push(AppRoutes.notifications),
+                          icon: const Icon(Icons.notifications_none_rounded),
+                          label: const Text('Notifications'),
+                        ),
                         if (profile.canModerate) ...[
                           const SizedBox(height: 12),
                           OutlinedButton.icon(

@@ -8,12 +8,16 @@ import 'package:darbikhir_front/features/auth/data/auth_service.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/community/data/community_repository.dart';
 import 'package:darbikhir_front/features/community/models/community.dart';
+import 'package:darbikhir_front/features/deal/data/deal_repository.dart';
+import 'package:darbikhir_front/features/deal/models/deal.dart';
 import 'package:darbikhir_front/features/listings/data/listing_repository.dart';
 import 'package:darbikhir_front/features/listings/models/listing.dart';
 import 'package:darbikhir_front/features/listings/models/listing_filter.dart';
 import 'package:darbikhir_front/features/moderation/data/moderation_repository.dart';
 import 'package:darbikhir_front/features/moderation/models/hidden_content.dart';
 import 'package:darbikhir_front/features/moderation/models/report.dart';
+import 'package:darbikhir_front/features/notifications/data/notification_repository.dart';
+import 'package:darbikhir_front/features/notifications/models/app_notification.dart';
 import 'package:darbikhir_front/shared/paging/result_page.dart';
 
 UserProfile testProfile({List<String> roles = const ['USER']}) => UserProfile(
@@ -509,5 +513,297 @@ class FakeModerationRepository implements ModerationRepository {
     hiddenContents.removeWhere((content) => content.id == id);
     _failIfAsked();
     decisions.add('${type.code}:$id:RESTORE');
+  }
+}
+
+const conversationId = 'conversation-1';
+
+/// Keeps one conversation in memory. The test plays the other member.
+class FakeDealRepository implements DealRepository {
+  FakeDealRepository({
+    List<ThreadEntry> entries = const [],
+    this.isStarted = true,
+    this.isOwner = false,
+  }) : entries = [...entries];
+
+  final List<ThreadEntry> entries;
+  final bool isOwner;
+
+  /// False before the first message.
+  bool isStarted;
+  bool isBlockedByMe = false;
+  bool isClosed = false;
+  bool isListingPublished = true;
+  int pageSize = 50;
+  int readNumber = 0;
+  int threadRequests = 0;
+  final List<String> actions = [];
+  AppException? nextError;
+
+  int get _lastNumber => entries.isEmpty ? 0 : entries.last.number;
+
+  int get _unread => entries
+      .whereType<Message>()
+      .where((message) => !message.isMine && message.number > readNumber)
+      .length;
+
+  Conversation get _conversation {
+    final canWrite = !isBlockedByMe && !isClosed;
+    return Conversation(
+      id: conversationId,
+      listingId: 'listing-1',
+      listingTitle: 'Appartement à Maârif',
+      rentalType: RentalType.longTerm,
+      isOwner: isOwner,
+      otherName: 'Salma Idrissi',
+      isBlockedByMe: isBlockedByMe,
+      canWrite: canWrite,
+      canPropose: canWrite && isListingPublished,
+      lastMessage: entries.whereType<Message>().lastOrNull,
+      unreadCount: _unread,
+      hasNews: _unread > 0,
+      lastNumber: _lastNumber,
+      lastActivityAt: DateTime(2027, 2, 1),
+    );
+  }
+
+  void _act(String action) {
+    final error = nextError;
+    nextError = null;
+    if (error != null) throw error;
+    actions.add(action);
+  }
+
+  void addMessage(String body, {bool isMine = false}) => entries.add(
+        Message(
+          id: 'message-${_lastNumber + 1}',
+          number: _lastNumber + 1,
+          isMine: isMine,
+          createdAt: DateTime(2027, 2, 1, 9, 30),
+          body: body,
+        ),
+      );
+
+  void addOffer(OfferDraft draft, {bool isMine = false, String? previousId}) =>
+      entries.add(
+        Offer(
+          id: 'offer-${_lastNumber + 1}',
+          number: _lastNumber + 1,
+          isMine: isMine,
+          createdAt: DateTime(2027, 2, 1),
+          previousId: previousId,
+          amount: draft.amount,
+          moveInDate: draft.moveInDate,
+          status: OfferStatus.pending,
+          expiresAt: DateTime(2027, 2, 4),
+        ),
+      );
+
+  void addVisit(DateTime scheduledAt, {bool isMine = false}) => entries.add(
+        Visit(
+          id: 'visit-${_lastNumber + 1}',
+          number: _lastNumber + 1,
+          isMine: isMine,
+          createdAt: DateTime(2027, 2, 1),
+          scheduledAt: scheduledAt,
+          status: VisitStatus.proposed,
+        ),
+      );
+
+  void settle(String offerId, OfferStatus status) {
+    final position = entries.indexWhere((entry) => entry.id == offerId);
+    final offer = entries[position] as Offer;
+    entries[position] = Offer(
+      id: offer.id,
+      number: offer.number,
+      isMine: offer.isMine,
+      createdAt: offer.createdAt,
+      previousId: offer.previousId,
+      amount: offer.amount,
+      moveInDate: offer.moveInDate,
+      status: status,
+      expiresAt: offer.expiresAt,
+    );
+  }
+
+  void _setVisitStatus(String visitId, VisitStatus status) {
+    final position = entries.indexWhere((entry) => entry.id == visitId);
+    final visit = entries[position] as Visit;
+    entries[position] = Visit(
+      id: visit.id,
+      number: visit.number,
+      isMine: visit.isMine,
+      createdAt: visit.createdAt,
+      scheduledAt: visit.scheduledAt,
+      status: status,
+    );
+  }
+
+  @override
+  Future<ResultPage<Conversation>> fetchConversations({
+    String? listingId,
+    int page = 0,
+  }) async {
+    final items = [if (isStarted) _conversation];
+    return ResultPage(items: items, page: 0, total: items.length, isLast: true);
+  }
+
+  @override
+  Future<String> contact(String listingId, String message) async {
+    _act('contact:$listingId');
+    isStarted = true;
+    addMessage(message, isMine: true);
+    return conversationId;
+  }
+
+  MessagePage _messagesBefore(int before) {
+    final messages = entries
+        .whereType<Message>()
+        .where((message) => message.number < before)
+        .toList();
+    final hasOlder = messages.length > pageSize;
+    return MessagePage(
+      messages: hasOlder
+          ? messages.sublist(messages.length - pageSize)
+          : messages,
+      hasOlder: hasOlder,
+    );
+  }
+
+  @override
+  Future<ConversationThread> fetchThread(String id, {int? after}) async {
+    threadRequests++;
+    if (id != conversationId) throw AppException.notFound();
+    return ConversationThread(
+      conversation: _conversation,
+      page: after == null
+          ? _messagesBefore(_lastNumber + 1)
+          : MessagePage(
+              messages: entries
+                  .whereType<Message>()
+                  .where((message) => message.number > after)
+                  .toList(),
+              hasOlder: false,
+            ),
+      offers: entries.whereType<Offer>().toList(),
+      visits: entries.whereType<Visit>().toList(),
+    );
+  }
+
+  @override
+  Future<MessagePage> fetchOlderMessages(
+    String id, {
+    required int before,
+  }) async =>
+      _messagesBefore(before);
+
+  @override
+  Future<void> send(String id, String body) async {
+    _act('send:$body');
+    addMessage(body, isMine: true);
+  }
+
+  @override
+  Future<void> markRead(String id, int number) async => readNumber = number;
+
+  @override
+  Future<void> setBlocked(String id, {required bool blocked}) async {
+    _act('blocked:$blocked');
+    isBlockedByMe = blocked;
+  }
+
+  @override
+  Future<void> proposeOffer(String id, OfferDraft draft) async {
+    _act('offer:${draft.amount}');
+    addOffer(draft, isMine: true);
+  }
+
+  @override
+  Future<void> counterOffer(String id, String offerId, OfferDraft draft) async {
+    _act('counter:$offerId:${draft.amount}');
+    settle(offerId, OfferStatus.countered);
+    addOffer(draft, isMine: true, previousId: offerId);
+  }
+
+  @override
+  Future<void> answerOffer(String id, String offerId, OfferAnswer answer) async {
+    _act('${answer.path}:$offerId');
+    settle(offerId, switch (answer) {
+      OfferAnswer.accept => OfferStatus.accepted,
+      OfferAnswer.refuse => OfferStatus.refused,
+      OfferAnswer.cancel => OfferStatus.cancelled,
+    });
+  }
+
+  @override
+  Future<void> proposeVisit(String id, DateTime scheduledAt) async {
+    _act('visit');
+    addVisit(scheduledAt, isMine: true);
+  }
+
+  @override
+  Future<void> confirmVisit(String id, String visitId) async {
+    _act('confirm:$visitId');
+    _setVisitStatus(visitId, VisitStatus.confirmed);
+  }
+
+  @override
+  Future<void> cancelVisit(String id, String visitId) async {
+    _act('cancel:$visitId');
+    _setVisitStatus(visitId, VisitStatus.cancelled);
+  }
+}
+
+AppNotification testNotification(
+  NotificationType type, {
+  String id = 'notification-1',
+  String? conversationId,
+  String? postId,
+}) =>
+    AppNotification(
+      id: id,
+      type: type,
+      actorName: conversationId == null ? null : 'Salma Idrissi',
+      listingTitle: conversationId == null ? null : 'Appartement à Maârif',
+      conversationId: conversationId,
+      listingId: null,
+      postId: postId,
+      isRead: false,
+      createdAt: DateTime(2027, 2, 1),
+    );
+
+class FakeNotificationRepository implements NotificationRepository {
+  FakeNotificationRepository([List<AppNotification> notifications = const []])
+      : notifications = [...notifications];
+
+  final List<AppNotification> notifications;
+  int countRequests = 0;
+
+  @override
+  Future<ResultPage<AppNotification>> fetchPage({int page = 0}) async =>
+      ResultPage(
+        items: [...notifications],
+        page: 0,
+        total: notifications.length,
+        isLast: true,
+      );
+
+  @override
+  Future<int> countUnread() async {
+    countRequests++;
+    return notifications.where((notification) => !notification.isRead).length;
+  }
+
+  @override
+  Future<void> markRead(String id) async {
+    final position = notifications.indexWhere((item) => item.id == id);
+    notifications[position] = notifications[position].asRead();
+  }
+
+  @override
+  Future<void> markAllRead() async {
+    for (final notification in [...notifications]) {
+      await markRead(notification.id);
+    }
   }
 }

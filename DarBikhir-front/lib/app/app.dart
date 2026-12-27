@@ -9,9 +9,12 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/auth_service_factory.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import '../features/community/data/community_repository.dart';
+import '../features/deal/data/deal_repository.dart';
 import '../features/listings/data/listing_repository.dart';
 import '../features/listings/presentation/listing_list_controller.dart';
 import '../features/moderation/data/moderation_repository.dart';
+import '../features/notifications/data/notification_repository.dart';
+import '../features/notifications/presentation/notification_controllers.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -23,10 +26,14 @@ class DarBikhirApp extends StatefulWidget {
     this.listingRepository,
     this.communityRepository,
     this.moderationRepository,
+    this.dealRepository,
+    this.notificationRepository,
   }) : assert(
           (authController == null) == (listingRepository == null) &&
               (authController == null) == (communityRepository == null) &&
-              (authController == null) == (moderationRepository == null),
+              (authController == null) == (moderationRepository == null) &&
+              (authController == null) == (dealRepository == null) &&
+              (authController == null) == (notificationRepository == null),
           'Provide all the dependencies or none',
         );
 
@@ -34,6 +41,8 @@ class DarBikhirApp extends StatefulWidget {
   final ListingRepository? listingRepository;
   final CommunityRepository? communityRepository;
   final ModerationRepository? moderationRepository;
+  final DealRepository? dealRepository;
+  final NotificationRepository? notificationRepository;
 
   @override
   State<DarBikhirApp> createState() => _DarBikhirAppState();
@@ -44,7 +53,10 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
   late final ListingRepository _listingRepository;
   late final CommunityRepository _communityRepository;
   late final ModerationRepository _moderationRepository;
+  late final DealRepository _dealRepository;
+  late final NotificationRepository _notificationRepository;
   late final ExploreController _exploreController;
+  late final UnreadCountController _unreadController;
   late final GoRouter _router;
   bool _ownsController = false;
   String? _signedInUserId;
@@ -57,17 +69,24 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       _listingRepository = widget.listingRepository!;
       _communityRepository = widget.communityRepository!;
       _moderationRepository = widget.moderationRepository!;
+      _dealRepository = widget.dealRepository!;
+      _notificationRepository = widget.notificationRepository!;
     } else {
       _ownsController = true;
       _buildDefaultDependencies();
     }
     _exploreController = ExploreController(repository: _listingRepository);
+    _unreadController =
+        UnreadCountController(repository: _notificationRepository);
     _router = createAppRouter(
       authController: _authController,
       listingRepository: _listingRepository,
       communityRepository: _communityRepository,
       moderationRepository: _moderationRepository,
+      dealRepository: _dealRepository,
+      notificationRepository: _notificationRepository,
       exploreController: _exploreController,
+      unreadController: _unreadController,
     );
     _authController.addListener(_onAuthChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -95,6 +114,8 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
     _listingRepository = ListingRepository(apiClient: apiClient);
     _communityRepository = CommunityRepository(apiClient: apiClient);
     _moderationRepository = ModerationRepository(apiClient: apiClient);
+    _dealRepository = DealRepository(apiClient: apiClient);
+    _notificationRepository = NotificationRepository(apiClient: apiClient);
   }
 
   void _onAuthChanged() {
@@ -102,6 +123,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
     if (userId != _signedInUserId) {
       _signedInUserId = userId;
       _exploreController.onSessionChanged();
+      _unreadController.onSessionChanged(isSignedIn: userId != null);
     }
   }
 
@@ -110,6 +132,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
     _authController.removeListener(_onAuthChanged);
     _router.dispose();
     _exploreController.dispose();
+    _unreadController.dispose();
     if (_ownsController) {
       _authController.dispose();
     }

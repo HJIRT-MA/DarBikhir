@@ -26,6 +26,8 @@ Future<void> _openExplore(
       listingRepository: repository,
       communityRepository: FakeCommunityRepository(),
       moderationRepository: moderation ?? FakeModerationRepository(),
+      dealRepository: FakeDealRepository(),
+      notificationRepository: FakeNotificationRepository(),
     ),
   );
   await tester.pumpAndSettle();

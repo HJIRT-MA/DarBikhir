@@ -19,6 +19,8 @@ Future<AuthController> _pumpApp(
       listingRepository: FakeListingRepository(),
       communityRepository: FakeCommunityRepository(),
       moderationRepository: FakeModerationRepository(),
+      dealRepository: FakeDealRepository(),
+      notificationRepository: FakeNotificationRepository(),
     ),
   );
   await tester.pumpAndSettle();

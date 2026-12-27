@@ -6,6 +6,8 @@ import '../../../app/theme.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/paged_list_view.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../notifications/presentation/notification_controllers.dart';
+import '../../notifications/presentation/widgets/member_actions.dart';
 import '../data/listing_repository.dart';
 import '../models/listing.dart';
 import '../models/listing_filter.dart';
@@ -20,11 +22,13 @@ class ExploreScreen extends StatefulWidget {
     required this.controller,
     required this.repository,
     required this.authController,
+    required this.unreadController,
   });
 
   final ExploreController controller;
   final ListingRepository repository;
   final AuthController authController;
+  final UnreadCountController unreadController;
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -76,7 +80,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('DarBikhir')),
+      appBar: AppBar(
+        title: const Text('DarBikhir'),
+        actions: [
+          MemberActions(
+            authController: widget.authController,
+            unreadController: widget.unreadController,
+          ),
+        ],
+      ),
       body: SafeArea(
         child: PagedListView<Listing>(
           moreLabel: 'Afficher plus d’annonces',

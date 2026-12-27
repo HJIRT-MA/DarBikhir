@@ -6,7 +6,11 @@ import '../../../app/theme.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../shared/widgets/error_message.dart';
 import '../../../shared/widgets/hidden_notice.dart';
+import '../../../shared/widgets/primary_button.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../auth/presentation/sign_in_prompt.dart';
+import '../../deal/data/deal_repository.dart';
+import '../../deal/presentation/contact_owner.dart';
 import '../../moderation/data/moderation_repository.dart';
 import '../../moderation/models/report.dart';
 import '../../moderation/presentation/report_dialog.dart';
@@ -25,6 +29,7 @@ class ListingDetailScreen extends StatefulWidget {
     required this.exploreController,
     required this.authController,
     required this.moderationRepository,
+    required this.dealRepository,
   });
 
   final String listingId;
@@ -32,6 +37,7 @@ class ListingDetailScreen extends StatefulWidget {
   final ExploreController exploreController;
   final AuthController authController;
   final ModerationRepository moderationRepository;
+  final DealRepository dealRepository;
 
   @override
   State<ListingDetailScreen> createState() => _ListingDetailScreenState();
@@ -40,6 +46,7 @@ class ListingDetailScreen extends StatefulWidget {
 class _ListingDetailScreenState extends State<ListingDetailScreen> {
   Listing? _listing;
   String? _errorMessage;
+  bool _isContacting = false;
 
   @override
   void initState() {
@@ -74,6 +81,42 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     );
     if (updated != null && mounted) {
       setState(() => _listing = updated);
+    }
+  }
+
+  Future<void> _contact(Listing listing) async {
+    if (!requireSignIn(
+      context,
+      widget.authController,
+      'Connectez-vous pour contacter l’auteur de l’annonce.',
+    )) {
+      return;
+    }
+    setState(() => _isContacting = true);
+    String? conversationId;
+    String? error;
+    try {
+      conversationId = await contactOwner(
+        context,
+        repository: widget.dealRepository,
+        listing: listing,
+      );
+    } on AppException catch (e) {
+      // The form is already checked: the server refuses blocked members.
+      error = e.type == AppErrorType.unknown
+          ? 'Vous ne pouvez pas contacter ce membre.'
+          : e.message;
+    } catch (_) {
+      error = 'Impossible d’envoyer votre message.';
+    }
+    if (!mounted) return;
+    setState(() => _isContacting = false);
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+    } else if (conversationId != null) {
+      await context.push(AppRoutes.conversation(conversationId));
     }
   }
 
@@ -128,6 +171,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
           const SizedBox(width: 8),
         ],
       ),
+      bottomNavigationBar: listing == null || isOwner || !listing.isPublished
+          ? null
+          : SafeArea(
+              minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: PrimaryButton(
+                label: 'Contacter',
+                icon: Icons.chat_bubble_outline_rounded,
+                onPressed: _isContacting ? null : () => _contact(listing),
+              ),
+            ),
       body: SafeArea(
         child: listing != null
             ? _ListingDetails(listing: listing, repository: widget.repository)

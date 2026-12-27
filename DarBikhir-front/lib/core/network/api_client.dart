@@ -170,9 +170,17 @@ class ApiClient {
   }
 
   /// For endpoints that answer `204 No Content`.
-  Future<void> sendWithoutBody(String method, String path) async {
+  Future<void> sendWithoutBody(
+    String method,
+    String path, [
+    Map<String, dynamic>? body,
+  ]) async {
     try {
-      await _dio.request<void>(path, options: Options(method: method));
+      await _dio.request<void>(
+        path,
+        data: body,
+        options: Options(method: method),
+      );
     } on DioException catch (e) {
       throw _mapDioException(e);
     }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/auth/models/auth_state.dart';
@@ -12,6 +13,9 @@ import '../features/community/presentation/communities_screen.dart';
 import '../features/community/presentation/community_posts_screen.dart';
 import '../features/community/presentation/post_detail_screen.dart';
 import '../features/community/presentation/post_form_screen.dart';
+import '../features/deal/data/deal_repository.dart';
+import '../features/deal/presentation/chat_screen.dart';
+import '../features/deal/presentation/conversations_screen.dart';
 import '../features/listings/data/listing_repository.dart';
 import '../features/listings/presentation/explore_screen.dart';
 import '../features/listings/presentation/favorites_screen.dart';
@@ -21,6 +25,9 @@ import '../features/listings/presentation/listing_list_controller.dart';
 import '../features/listings/presentation/my_listings_screen.dart';
 import '../features/moderation/data/moderation_repository.dart';
 import '../features/moderation/presentation/moderation_screen.dart';
+import '../features/notifications/data/notification_repository.dart';
+import '../features/notifications/presentation/notification_controllers.dart';
+import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/splash/splash_screen.dart';
 import 'app_shell.dart';
 
@@ -39,6 +46,8 @@ class AppRoutes {
   static const publicProfile = '/public-profile';
   static const session = '/session';
   static const moderation = '/moderation';
+  static const messages = '/messages';
+  static const notifications = '/notifications';
 
   static String listing(String id) => '/listings/$id';
 
@@ -51,6 +60,8 @@ class AppRoutes {
   static String post(String id) => '/posts/$id';
 
   static String editPost(String id) => '/posts/$id/edit';
+
+  static String conversation(String id) => '$messages/$id';
 }
 
 bool _isPublisherRoute(String location) =>
@@ -67,6 +78,9 @@ bool _isProtectedRoute(String location) =>
     location == AppRoutes.publicProfile ||
     location == AppRoutes.session ||
     location == AppRoutes.moderation ||
+    location == AppRoutes.notifications ||
+    location == AppRoutes.messages ||
+    location.startsWith('${AppRoutes.messages}/') ||
     _isPostFormRoute(location) ||
     _isPublisherRoute(location);
 
@@ -80,7 +94,10 @@ GoRouter createAppRouter({
   required ListingRepository listingRepository,
   required CommunityRepository communityRepository,
   required ModerationRepository moderationRepository,
+  required DealRepository dealRepository,
+  required NotificationRepository notificationRepository,
   required ExploreController exploreController,
+  required UnreadCountController unreadController,
 }) {
   return GoRouter(
     initialLocation: AppRoutes.splash,
@@ -140,6 +157,7 @@ GoRouter createAppRouter({
               controller: exploreController,
               repository: listingRepository,
               authController: authController,
+              unreadController: unreadController,
             ),
           ),
           GoRoute(
@@ -202,6 +220,7 @@ GoRouter createAppRouter({
           exploreController: exploreController,
           authController: authController,
           moderationRepository: moderationRepository,
+          dealRepository: dealRepository,
         ),
       ),
       GoRoute(
@@ -239,6 +258,27 @@ GoRouter createAppRouter({
         path: AppRoutes.moderation,
         builder: (context, state) =>
             ModerationScreen(repository: moderationRepository),
+      ),
+      GoRoute(
+        path: AppRoutes.messages,
+        builder: (context, state) =>
+            ConversationsScreen(repository: dealRepository),
+      ),
+      GoRoute(
+        path: '${AppRoutes.messages}/:id',
+        builder: (context, state) => ChatScreen(
+          key: ValueKey(state.pathParameters['id']),
+          conversationId: state.pathParameters['id']!,
+          repository: dealRepository,
+          unreadController: unreadController,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.notifications,
+        builder: (context, state) => NotificationsScreen(
+          repository: notificationRepository,
+          unreadController: unreadController,
+        ),
       ),
     ],
   );

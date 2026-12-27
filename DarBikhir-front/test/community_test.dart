@@ -30,6 +30,8 @@ Future<void> _openApp(
       listingRepository: FakeListingRepository(),
       communityRepository: community ?? FakeCommunityRepository(),
       moderationRepository: moderation ?? FakeModerationRepository(),
+      dealRepository: FakeDealRepository(),
+      notificationRepository: FakeNotificationRepository(),
     ),
   );
   await tester.pumpAndSettle();
