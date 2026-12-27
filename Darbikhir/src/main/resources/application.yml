@@ -71,3 +71,9 @@ app:
     offer-validity: ${OFFER_VALIDITY:3d}
   verification:
     document-retention: ${DOCUMENT_RETENTION:30d}
+  ai:
+    provider: ${AI_PROVIDER:rule-based}
+    llm-endpoint: ${AI_LLM_ENDPOINT:}
+    llm-api-key: ${AI_LLM_API_KEY:}
+    llm-model: ${AI_LLM_MODEL:}
+    timeout: ${AI_TIMEOUT:4s}

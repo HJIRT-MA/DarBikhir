@@ -107,6 +107,7 @@ public class AppProperties {
         private int messagesPerHour = 200;
         private int proposalsPerHour = 20;
         private int documentsPerHour = 20;
+        private int aiSearchesPerHour = 30;
         private int reportsBeforeHiding = 50;
 
         public int getPostsPerHour() {
@@ -165,6 +166,14 @@ public class AppProperties {
             this.documentsPerHour = documentsPerHour;
         }
 
+        public int getAiSearchesPerHour() {
+            return aiSearchesPerHour;
+        }
+
+        public void setAiSearchesPerHour(int aiSearchesPerHour) {
+            this.aiSearchesPerHour = aiSearchesPerHour;
+        }
+
         public int getReportsBeforeHiding() {
             return reportsBeforeHiding;
         }
@@ -205,6 +214,7 @@ public class AppProperties {
         private String llmEndpoint = "";
         private String llmApiKey = "";
         private String llmModel = "";
+        private Duration timeout = Duration.ofSeconds(4);
 
         public String getProvider() {
             return provider;
@@ -236,6 +246,14 @@ public class AppProperties {
 
         public void setLlmModel(String llmModel) {
             this.llmModel = llmModel;
+        }
+
+        public Duration getTimeout() {
+            return timeout;
+        }
+
+        public void setTimeout(Duration timeout) {
+            this.timeout = timeout;
         }
     }
 }

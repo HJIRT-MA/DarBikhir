@@ -90,6 +90,7 @@ public class MemberRateLimiter {
             case MESSAGE -> limits.getMessagesPerHour();
             case PROPOSAL -> limits.getProposalsPerHour();
             case DOCUMENT -> limits.getDocumentsPerHour();
+            case AI_SEARCH -> limits.getAiSearchesPerHour();
         };
     }
 

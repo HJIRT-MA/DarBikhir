@@ -9,5 +9,6 @@ public enum MemberAction {
     MESSAGE,
     /** An offer, a counter-offer or a visit. */
     PROPOSAL,
-    DOCUMENT
+    DOCUMENT,
+    AI_SEARCH
 }
