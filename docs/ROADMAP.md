@@ -12,7 +12,7 @@ Work through the tasks in order and tick each box in the same commit as the work
 | J2 Listings, search, favorites | 4 – 17 Jan | Done, tagged `v0.2-j2` |
 | J3 Community and moderation | 18 – 31 Jan | Done, tagged `v0.3-j3` |
 | J4 Messages, offers, visits, notifications | 1 – 14 Feb | Done, tagged `v0.4-j4` |
-| J5 Semsar verification and CRM | 15 – 28 Feb | Built, waiting for the developer's own test |
+| J5 Semsar verification and CRM | 15 – 28 Feb | Built, waiting for the approval of the pull request and the developer's own test |
 | J6 DarAI, staging, demo | 1 – 14 Mar | To do |
 
 ## Closing a milestone
@@ -24,7 +24,8 @@ Every milestone ends with these steps. Replace `jX`, `<branch>` and the version.
 - Write the French text of the milestone for the report in `docs/report/jX-realisation.tex`: what was built, the choices made, the tests.
 - Commit and push the branch, then wait for a green CI: `gh run watch` if the GitHub CLI is installed, otherwise ask the developer to check the Actions tab.
 - **[YOU]** Try the milestone in the running app and take the screenshots for the report.
-- Merge and tag, without a pull request:
+- Get the pull request approved by the other person, and answer every comment.
+- Merge and tag from the command line, not with the merge button of GitHub:
 
 ```powershell
 git push origin <branch>:develop <branch>:main
@@ -45,7 +46,7 @@ All checks passed on 27 December: 60 backend tests, 24 Flutter tests, no analyze
   - [x] `docs(j2): describe listing rules and endpoints`: `README.md`, `docs/design/`, `docs/report/`
   - [x] `chore: add Claude Code instructions and roadmap`: `CLAUDE.md`, `docs/ROADMAP.md`
 - [x] Add a `.gitattributes` with `* text=auto` (Windows scripts `*.cmd text eol=crlf`, `mvnw text eol=lf`), because the files mix two line-ending styles. Commit it alone, together with the renormalized files: `chore: normalize line endings`.
-- [x] Remove the peer-review line from `.github/PULL_REQUEST_TEMPLATE.md`, or delete the file since pull requests are no longer used.
+- [x] Remove the peer-review line from `.github/PULL_REQUEST_TEMPLATE.md`. (Pull requests were not used from J2 to J4; they are back since J5.)
 - [x] **[YOU]** Try the full path: become an owner, create a listing, add a photo taken with a phone, publish it, find it as a visitor, add it to favorites, archive it.
 - [x] Close the milestone: tag `v0.2-j2`.
 
@@ -137,7 +138,7 @@ Branch `feat/j6-ai-staging`, from `main`.
 ## Report (Overleaf)
 
 - [ ] **[YOU]** Paste the 8 blocks of `docs/report/corrections-rapport.tex`. Block 7 says the backend has 32 tests, which was true at the end of J1.
-- [ ] **[YOU]** Ask the supervisor how to mention that the project continues with one developer, then update the authors and `table-1.4-schedule-tracker.md`.
+- [ ] **[YOU]** Confirm with the supervisor who the authors of the report are and how the work was shared (one developer from J2 to J4, two people since J5), then update the authors and `table-1.4-schedule-tracker.md`.
 - [ ] At the end of each milestone, add its `docs/report/jX-realisation.tex` to chapter 4.
 
 ## Not in the MVP

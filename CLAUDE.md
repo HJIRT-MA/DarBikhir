@@ -1,6 +1,6 @@
 # DarBikhir
 
-Academic MVP (EMSI) of a Moroccan rental platform: listings, community, negotiation, tools for agents ("semsars") and an AI search. One developer works on it. The work to do, in order, is in `docs/ROADMAP.md`.
+Academic MVP (EMSI) of a Moroccan rental platform: listings, community, negotiation, tools for agents ("semsars") and an AI search. Two people work on it: `HJIRT-MA`, called "the developer" in these files, and `NabilBenB`. The work to do, in order, is in `docs/ROADMAP.md`.
 
 ## Layout
 
@@ -49,9 +49,9 @@ CI (`.github/workflows/ci.yml`) runs the backend tests, `flutter analyze` (fails
 
 ## Git workflow
 
-- No pull requests and no reviewers. One branch per milestone: `feat/j3-community`, `feat/j4-deal`, ...
+- One branch per milestone: `feat/j3-community`, `feat/j4-deal`, ... Since J5, each one has a pull request to `main`, reviewed by the other person.
 - Commit after each finished step, with Conventional Commits (`feat(j3): ...`, `fix(j2): ...`, `docs: ...`), then push the branch.
-- Merge into `develop` and `main` by fast-forward, only at the end of a milestone, once CI is green and the developer has tried the app.
+- Merge into `develop` and `main` by fast-forward, only at the end of a milestone, once CI is green, the pull request is approved and the developer has tried the app. Do not use the merge button of GitHub: it creates commits that break the fast-forward, and GitHub marks the pull request as merged by itself after the push.
 - Never force-push, never rewrite pushed history, never commit `.env` or any secret.
 - There is an old stash (`wip-auth-profile`). Leave it alone unless asked.
 
