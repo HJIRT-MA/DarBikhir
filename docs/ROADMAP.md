@@ -91,8 +91,8 @@ Branch `feat/j4-deal`, from `main`. This is the most delicate milestone: do it i
 
 Branch `feat/j5-pro`, from `main`.
 
-- [ ] **DECIDE** Which documents a semsar must provide, and how long they are kept after the decision. Recommended: deleted 30 days after the decision. Identity documents are personal data, so ask the supervisor about Moroccan Law 09-08.
-- [ ] Write `docs/design/j5-pro.md`.
+- [x] **DECIDE** Which documents a semsar must provide, and how long they are kept after the decision: identity card and one professional proof, deleted 30 days after the decision (chosen on 27 December). Still to do by the developer: identity documents are personal data, so ask the supervisor about Moroccan Law 09-08.
+- [x] Write `docs/design/j5-pro.md`.
 - [ ] Professional profile: activity zone, presentation, public page with the badge.
 - [ ] Private documents: PDF, JPEG or PNG, content checked, stored in a folder separate from the photos, never served by a public URL. Only the applicant and admins can read them, and each reading by an admin is audited.
 - [ ] Verification: submit, approve or refuse with a mandatory reason, submit again after a refusal. Approval grants SEMSAR through `user_granted_roles`; an admin can withdraw it. The badge says what was checked and is not a guarantee.
