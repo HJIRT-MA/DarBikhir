@@ -11,4 +11,3 @@
 - [ ] Swagger UI / OpenAPI spec updated (if API changed)
 - [ ] No plaintext secrets, passwords, or tokens committed or logged (`BNF09`)
 - [ ] CI pipeline and security scans are green (`BNF08`)
-- [ ] Peer-reviewed by the second team member (`HJIRT Mohamed-Amine` / `BEN BOUJEMA Nabil`)

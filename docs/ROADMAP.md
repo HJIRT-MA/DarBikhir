@@ -45,7 +45,7 @@ All checks passed on 27 December: 60 backend tests, 24 Flutter tests, no analyze
   - [x] `docs(j2): describe listing rules and endpoints`: `README.md`, `docs/design/`, `docs/report/`
   - [x] `chore: add Claude Code instructions and roadmap`: `CLAUDE.md`, `docs/ROADMAP.md`
 - [x] Add a `.gitattributes` with `* text=auto` (Windows scripts `*.cmd text eol=crlf`, `mvnw text eol=lf`), because the files mix two line-ending styles. Commit it alone, together with the renormalized files: `chore: normalize line endings`.
-- [ ] Remove the peer-review line from `.github/PULL_REQUEST_TEMPLATE.md`, or delete the file since pull requests are no longer used.
+- [x] Remove the peer-review line from `.github/PULL_REQUEST_TEMPLATE.md`, or delete the file since pull requests are no longer used.
 - [ ] **[YOU]** Try the full path: become an owner, create a listing, add a photo taken with a phone, publish it, find it as a visitor, add it to favorites, archive it.
 - [ ] Close the milestone: tag `v0.2-j2`.
 
