@@ -11,13 +11,17 @@ import com.darbikhir.deal.dto.ConversationResponse;
 import com.darbikhir.deal.dto.MessagePage;
 import com.darbikhir.deal.dto.MessageRequest;
 import com.darbikhir.deal.dto.MessageResponse;
+import com.darbikhir.deal.dto.OfferResponse;
 import com.darbikhir.deal.dto.ThreadResponse;
+import com.darbikhir.deal.dto.VisitResponse;
 import com.darbikhir.deal.entity.ContactBlock;
 import com.darbikhir.deal.entity.Conversation;
 import com.darbikhir.deal.entity.Message;
 import com.darbikhir.deal.repository.ContactBlockRepository;
 import com.darbikhir.deal.repository.ConversationRepository;
 import com.darbikhir.deal.repository.MessageRepository;
+import com.darbikhir.deal.repository.OfferRepository;
+import com.darbikhir.deal.repository.VisitRepository;
 import com.darbikhir.listing.entity.Listing;
 import com.darbikhir.listing.repository.ListingRepository;
 import com.darbikhir.user.entity.User;
@@ -47,6 +51,8 @@ public class ConversationService {
 
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
+    private final OfferRepository offerRepository;
+    private final VisitRepository visitRepository;
     private final ContactBlockRepository blockRepository;
     private final ListingRepository listingRepository;
     private final ConversationAccess access;
@@ -56,6 +62,8 @@ public class ConversationService {
     public ConversationService(
             ConversationRepository conversationRepository,
             MessageRepository messageRepository,
+            OfferRepository offerRepository,
+            VisitRepository visitRepository,
             ContactBlockRepository blockRepository,
             ListingRepository listingRepository,
             ConversationAccess access,
@@ -63,6 +71,8 @@ public class ConversationService {
             MemberRateLimiter rateLimiter) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
+        this.offerRepository = offerRepository;
+        this.visitRepository = visitRepository;
         this.blockRepository = blockRepository;
         this.listingRepository = listingRepository;
         this.access = access;
@@ -91,7 +101,13 @@ public class ConversationService {
                 : new MessagePage(messageRepository.findAfter(conversationId, after, Limit.of(MESSAGES_PER_PAGE))
                         .stream().map(message -> MessageResponse.from(message, userId)).toList(), false);
         return new ThreadResponse(
-                describe(List.of(mine.conversation()), userId).get(conversationId), page.messages(), page.hasOlder());
+                describe(List.of(mine.conversation()), userId).get(conversationId),
+                page.messages(),
+                page.hasOlder(),
+                offerRepository.findByConversationIdOrderByEntryNumber(conversationId).stream()
+                        .map(offer -> OfferResponse.from(offer, userId)).toList(),
+                visitRepository.findByConversationIdOrderByEntryNumber(conversationId).stream()
+                        .map(visit -> VisitResponse.from(visit, userId)).toList());
     }
 
     @Transactional

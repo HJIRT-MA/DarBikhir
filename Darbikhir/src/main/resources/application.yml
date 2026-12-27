@@ -67,3 +67,5 @@ app:
     local-root: ${STORAGE_ROOT:./storage}
   limits:
     reports-before-hiding: ${REPORTS_BEFORE_HIDING:50}
+  deal:
+    offer-validity: ${OFFER_VALIDITY:3d}

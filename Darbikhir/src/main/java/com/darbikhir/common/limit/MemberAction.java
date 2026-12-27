@@ -6,5 +6,7 @@ public enum MemberAction {
     COMMENT,
     REPORT,
     CONVERSATION,
-    MESSAGE
+    MESSAGE,
+    /** An offer, a counter-offer or a visit. */
+    PROPOSAL
 }

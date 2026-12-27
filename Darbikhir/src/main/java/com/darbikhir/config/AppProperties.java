@@ -2,6 +2,7 @@ package com.darbikhir.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.Duration;
 import java.util.List;
 
 @ConfigurationProperties(prefix = "app")
@@ -12,6 +13,7 @@ public class AppProperties {
     private final Storage storage = new Storage();
     private final Ai ai = new Ai();
     private final Limits limits = new Limits();
+    private final Deal deal = new Deal();
 
     public Cors getCors() {
         return cors;
@@ -31,6 +33,10 @@ public class AppProperties {
 
     public Limits getLimits() {
         return limits;
+    }
+
+    public Deal getDeal() {
+        return deal;
     }
 
     public static class Cors {
@@ -94,6 +100,7 @@ public class AppProperties {
         private int reportsPerHour = 10;
         private int conversationsPerHour = 10;
         private int messagesPerHour = 200;
+        private int proposalsPerHour = 20;
         private int reportsBeforeHiding = 50;
 
         public int getPostsPerHour() {
@@ -136,12 +143,33 @@ public class AppProperties {
             this.messagesPerHour = messagesPerHour;
         }
 
+        public int getProposalsPerHour() {
+            return proposalsPerHour;
+        }
+
+        public void setProposalsPerHour(int proposalsPerHour) {
+            this.proposalsPerHour = proposalsPerHour;
+        }
+
         public int getReportsBeforeHiding() {
             return reportsBeforeHiding;
         }
 
         public void setReportsBeforeHiding(int reportsBeforeHiding) {
             this.reportsBeforeHiding = reportsBeforeHiding;
+        }
+    }
+
+    public static class Deal {
+        /** How long an offer waits for an answer. */
+        private Duration offerValidity = Duration.ofDays(3);
+
+        public Duration getOfferValidity() {
+            return offerValidity;
+        }
+
+        public void setOfferValidity(Duration offerValidity) {
+            this.offerValidity = offerValidity;
         }
     }
 
