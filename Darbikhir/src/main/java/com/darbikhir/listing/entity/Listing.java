@@ -178,6 +178,11 @@ public class Listing {
         }
     }
 
+    public void restore() {
+        this.hiddenAt = null;
+        this.hiddenReason = null;
+    }
+
     public boolean isHidden() {
         return hiddenAt != null;
     }
@@ -332,6 +337,10 @@ public class Listing {
 
     public List<ListingImage> getImages() {
         return List.copyOf(images);
+    }
+
+    public Instant getHiddenAt() {
+        return hiddenAt;
     }
 
     public String getHiddenReason() {

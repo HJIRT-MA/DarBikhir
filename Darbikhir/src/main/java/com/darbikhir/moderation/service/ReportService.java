@@ -6,8 +6,10 @@ import com.darbikhir.common.exception.ResourceNotFoundException;
 import com.darbikhir.common.limit.MemberAction;
 import com.darbikhir.common.limit.MemberRateLimiter;
 import com.darbikhir.common.response.PageResponse;
+import com.darbikhir.community.entity.Post;
 import com.darbikhir.community.repository.CommentRepository;
 import com.darbikhir.community.repository.PostRepository;
+import com.darbikhir.config.AppProperties;
 import com.darbikhir.listing.repository.ListingRepository;
 import com.darbikhir.moderation.dto.DecisionAction;
 import com.darbikhir.moderation.dto.DecisionRequest;
@@ -17,6 +19,7 @@ import com.darbikhir.moderation.dto.ReportRequest;
 import com.darbikhir.moderation.dto.ReportResponse;
 import com.darbikhir.moderation.entity.Report;
 import com.darbikhir.moderation.entity.ReportStatus;
+import com.darbikhir.moderation.entity.ReportTargetType;
 import com.darbikhir.moderation.repository.ReportRepository;
 import com.darbikhir.user.entity.User;
 import com.darbikhir.user.service.UserService;
@@ -37,12 +40,17 @@ public class ReportService {
 
     private static final Logger log = LoggerFactory.getLogger(ReportService.class);
 
+    /** Shown to the author until an administrator decides. */
+    private static final String AUTOMATIC_REASON =
+            "nombreux signalements, en attente de vérification par un administrateur";
+
     private final ReportRepository reportRepository;
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
     private final ListingRepository listingRepository;
     private final UserService userService;
     private final MemberRateLimiter rateLimiter;
+    private final int reportsBeforeHiding;
 
     public ReportService(
             ReportRepository reportRepository,
@@ -50,13 +58,15 @@ public class ReportService {
             CommentRepository commentRepository,
             ListingRepository listingRepository,
             UserService userService,
-            MemberRateLimiter rateLimiter) {
+            MemberRateLimiter rateLimiter,
+            AppProperties properties) {
         this.reportRepository = reportRepository;
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
         this.listingRepository = listingRepository;
         this.userService = userService;
         this.rateLimiter = rateLimiter;
+        this.reportsBeforeHiding = properties.getLimits().getReportsBeforeHiding();
     }
 
     @Transactional
@@ -72,6 +82,9 @@ public class ReportService {
         reportRepository.saveAndFlush(report);
         log.info("SECURITY_AUDIT event=CONTENT_REPORTED reportId={} userId={} targetType={} targetId={}",
                 report.getId(), reporter.getId(), report.getTargetType(), report.getTargetId());
+        if (report.getPost() != null) {
+            hideIfReportedTooOften(report.getPost());
+        }
         return new ReportReceipt(report.getId());
     }
 
@@ -80,7 +93,10 @@ public class ReportService {
         return PageResponse.from(reportRepository.findOpen(PageRequest.of(page, size)), ReportResponse::from);
     }
 
-    /** One decision answers all the open reports about the same content. */
+    /**
+     * One decision answers all the open reports about the same content.
+     * Dismissing them also shows again a post that was hidden automatically.
+     */
     @Transactional
     public DecisionResponse decide(UUID reportId, DecisionRequest request, Jwt jwt) {
         UUID moderatorId = userService.requireActiveUser(jwt).getId();
@@ -88,6 +104,10 @@ public class ReportService {
                 .orElseThrow(() -> new ResourceNotFoundException("Report not found"));
         boolean hide = request.action() == DecisionAction.HIDE;
         String note = request.note().trim();
+        if (report.getTargetType() == ReportTargetType.POST) {
+            // No new report is counted while the open ones are being settled.
+            postRepository.findLocked(report.getTargetId());
+        }
 
         int settled = !report.isOpen() ? 0 : reportRepository.settle(
                 report.getTargetId(), hide ? ReportStatus.UPHELD : ReportStatus.DISMISSED,
@@ -97,6 +117,8 @@ public class ReportService {
         }
         if (hide) {
             report.hideTarget(note);
+        } else if (report.isTargetHiddenAutomatically()) {
+            report.getPost().restore();
         }
         log.info("SECURITY_AUDIT event={} moderatorId={} reportId={} targetType={} targetId={} settledReports={}",
                 hide ? "CONTENT_HIDDEN" : "REPORT_DISMISSED",
@@ -104,11 +126,22 @@ public class ReportService {
         return new DecisionResponse(settled);
     }
 
+    /** The reports stay open: an administrator still has to confirm or cancel. */
+    private void hideIfReportedTooOften(Post post) {
+        long reports = reportRepository.countOpenOnPost(post.getId());
+        if (reports >= reportsBeforeHiding) {
+            post.hideAutomatically(AUTOMATIC_REASON);
+            log.info("SECURITY_AUDIT event=CONTENT_HIDDEN_AUTOMATICALLY targetType=POST targetId={} openReports={}",
+                    post.getId(), reports);
+        }
+    }
+
     private Optional<Report> reportOnVisibleContent(ReportRequest request, User reporter) {
         UUID reporterId = reporter.getId();
         String details = StringUtils.hasText(request.details()) ? request.details().trim() : null;
         return switch (request.targetType()) {
-            case POST -> postRepository.findById(request.targetId())
+            // Reports on the same post wait for each other, so none is missed when they are counted.
+            case POST -> postRepository.findLocked(request.targetId())
                     .filter(post -> post.isVisibleTo(reporterId))
                     .map(post -> {
                         refuseOwnContent(post.isWrittenBy(reporterId));

@@ -39,6 +39,9 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
             """)
     Page<Listing> findVisibleFavorites(@Param("userId") UUID userId, Pageable pageable);
 
+    @Query("select l from Listing l join fetch l.owner where l.hiddenAt is not null order by l.hiddenAt desc, l.id")
+    Page<Listing> findHidden(Pageable pageable);
+
     @Query("select f.listingId from ListingFavorite f where f.userId = :userId and f.listingId in :listingIds")
     Set<UUID> findFavoriteIds(@Param("userId") UUID userId, @Param("listingIds") Collection<UUID> listingIds);
 

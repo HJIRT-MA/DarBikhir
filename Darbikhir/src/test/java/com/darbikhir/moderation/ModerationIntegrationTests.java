@@ -294,7 +294,155 @@ class ModerationIntegrationTests extends ApiIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 
+    // --- Automatic hiding and restoring ---
+
+    @Test
+    void aPostWithFiftyReportsIsHiddenUntilAnAdminDecides(CapturedOutput output) throws Exception {
+        String post = post(author, "Publication très signalée");
+        reportByMany(49, post);
+        read(VISITOR, "/posts/" + post).andExpect(status().isOk());
+        reportByMany(1, post);
+
+        read(VISITOR, "/posts/" + post).andExpect(status().isNotFound());
+        report(reporter, "POST", post).andExpect(status().isNotFound());
+        read(author, "/posts/" + post)
+                .andExpect(jsonPath("$.hidden").value(true))
+                .andExpect(jsonPath("$.hiddenReason").value(containsString("nombreux signalements")));
+        assertThat(output.getOut())
+                .contains("event=CONTENT_HIDDEN_AUTOMATICALLY targetType=POST targetId=" + post + " openReports=50");
+
+        // The reports are still waiting, and dismissing them shows the post again.
+        String queue = read(admin, "/admin/reports")
+                .andExpect(jsonPath("$.totalElements").value(50))
+                .andExpect(jsonPath("$.content[0].targetHiddenAutomatically").value(true))
+                .andReturn().getResponse().getContentAsString();
+        decide(admin, JsonPath.read(queue, "$.content[0].id"), "DISMISS", "Campagne abusive")
+                .andExpect(jsonPath("$.settledReports").value(50));
+        read(VISITOR, "/posts/" + post)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hidden").value(false));
+
+        // The settled reports no longer count.
+        report(reporter, "POST", post).andExpect(status().isCreated());
+        read(VISITOR, "/posts/" + post).andExpect(status().isOk());
+    }
+
+    @Test
+    void anAdminConfirmsAnAutomaticHidingWithTheirOwnReason() throws Exception {
+        String post = post(author, "Publication très signalée");
+        String id = reportByMany(50, post);
+        decide(admin, id, "HIDE", "Arnaque confirmée").andExpect(status().isOk());
+
+        read(VISITOR, "/posts/" + post).andExpect(status().isNotFound());
+        read(author, "/posts/" + post).andExpect(jsonPath("$.hiddenReason").value("Arnaque confirmée"));
+        read(admin, "/admin/hidden-contents/POST").andExpect(jsonPath("$.content[0].automatic").value(false));
+    }
+
+    @Test
+    void reportsArrivingTogetherStillReachTheLimit() throws Exception {
+        String post = post(author, "Publication très signalée");
+        reportByMany(46, post);
+        List<Callable<ResultActions>> calls = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Member member = member("Témoin");
+            read(member, "/users/me").andExpect(status().isOk());
+            calls.add(() -> report(member, "POST", post));
+        }
+        assertThat(together(calls)).containsOnly(201);
+        read(VISITOR, "/posts/" + post).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void reportsOfSuspendedMembersDoNotHideAPost() throws Exception {
+        String post = post(author, "Publication très signalée");
+        report(reporter, "POST", post).andExpect(status().isCreated());
+        setStatus(reporter, UserStatus.SUSPENDED);
+        reportByMany(49, post);
+        read(VISITOR, "/posts/" + post).andExpect(status().isOk());
+        reportByMany(1, post);
+        read(VISITOR, "/posts/" + post).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anAdminRestoresHiddenContents(CapturedOutput output) throws Exception {
+        String post = post(reporter, "Une question");
+        String comment = comment(author, post, "Un commentaire", null);
+        String listing = publishedListing();
+        decide(admin, idOf(report(reporter, "COMMENT", comment)), "HIDE", "Erreur 1").andExpect(status().isOk());
+        decide(admin, idOf(report(reporter, "LISTING", listing)), "HIDE", "Erreur 2").andExpect(status().isOk());
+        decide(admin, idOf(report(author, "POST", post)), "HIDE", "Erreur 3").andExpect(status().isOk());
+
+        read(admin, "/admin/hidden-contents/COMMENT")
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].title").value("Une question"))
+                .andExpect(jsonPath("$.content[0].text").value("Un commentaire"))
+                .andExpect(jsonPath("$.content[0].hiddenReason").value("Erreur 1"));
+        read(admin, "/admin/hidden-contents/LISTING")
+                .andExpect(jsonPath("$.content[0].authorName").value("Salma Idrissi"));
+
+        for (String path : List.of("POST/" + post, "COMMENT/" + comment, "LISTING/" + listing)) {
+            restore(admin, path).andExpect(status().isNoContent());
+            restore(admin, path).andExpect(status().isConflict());
+        }
+        read(VISITOR, "/posts/" + post).andExpect(status().isOk());
+        read(VISITOR, "/posts/" + post + "/comments")
+                .andExpect(jsonPath("$.content[0].body").value("Un commentaire"));
+        read(VISITOR, "/listings/" + listing).andExpect(status().isOk());
+        change(reporter, "/posts/" + post, postJson("Question corrigée")).andExpect(status().isOk());
+        create(author, "/listings/" + listing + "/archive", null).andExpect(status().isOk());
+        create(author, "/listings/" + listing + "/publish", null).andExpect(status().isOk());
+        read(admin, "/admin/hidden-contents/POST").andExpect(jsonPath("$.content", empty()));
+        assertThat(output.getOut())
+                .contains("SECURITY_AUDIT event=CONTENT_RESTORED")
+                .contains("targetType=LISTING targetId=" + listing);
+    }
+
+    @Test
+    void restoringAnAutomaticallyHiddenPostSettlesItsReports() throws Exception {
+        String post = post(author, "Publication très signalée");
+        reportByMany(50, post);
+        read(admin, "/admin/hidden-contents/POST").andExpect(jsonPath("$.content[0].automatic").value(true));
+
+        restore(admin, "POST/" + post).andExpect(status().isNoContent());
+        read(admin, "/admin/reports").andExpect(jsonPath("$.content", empty()));
+        report(reporter, "POST", post).andExpect(status().isCreated());
+        read(VISITOR, "/posts/" + post).andExpect(status().isOk());
+    }
+
+    @Test
+    void onlyAdminsSeeAndRestoreHiddenContents() throws Exception {
+        String post = post(author, "Contenu frauduleux");
+        decide(admin, idOf(report(reporter, "POST", post)), "HIDE", "Fraude").andExpect(status().isOk());
+
+        for (Member member : List.of(author, reporter, member("Agent", "SEMSAR"))) {
+            read(member, "/admin/hidden-contents/POST").andExpect(status().isForbidden());
+            restore(member, "POST/" + post).andExpect(status().isForbidden());
+        }
+        read(VISITOR, "/admin/hidden-contents/POST").andExpect(status().isUnauthorized());
+        restore(VISITOR, "POST/" + post).andExpect(status().isUnauthorized());
+        restore(admin, "POST/" + UUID.randomUUID()).andExpect(status().isNotFound());
+        restore(admin, "COMMENT/" + post).andExpect(status().isNotFound());
+        read(admin, "/admin/hidden-contents/USER").andExpect(status().isBadRequest());
+
+        setStatus(admin, UserStatus.SUSPENDED);
+        restore(admin, "POST/" + post).andExpect(status().isForbidden());
+        read(VISITOR, "/posts/" + post).andExpect(status().isNotFound());
+    }
+
     // --- Helpers ---
+
+    private ResultActions restore(Member member, String path) throws Exception {
+        return create(member, "/admin/hidden-contents/" + path + "/restore", null);
+    }
+
+    /** @return the id of the last report */
+    private String reportByMany(int members, String post) throws Exception {
+        String id = null;
+        for (int i = 0; i < members; i++) {
+            id = idOf(report(member("Témoin " + i), "POST", post));
+        }
+        return id;
+    }
 
     private ResultActions report(Member member, String type, String targetId) throws Exception {
         return create(member, "/reports", reportJson(type, targetId, "FRAUD", null));

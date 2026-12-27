@@ -87,11 +87,12 @@ public class AppProperties {
         }
     }
 
-    /** Actions allowed per member over one hour. */
+    /** Actions allowed per member over one hour, and reports that hide a post before any decision. */
     public static class Limits {
         private int postsPerHour = 5;
         private int commentsPerHour = 30;
         private int reportsPerHour = 10;
+        private int reportsBeforeHiding = 50;
 
         public int getPostsPerHour() {
             return postsPerHour;
@@ -115,6 +116,14 @@ public class AppProperties {
 
         public void setReportsPerHour(int reportsPerHour) {
             this.reportsPerHour = reportsPerHour;
+        }
+
+        public int getReportsBeforeHiding() {
+            return reportsBeforeHiding;
+        }
+
+        public void setReportsBeforeHiding(int reportsBeforeHiding) {
+            this.reportsBeforeHiding = reportsBeforeHiding;
         }
     }
 

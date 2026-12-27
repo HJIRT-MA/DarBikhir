@@ -132,6 +132,11 @@ public class Report {
         }
     }
 
+    /** True for a post hidden because of its number of reports, still waiting for a decision. */
+    public boolean isTargetHiddenAutomatically() {
+        return post != null && post.isHiddenAutomatically();
+    }
+
     public boolean isOpen() {
         return status == ReportStatus.OPEN;
     }

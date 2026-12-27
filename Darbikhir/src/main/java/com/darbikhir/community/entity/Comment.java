@@ -64,6 +64,10 @@ public class Comment extends Contribution {
         return deletedAt == null && super.isVisibleTo(viewerId);
     }
 
+    public boolean isErased() {
+        return deletedAt != null;
+    }
+
     public boolean isReply() {
         return parent != null;
     }

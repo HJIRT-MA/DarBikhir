@@ -24,6 +24,9 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
     @Query("select p from Post p join fetch p.author join fetch p.community where p.id = :id")
     Optional<Post> findDetailed(@Param("id") UUID id);
 
+    @Query("select p from Post p join fetch p.author where p.hiddenAt is not null order by p.hiddenAt desc, p.id")
+    Page<Post> findHidden(Pageable pageable);
+
     /** Keeps the row locked until the end of the transaction. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Post p where p.id = :id")

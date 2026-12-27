@@ -63,6 +63,11 @@ public abstract class Contribution {
         }
     }
 
+    public void restore() {
+        this.hiddenAt = null;
+        this.hiddenReason = null;
+    }
+
     public boolean isHidden() {
         return hiddenAt != null;
     }
@@ -105,6 +110,10 @@ public abstract class Contribution {
 
     public Instant getEditedAt() {
         return editedAt;
+    }
+
+    public Instant getHiddenAt() {
+        return hiddenAt;
     }
 
     public String getHiddenReason() {

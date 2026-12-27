@@ -25,6 +25,10 @@ public class Post extends Contribution {
     @Column(name = "body", nullable = false, columnDefinition = "TEXT")
     private String body;
 
+    /** Hidden because of its number of reports; an administrator has not decided yet. */
+    @Column(name = "hidden_automatically", nullable = false)
+    private boolean hiddenAutomatically;
+
     protected Post() {
     }
 
@@ -39,6 +43,32 @@ public class Post extends Contribution {
         this.title = newTitle;
         this.body = newBody;
         markEdited();
+    }
+
+    public void hideAutomatically(String reason) {
+        if (!isHidden()) {
+            super.hide(reason);
+            this.hiddenAutomatically = true;
+        }
+    }
+
+    /** The decision of a moderator replaces an automatic one. */
+    @Override
+    public void hide(String reason) {
+        if (hiddenAutomatically) {
+            restore();
+        }
+        super.hide(reason);
+    }
+
+    @Override
+    public void restore() {
+        super.restore();
+        this.hiddenAutomatically = false;
+    }
+
+    public boolean isHiddenAutomatically() {
+        return hiddenAutomatically;
     }
 
     public Community getCommunity() {

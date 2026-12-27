@@ -24,6 +24,14 @@ public interface ReportRepository extends JpaRepository<Report, UUID> {
             """)
     Page<Report> findOpen(Pageable pageable);
 
+    /** A member has at most one open report per post, so this counts members. Suspended ones do not count. */
+    @Query("""
+            select count(r.id) from Report r
+            where r.post.id = :postId and r.status = com.darbikhir.moderation.entity.ReportStatus.OPEN
+              and r.reporter.status = com.darbikhir.user.entity.UserStatus.ACTIVE
+            """)
+    long countOpenOnPost(@Param("postId") UUID postId);
+
     /**
      * Settles all the open reports about the same content. When two moderators decide at once,
      * the second one finds no open report.

@@ -50,6 +50,13 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
 
     boolean existsByParentId(UUID parentId);
 
+    @Query("""
+            select c from Comment c join fetch c.author join fetch c.post
+            where c.hiddenAt is not null and c.deletedAt is null
+            order by c.hiddenAt desc, c.id
+            """)
+    Page<Comment> findHidden(Pageable pageable);
+
     /** Keeps the row locked until the end of the transaction. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Comment c where c.id = :id")
