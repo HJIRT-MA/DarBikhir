@@ -89,6 +89,7 @@ public class MemberRateLimiter {
             case CONVERSATION -> limits.getConversationsPerHour();
             case MESSAGE -> limits.getMessagesPerHour();
             case PROPOSAL -> limits.getProposalsPerHour();
+            case DOCUMENT -> limits.getDocumentsPerHour();
         };
     }
 

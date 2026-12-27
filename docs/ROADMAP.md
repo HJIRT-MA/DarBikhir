@@ -94,11 +94,11 @@ Branch `feat/j5-pro`, from `main`.
 - [x] **DECIDE** Which documents a semsar must provide, and how long they are kept after the decision: identity card and one professional proof, deleted 30 days after the decision (chosen on 27 December). Still to do by the developer: identity documents are personal data, so ask the supervisor about Moroccan Law 09-08.
 - [x] Write `docs/design/j5-pro.md`.
 - [ ] Professional profile: activity zone, presentation, public page with the badge.
-- [ ] Private documents: PDF, JPEG or PNG, content checked, stored in a folder separate from the photos, never served by a public URL. Only the applicant and admins can read them, and each reading by an admin is audited.
-- [ ] Verification: submit, approve or refuse with a mandatory reason, submit again after a refusal. Approval grants SEMSAR through `user_granted_roles`; an admin can withdraw it. The badge says what was checked and is not a guarantee.
+- [x] Private documents: PDF, JPEG or PNG, content checked, stored in a folder separate from the photos, never served by a public URL. Only the applicant and admins can read them, and each reading by an admin is audited.
+- [x] Verification: submit, approve or refuse with a mandatory reason, submit again after a refusal. Approval grants SEMSAR through `user_granted_roles`; an admin can withdraw it. The badge says what was checked and is not a guarantee.
 - [ ] Mini-CRM: prospects with the stages NEW, CONTACTED, VISIT, NEGOTIATION, WON, LOST, notes, and an optional link to a listing or a conversation. Each semsar sees only their own prospects.
 - [ ] Small dashboard: number of prospects per stage, published listings.
-- [ ] Notify the semsar of the decision, with the J4 notifications.
+- [x] Notify the semsar of the decision, with the J4 notifications.
 - [ ] Flutter: application form with its status, review screen for admins, CRM board, public professional page.
 - [ ] Tests: another semsar's prospects and documents answer `404`; approval and refusal at the same time; no document reachable without a token.
 - [ ] Close the milestone: tag `v0.5-j5`.

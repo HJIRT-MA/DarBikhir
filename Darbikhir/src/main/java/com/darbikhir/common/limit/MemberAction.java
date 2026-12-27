@@ -8,5 +8,6 @@ public enum MemberAction {
     CONVERSATION,
     MESSAGE,
     /** An offer, a counter-offer or a visit. */
-    PROPOSAL
+    PROPOSAL,
+    DOCUMENT
 }

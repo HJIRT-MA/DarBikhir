@@ -59,14 +59,31 @@ public class UserService {
     @Transactional
     public UserProfileResponse becomeOwner(Jwt jwt, List<String> currentRoles) {
         User user = requireActiveUser(jwt);
-        if (userRepository.grantRoleIfAbsent(user.getId(), AppRole.OWNER.name()) == 1) {
-            log.info("SECURITY_AUDIT event=ROLE_GRANTED userId={} role={}", user.getId(), AppRole.OWNER);
-        }
+        grantRole(user.getId(), AppRole.OWNER);
         List<String> roles = Stream.concat(currentRoles.stream(), Stream.of(AppRole.OWNER.name()))
                 .distinct()
                 .sorted()
                 .toList();
         return UserProfileResponse.from(user, roles);
+    }
+
+    /** Only after an administrator approved the verification. */
+    @Transactional
+    public void grantSemsarRole(UUID userId) {
+        grantRole(userId, AppRole.SEMSAR);
+    }
+
+    @Transactional
+    public void revokeSemsarRole(UUID userId) {
+        if (userRepository.revokeRole(userId, AppRole.SEMSAR.name()) == 1) {
+            log.info("SECURITY_AUDIT event=ROLE_REVOKED userId={} role={}", userId, AppRole.SEMSAR);
+        }
+    }
+
+    private void grantRole(UUID userId, AppRole role) {
+        if (userRepository.grantRoleIfAbsent(userId, role.name()) == 1) {
+            log.info("SECURITY_AUDIT event=ROLE_GRANTED userId={} role={}", userId, role);
+        }
     }
 
     @Transactional(readOnly = true)

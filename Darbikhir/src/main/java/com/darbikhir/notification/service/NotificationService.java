@@ -81,6 +81,11 @@ public class NotificationService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
+    public void notifyAboutAccount(NotificationType type, User member) {
+        notificationRepository.save(Notification.aboutAccount(type, member));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
     public void notifyAboutListing(NotificationType type, Listing listing) {
         notificationRepository.save(Notification.aboutListing(type, listing));
     }

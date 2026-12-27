@@ -134,6 +134,11 @@ public class User {
         this.status = status;
     }
 
+    /** True after an approved verification. A SEMSAR role given in Keycloak does not count. */
+    public boolean isVerifiedSemsar() {
+        return grantedRoles.contains(AppRole.SEMSAR);
+    }
+
     public Set<AppRole> getGrantedRoles() {
         return Set.copyOf(grantedRoles);
     }

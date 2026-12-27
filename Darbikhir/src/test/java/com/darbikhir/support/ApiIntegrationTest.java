@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -78,7 +78,12 @@ public abstract class ApiIntegrationTest {
         return send(member, delete(API + path), null);
     }
 
-    private ResultActions send(Member member, MockHttpServletRequestBuilder request, String json) throws Exception {
+    protected ResultActions upload(Member member, String path, byte[] content) throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "upload", "application/octet-stream", content);
+        return send(member, multipart(API + path).file(file), null);
+    }
+
+    private ResultActions send(Member member, AbstractMockHttpServletRequestBuilder<?> request, String json) throws Exception {
         if (member.token() != null) {
             request.header("Authorization", member.token());
         }
@@ -99,10 +104,28 @@ public abstract class ApiIntegrationTest {
 
     protected String publishedListing(Member owner) throws Exception {
         String id = draftListing(owner);
-        MockMultipartFile photo = new MockMultipartFile("file", "photo.png", "image/png", TestImages.png(120, 80));
-        mockMvc.perform(multipart(API + "/listings/" + id + "/images").file(photo)
-                .header("Authorization", owner.token())).andExpect(status().isCreated());
+        upload(owner, "/listings/" + id + "/images", TestImages.png(120, 80)).andExpect(status().isCreated());
         create(owner, "/listings/" + id + "/publish", null).andExpect(status().isOk());
+        return id;
+    }
+
+    /** Sends a complete semsar application and returns its id. */
+    protected String submittedApplication(Member applicant) throws Exception {
+        String id = idOf(create(applicant, "/semsar-applications", null));
+        for (String kind : List.of("ID_FRONT", "ID_BACK", "PROFESSIONAL_PROOF")) {
+            upload(applicant, "/semsar-applications/" + id + "/documents?kind=" + kind,
+                    TestDocuments.pdf("/Kind /" + kind)).andExpect(status().isCreated());
+        }
+        create(applicant, "/semsar-applications/" + id + "/submit", "{\"proofType\": \"TRADE_REGISTER\"}")
+                .andExpect(status().isOk());
+        return id;
+    }
+
+    /** @return the id of the approved application */
+    protected String verifiedSemsar(Member applicant, Member admin) throws Exception {
+        String id = submittedApplication(applicant);
+        create(admin, "/admin/semsar-applications/" + id + "/decision", "{\"approved\": true}")
+                .andExpect(status().isOk());
         return id;
     }
 

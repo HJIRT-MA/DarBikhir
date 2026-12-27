@@ -14,6 +14,7 @@ public class AppProperties {
     private final Ai ai = new Ai();
     private final Limits limits = new Limits();
     private final Deal deal = new Deal();
+    private final Verification verification = new Verification();
 
     public Cors getCors() {
         return cors;
@@ -37,6 +38,10 @@ public class AppProperties {
 
     public Deal getDeal() {
         return deal;
+    }
+
+    public Verification getVerification() {
+        return verification;
     }
 
     public static class Cors {
@@ -101,6 +106,7 @@ public class AppProperties {
         private int conversationsPerHour = 10;
         private int messagesPerHour = 200;
         private int proposalsPerHour = 20;
+        private int documentsPerHour = 20;
         private int reportsBeforeHiding = 50;
 
         public int getPostsPerHour() {
@@ -151,6 +157,14 @@ public class AppProperties {
             this.proposalsPerHour = proposalsPerHour;
         }
 
+        public int getDocumentsPerHour() {
+            return documentsPerHour;
+        }
+
+        public void setDocumentsPerHour(int documentsPerHour) {
+            this.documentsPerHour = documentsPerHour;
+        }
+
         public int getReportsBeforeHiding() {
             return reportsBeforeHiding;
         }
@@ -170,6 +184,19 @@ public class AppProperties {
 
         public void setOfferValidity(Duration offerValidity) {
             this.offerValidity = offerValidity;
+        }
+    }
+
+    public static class Verification {
+        /** How long identity documents are kept after a decision. */
+        private Duration documentRetention = Duration.ofDays(30);
+
+        public Duration getDocumentRetention() {
+            return documentRetention;
+        }
+
+        public void setDocumentRetention(Duration documentRetention) {
+            this.documentRetention = documentRetention;
         }
     }
 

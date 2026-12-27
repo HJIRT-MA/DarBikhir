@@ -50,4 +50,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             ON CONFLICT DO NOTHING
             """)
     int grantRoleIfAbsent(@Param("userId") UUID userId, @Param("roleName") String roleName);
+
+    @Modifying
+    @Query(nativeQuery = true,
+            value = "DELETE FROM user_granted_roles WHERE user_id = :userId AND role_name = :roleName")
+    int revokeRole(@Param("userId") UUID userId, @Param("roleName") String roleName);
 }

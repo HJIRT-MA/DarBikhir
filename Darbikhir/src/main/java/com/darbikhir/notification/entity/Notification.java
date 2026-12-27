@@ -78,6 +78,10 @@ public class Notification {
         return notification;
     }
 
+    public static Notification aboutAccount(NotificationType type, User recipient) {
+        return new Notification(recipient, type);
+    }
+
     public static Notification aboutListing(NotificationType type, Listing listing) {
         Notification notification = new Notification(listing.getOwner(), type);
         notification.listing = listing;

@@ -69,3 +69,5 @@ app:
     reports-before-hiding: ${REPORTS_BEFORE_HIDING:50}
   deal:
     offer-validity: ${OFFER_VALIDITY:3d}
+  verification:
+    document-retention: ${DOCUMENT_RETENTION:30d}
