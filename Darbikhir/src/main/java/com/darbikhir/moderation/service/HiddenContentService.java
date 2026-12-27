@@ -3,7 +3,8 @@ package com.darbikhir.moderation.service;
 import com.darbikhir.common.exception.ConflictException;
 import com.darbikhir.common.exception.ResourceNotFoundException;
 import com.darbikhir.common.response.PageResponse;
-import com.darbikhir.community.entity.Contribution;
+import com.darbikhir.community.entity.Comment;
+import com.darbikhir.community.entity.Post;
 import com.darbikhir.community.repository.CommentRepository;
 import com.darbikhir.community.repository.PostRepository;
 import com.darbikhir.listing.entity.Listing;
@@ -34,18 +35,21 @@ public class HiddenContentService {
     private final ListingRepository listingRepository;
     private final ReportRepository reportRepository;
     private final UserService userService;
+    private final ModerationNotifier notifier;
 
     public HiddenContentService(
             PostRepository postRepository,
             CommentRepository commentRepository,
             ListingRepository listingRepository,
             ReportRepository reportRepository,
-            UserService userService) {
+            UserService userService,
+            ModerationNotifier notifier) {
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
         this.listingRepository = listingRepository;
         this.reportRepository = reportRepository;
         this.userService = userService;
+        this.notifier = notifier;
     }
 
     @Transactional(readOnly = true)
@@ -63,25 +67,31 @@ public class HiddenContentService {
     public void restore(ReportTargetType type, UUID targetId, Jwt jwt) {
         UUID moderatorId = userService.requireActiveUser(jwt).getId();
         switch (type) {
-            case POST -> restore(postRepository.findLocked(targetId).orElseThrow(HiddenContentService::notFound));
-            case COMMENT -> restore(commentRepository.findLocked(targetId)
-                    .filter(comment -> !comment.isErased())
-                    .orElseThrow(HiddenContentService::notFound));
+            case POST -> {
+                Post post = postRepository.findLocked(targetId).orElseThrow(HiddenContentService::notFound);
+                requireHidden(post.isHidden());
+                post.restore();
+                notifier.restored(post);
+            }
+            case COMMENT -> {
+                Comment comment = commentRepository.findLocked(targetId)
+                        .filter(found -> !found.isErased())
+                        .orElseThrow(HiddenContentService::notFound);
+                requireHidden(comment.isHidden());
+                comment.restore();
+                notifier.restored(comment);
+            }
             case LISTING -> {
                 Listing listing = listingRepository.findById(targetId).orElseThrow(HiddenContentService::notFound);
                 requireHidden(listing.isHidden());
                 listing.restore();
+                notifier.restored(listing);
             }
         }
         int settled = reportRepository.settle(
                 targetId, ReportStatus.DISMISSED, moderatorId, RESTORED_NOTE, Instant.now());
         log.info("SECURITY_AUDIT event=CONTENT_RESTORED moderatorId={} targetType={} targetId={} settledReports={}",
                 moderatorId, type, targetId, settled);
-    }
-
-    private static void restore(Contribution contribution) {
-        requireHidden(contribution.isHidden());
-        contribution.restore();
     }
 
     private static void requireHidden(boolean hidden) {

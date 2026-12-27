@@ -17,6 +17,7 @@ import java.util.UUID;
  * @param otherName    null when the other participant is suspended
  * @param canWrite     false after a block, a suspension, or when a moderator hid the listing
  * @param canPropose   false as well when the listing is not published any more
+ * @param hasNews      true when a message, an offer, a visit or an answer was not seen yet
  */
 public record ConversationResponse(
         UUID id,
@@ -31,6 +32,7 @@ public record ConversationResponse(
         boolean canPropose,
         MessageResponse lastMessage,
         long unreadCount,
+        boolean hasNews,
         int lastNumber,
         Instant lastActivityAt
 ) {
@@ -40,7 +42,8 @@ public record ConversationResponse(
             boolean blockedByMe,
             boolean blocked,
             MessageResponse lastMessage,
-            long unreadCount) {
+            long unreadCount,
+            boolean hasNews) {
         Listing listing = conversation.getListing();
         User other = conversation.otherThan(viewerId);
         boolean owner = !conversation.isSeeker(viewerId);
@@ -59,6 +62,7 @@ public record ConversationResponse(
                 canWrite && listing.isPublished(),
                 lastMessage,
                 unreadCount,
+                hasNews,
                 conversation.getLastNumber(),
                 conversation.getLastActivityAt());
     }

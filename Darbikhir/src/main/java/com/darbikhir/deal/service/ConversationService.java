@@ -24,6 +24,8 @@ import com.darbikhir.deal.repository.OfferRepository;
 import com.darbikhir.deal.repository.VisitRepository;
 import com.darbikhir.listing.entity.Listing;
 import com.darbikhir.listing.repository.ListingRepository;
+import com.darbikhir.notification.repository.NotificationRepository;
+import com.darbikhir.notification.service.NotificationService;
 import com.darbikhir.user.entity.User;
 import com.darbikhir.user.service.UserService;
 import org.slf4j.Logger;
@@ -38,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -58,6 +61,9 @@ public class ConversationService {
     private final ConversationAccess access;
     private final UserService userService;
     private final MemberRateLimiter rateLimiter;
+    private final DealNotifier notifier;
+    private final NotificationService notificationService;
+    private final NotificationRepository notificationRepository;
 
     public ConversationService(
             ConversationRepository conversationRepository,
@@ -68,7 +74,10 @@ public class ConversationService {
             ListingRepository listingRepository,
             ConversationAccess access,
             UserService userService,
-            MemberRateLimiter rateLimiter) {
+            MemberRateLimiter rateLimiter,
+            DealNotifier notifier,
+            NotificationService notificationService,
+            NotificationRepository notificationRepository) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.offerRepository = offerRepository;
@@ -78,6 +87,9 @@ public class ConversationService {
         this.access = access;
         this.userService = userService;
         this.rateLimiter = rateLimiter;
+        this.notifier = notifier;
+        this.notificationService = notificationService;
+        this.notificationRepository = notificationRepository;
     }
 
     // --- Reading ---
@@ -151,6 +163,10 @@ public class ConversationService {
     public void markRead(UUID conversationId, int number, Jwt jwt) {
         Participation mine = access.lock(conversationId, jwt);
         mine.conversation().markRead(mine.userId(), number);
+        // Otherwise something arrived that the member has not seen yet.
+        if (number >= mine.conversation().getLastNumber()) {
+            notificationService.markConversationRead(mine.userId(), conversationId);
+        }
     }
 
     // --- Blocking ---
@@ -177,7 +193,9 @@ public class ConversationService {
 
     private Message write(Participation mine, String body) {
         rateLimiter.acquire(mine.userId(), MemberAction.MESSAGE);
-        return messageRepository.saveAndFlush(new Message(mine.conversation(), mine.me(), body.trim()));
+        Message message = messageRepository.saveAndFlush(new Message(mine.conversation(), mine.me(), body.trim()));
+        notifier.messageSent(mine);
+        return message;
     }
 
     private MessagePage messagesBefore(UUID conversationId, int before, UUID userId) {
@@ -206,6 +224,8 @@ public class ConversationService {
                 .collect(Collectors.toMap(
                         MessageRepository.UnreadCount::getConversationId, MessageRepository.UnreadCount::getTotal));
 
+        Set<UUID> withNews = notificationRepository.findConversationsWithNews(userId, ids);
+
         return conversations.stream().collect(Collectors.toMap(Conversation::getId, conversation -> {
             UUID otherId = conversation.otherThan(userId).getId();
             boolean blockedByMe = blocks.stream().anyMatch(block -> block.getBlockedId().equals(otherId));
@@ -214,7 +234,8 @@ public class ConversationService {
             return ConversationResponse.from(
                     conversation, userId, blockedByMe, blockedByMe || blockedByOther,
                     last == null ? null : MessageResponse.from(last, userId),
-                    unread.getOrDefault(conversation.getId(), 0L));
+                    unread.getOrDefault(conversation.getId(), 0L),
+                    withNews.contains(conversation.getId()));
         }));
     }
 }

@@ -82,7 +82,7 @@ Branch `feat/j4-deal`, from `main`. This is the most delicate milestone: do it i
 - [x] Protect answers with a version number (`@Version`): when two answers arrive together, one wins and the other gets `409`. Test it with real threads, as in `AccountSecurityIntegrationTests`.
 - [x] Offers expire: an expired offer can never be accepted, even if no scheduled job has run yet.
 - [x] **Visits**: propose a date, confirm, cancel. No date in the past.
-- [ ] **Notifications**: new message, offer, answer, visit, moderation decision. List, unread count, mark as read. The text never contains the content of a message.
+- [x] **Notifications**: new message, offer, answer, visit, moderation decision. List, unread count, mark as read. The text never contains the content of a message.
 - [ ] Show clearly that accepting an offer is not signing a lease (required by the report).
 - [ ] Flutter: "Contacter" on the listing detail, conversation list, chat with offers and visits inside the thread, notification screen with a badge.
 - [ ] Close the milestone: tag `v0.4-j4`.

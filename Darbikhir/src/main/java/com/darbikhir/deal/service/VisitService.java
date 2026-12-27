@@ -10,6 +10,7 @@ import com.darbikhir.deal.dto.VisitResponse;
 import com.darbikhir.deal.entity.Visit;
 import com.darbikhir.deal.entity.VisitStatus;
 import com.darbikhir.deal.repository.VisitRepository;
+import com.darbikhir.notification.entity.NotificationType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,12 +27,17 @@ public class VisitService {
     private final VisitRepository visitRepository;
     private final ConversationAccess access;
     private final MemberRateLimiter rateLimiter;
+    private final DealNotifier notifier;
 
     public VisitService(
-            VisitRepository visitRepository, ConversationAccess access, MemberRateLimiter rateLimiter) {
+            VisitRepository visitRepository,
+            ConversationAccess access,
+            MemberRateLimiter rateLimiter,
+            DealNotifier notifier) {
         this.visitRepository = visitRepository;
         this.access = access;
         this.rateLimiter = rateLimiter;
+        this.notifier = notifier;
     }
 
     @Transactional
@@ -42,7 +48,8 @@ public class VisitService {
             throw new BusinessRuleException("A visit cannot be planned more than one year ahead");
         }
         rateLimiter.acquire(mine.userId(), MemberAction.PROPOSAL);
-        return saved(new Visit(mine.conversation(), mine.me(), request.scheduledAt()), mine);
+        return saved(new Visit(mine.conversation(), mine.me(), request.scheduledAt()), mine,
+                NotificationType.VISIT_PROPOSED);
     }
 
     @Transactional
@@ -58,7 +65,7 @@ public class VisitService {
         requireNotPast(visit);
         access.requireOpen(mine);
         visit.confirm();
-        return saved(visit, mine);
+        return saved(visit, mine, NotificationType.VISIT_CONFIRMED);
     }
 
     /** Both participants can cancel, even after a block. */
@@ -71,11 +78,13 @@ public class VisitService {
         }
         requireNotPast(visit);
         visit.cancel();
-        return saved(visit, mine);
+        return saved(visit, mine, NotificationType.VISIT_CANCELLED);
     }
 
-    private VisitResponse saved(Visit visit, Participation mine) {
-        return VisitResponse.from(visitRepository.saveAndFlush(visit), mine.userId());
+    private VisitResponse saved(Visit visit, Participation mine, NotificationType event) {
+        visitRepository.saveAndFlush(visit);
+        notifier.tellOther(mine, event);
+        return VisitResponse.from(visit, mine.userId());
     }
 
     private Visit requireVisit(Participation mine, UUID visitId) {

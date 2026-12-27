@@ -50,6 +50,7 @@ public class ReportService {
     private final ListingRepository listingRepository;
     private final UserService userService;
     private final MemberRateLimiter rateLimiter;
+    private final ModerationNotifier notifier;
     private final int reportsBeforeHiding;
 
     public ReportService(
@@ -59,6 +60,7 @@ public class ReportService {
             ListingRepository listingRepository,
             UserService userService,
             MemberRateLimiter rateLimiter,
+            ModerationNotifier notifier,
             AppProperties properties) {
         this.reportRepository = reportRepository;
         this.postRepository = postRepository;
@@ -66,6 +68,7 @@ public class ReportService {
         this.listingRepository = listingRepository;
         this.userService = userService;
         this.rateLimiter = rateLimiter;
+        this.notifier = notifier;
         this.reportsBeforeHiding = properties.getLimits().getReportsBeforeHiding();
     }
 
@@ -117,8 +120,10 @@ public class ReportService {
         }
         if (hide) {
             report.hideTarget(note);
+            notifier.targetHidden(report);
         } else if (report.isTargetHiddenAutomatically()) {
             report.getPost().restore();
+            notifier.restored(report.getPost());
         }
         log.info("SECURITY_AUDIT event={} moderatorId={} reportId={} targetType={} targetId={} settledReports={}",
                 hide ? "CONTENT_HIDDEN" : "REPORT_DISMISSED",
@@ -131,6 +136,7 @@ public class ReportService {
         long reports = reportRepository.countOpenOnPost(post.getId());
         if (reports >= reportsBeforeHiding) {
             post.hideAutomatically(AUTOMATIC_REASON);
+            notifier.hidden(post);
             log.info("SECURITY_AUDIT event=CONTENT_HIDDEN_AUTOMATICALLY targetType=POST targetId={} openReports={}",
                     post.getId(), reports);
         }

@@ -11,6 +11,7 @@ import com.darbikhir.deal.dto.OfferResponse;
 import com.darbikhir.deal.entity.Offer;
 import com.darbikhir.deal.entity.OfferStatus;
 import com.darbikhir.deal.repository.OfferRepository;
+import com.darbikhir.notification.entity.NotificationType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -31,16 +32,19 @@ public class OfferService {
     private final OfferRepository offerRepository;
     private final ConversationAccess access;
     private final MemberRateLimiter rateLimiter;
+    private final DealNotifier notifier;
     private final Duration validity;
 
     public OfferService(
             OfferRepository offerRepository,
             ConversationAccess access,
             MemberRateLimiter rateLimiter,
+            DealNotifier notifier,
             AppProperties properties) {
         this.offerRepository = offerRepository;
         this.access = access;
         this.rateLimiter = rateLimiter;
+        this.notifier = notifier;
         this.validity = properties.getDeal().getOfferValidity();
     }
 
@@ -52,7 +56,9 @@ public class OfferService {
         if (offerRepository.existsByPendingKey(conversationId)) {
             throw new ConflictException("An offer is already waiting for an answer");
         }
-        return create(mine, null, request);
+        OfferResponse created = create(mine, null, request);
+        notifier.tellOther(mine, NotificationType.OFFER_RECEIVED);
+        return created;
     }
 
     @Transactional
@@ -60,20 +66,26 @@ public class OfferService {
         Participation mine = access.lock(conversationId, jwt);
         Offer offer = requirePending(mine, offerId, false);
         access.requireOpenListing(mine);
-        return settle(mine, offer, OfferStatus.ACCEPTED);
+        OfferResponse accepted = settle(mine, offer, OfferStatus.ACCEPTED);
+        notifier.tellOther(mine, NotificationType.OFFER_ACCEPTED);
+        return accepted;
     }
 
     /** Refusing stays possible after a block. */
     @Transactional
     public OfferResponse refuse(UUID conversationId, UUID offerId, Jwt jwt) {
         Participation mine = access.lock(conversationId, jwt);
-        return settle(mine, requirePending(mine, offerId, false), OfferStatus.REFUSED);
+        OfferResponse refused = settle(mine, requirePending(mine, offerId, false), OfferStatus.REFUSED);
+        notifier.tellOther(mine, NotificationType.OFFER_REFUSED);
+        return refused;
     }
 
     @Transactional
     public OfferResponse cancel(UUID conversationId, UUID offerId, Jwt jwt) {
         Participation mine = access.lock(conversationId, jwt);
-        return settle(mine, requirePending(mine, offerId, true), OfferStatus.CANCELLED);
+        OfferResponse cancelled = settle(mine, requirePending(mine, offerId, true), OfferStatus.CANCELLED);
+        notifier.tellOther(mine, NotificationType.OFFER_CANCELLED);
+        return cancelled;
     }
 
     /** @return the new offer; the previous one stays in the history */
@@ -83,7 +95,9 @@ public class OfferService {
         Offer previous = requirePending(mine, offerId, false);
         access.requireOpenListing(mine);
         settle(mine, previous, OfferStatus.COUNTERED);
-        return create(mine, previous, request);
+        OfferResponse created = create(mine, previous, request);
+        notifier.tellOther(mine, NotificationType.OFFER_COUNTERED);
+        return created;
     }
 
     /** Only tidies the table: overdue offers are already treated as expired. */
