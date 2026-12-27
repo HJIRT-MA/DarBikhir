@@ -1,0 +1,122 @@
+% ======================================================================
+% DarBikhir - realisation du jalon 2, a copier dans le chapitre 4 (Overleaf)
+% Ce fichier ne se compile pas seul.
+% Captures conseillees : exploration avec filtres, detail d'une annonce,
+% formulaire avec photos, "Mes annonces", favoris.
+% ======================================================================
+
+
+% ----------------------------------------------------------------------
+% BLOC 1 - Tableau 1.4 : remplacer la ligne J2
+% Duree reelle - duree prevue = 0 - 10 = -10 jours ouvres (le 27/12/2026 est un dimanche).
+% ----------------------------------------------------------------------
+J2 & Sem. 3--4 & 27/12/2026 -- 27/12/2026 & Périmètre prévu respecté &
+$-10$ jours ouvrés (0 réalisé pour 10 prévus) : démarrage anticipé et travail réalisé un dimanche \\
+
+
+% ----------------------------------------------------------------------
+% BLOC 2 - Chapitre 4 : nouvelle section, a placer avant la conclusion
+% ----------------------------------------------------------------------
+\section{Réalisation du jalon 2 : annonces, recherche et favoris}
+
+Le deuxième jalon met en œuvre la publication d'annonces, la recherche multicritère et les favoris (BF02, BF03 et BF04).
+Un visiteur peut consulter les annonces sans compte ; un membre connecté enregistre ses favoris ; un propriétaire ou un
+semsar gère ses propres annonces.
+
+\subsection{Cycle de vie et confidentialité des annonces}
+
+Une annonce est créée à l'état de brouillon. Elle devient visible lorsque son auteur la publie, ce qui exige au moins une
+photo, puis elle peut être archivée et publiée de nouveau. Les règles suivantes sont appliquées par le backend :
+
+\begin{itemize}
+  \item seuls les rôles \texttt{OWNER} et \texttt{SEMSAR} peuvent créer une annonce ;
+  \item un brouillon ou une archive, photos comprises, n'est accessible qu'à son auteur ;
+  \item agir sur l'annonce d'un autre utilisateur produit une réponse \texttt{404} et non \texttt{403}, afin de ne pas
+  révéler son existence ;
+  \item l'adresse exacte n'est renvoyée qu'au propriétaire, le public ne voyant que la ville et le quartier ;
+  \item les annonces d'un compte suspendu disparaissent de la recherche et des favoris, puis réapparaissent si le compte
+  est réactivé.
+\end{itemize}
+
+\subsection{Recherche multicritère}
+
+La recherche combine des mots-clés, la ville, le prix, le type de bien, le type de location, le nombre de chambres,
+l'ameublement, la date de disponibilité et les équipements. Tous les critères renseignés doivent être satisfaits. Les
+résultats sont triés et paginés.
+
+Le texte des annonces est enregistré sous une forme normalisée, sans accents ni majuscules : une recherche sur
+\og fes \fg{} trouve donc \og Fès \fg{}. Ce choix évite de dépendre d'une extension de PostgreSQL. Des index portent sur
+le statut, la date de publication, la ville et le prix. La mesure des performances sur un volume important d'annonces
+est prévue au jalon~6.
+
+\subsection{Traitement sécurisé des photos}
+
+Une photo prise avec un téléphone peut contenir la position GPS du logement, et un fichier présenté comme une image peut
+être d'une autre nature. Chaque fichier reçu est donc décodé, redressé selon son orientation, réduit à 1600 pixels au
+maximum, puis réencodé en JPEG. Ce traitement refuse les fichiers qui ne sont pas des images et supprime les métadonnées.
+Les dimensions sont contrôlées avant le décodage, pour éviter qu'un petit fichier ne sature la mémoire.
+
+Une annonce accepte huit photos de 5~Mo au maximum. Les fichiers et la base restent cohérents : un fichier est effacé si
+la transaction échoue, et une photo retirée n'est supprimée du disque qu'après validation de la transaction.
+
+\subsection{Écrans de l'application Flutter}
+
+L'application propose un écran d'exploration avec recherche, filtres et tri, le détail d'une annonce, la liste des favoris
+et un espace \og Mes annonces \fg{} avec son formulaire. La barre de navigation est commune aux visiteurs et aux membres.
+Un visiteur qui souhaite enregistrer un favori est invité à se connecter ; l'onglet de gestion des annonces apparaît
+lorsque le rôle propriétaire est activé. En cas de problème de connexion, l'utilisateur peut relancer la requête.
+
+\subsection{Routes de l'API}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{2cm}p{6.6cm}p{5.2cm}}
+\hline
+\textbf{Méthode} & \textbf{Route} & \textbf{Accès} \\ \hline
+GET & \texttt{/api/v1/listings} & Public \\
+GET & \texttt{/api/v1/listings/\{id\}} & Public si publiée, sinon auteur \\
+GET & \texttt{/api/v1/listings/\{id\}/images/\{imageId\}} & Identique à l'annonce \\
+GET & \texttt{/api/v1/listings/mine} & Propriétaire ou semsar \\
+POST & \texttt{/api/v1/listings} & Propriétaire ou semsar \\
+PUT & \texttt{/api/v1/listings/\{id\}} & Auteur de l'annonce \\
+POST & \texttt{/api/v1/listings/\{id\}/publish} & Auteur de l'annonce \\
+POST & \texttt{/api/v1/listings/\{id\}/archive} & Auteur de l'annonce \\
+POST & \texttt{/api/v1/listings/\{id\}/images} & Auteur de l'annonce \\
+DELETE & \texttt{/api/v1/listings/\{id\}/images/\{imageId\}} & Auteur de l'annonce \\
+GET & \texttt{/api/v1/listings/favorites} & Compte actif \\
+PUT, DELETE & \texttt{/api/v1/listings/\{id\}/favorite} & Compte actif \\ \hline
+\end{tabular}
+\caption{Routes de l'API des annonces et des favoris}
+\label{tab:routes-annonces}
+\end{table}
+
+\subsection{Tests du jalon 2}
+
+À la fin du jalon, la suite automatisée comprend 60 tests pour le backend et 24 pour l'application Flutter, tous réussis.
+Les tests du backend s'exécutent sur une base H2 en mode PostgreSQL.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{4.2cm}p{9.8cm}}
+\hline
+\textbf{Domaine} & \textbf{Vérifications} \\ \hline
+Cycle de vie & Création, publication, modification et archivage d'une annonce \\
+Droits d'accès & Refus de la création aux simples membres et aux visiteurs ; annonce d'autrui, brouillon et photos privées
+invisibles \\
+Confidentialité & Adresse exacte réservée au propriétaire ; suppression des métadonnées GPS \\
+Suspension & Disparition des annonces d'un compte suspendu \\
+Recherche & Combinaison des filtres, tri et pagination sans doublon, paramètres invalides, nombre de requêtes SQL
+indépendant du nombre d'annonces \\
+Photos & Refus des faux fichiers image et des dimensions excessives, nombre limité, suppression sur le disque \\
+Favoris & Ajout, retrait et consultation \\
+Flutter & Exploration et filtres, favoris, saisie et publication d'une annonce, archivage, reprise après une erreur \\ \hline
+\end{tabular}
+\caption{Couverture des tests automatisés du jalon 2}
+\label{tab:tests-annonces}
+\end{table}
+
+Le parcours complet a également été vérifié manuellement dans l'application : activation du rôle propriétaire, création
+d'une annonce, ajout d'une photo prise avec un téléphone, publication, consultation en tant que visiteur, ajout aux
+favoris et archivage.

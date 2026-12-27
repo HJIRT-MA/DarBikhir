@@ -9,7 +9,7 @@ Work through the tasks in order and tick each box in the same commit as the work
 | Milestone | Planned dates | State |
 |---|---|---|
 | J1 Authentication | 21 Dec – 3 Jan | Done, tagged `v0.1-j1` |
-| J2 Listings, search, favorites | 4 – 17 Jan | Committed, to try and close |
+| J2 Listings, search, favorites | 4 – 17 Jan | Done, tagged `v0.2-j2` |
 | J3 Community and moderation | 18 – 31 Jan | To do |
 | J4 Messages, offers, visits, notifications | 1 – 14 Feb | To do |
 | J5 Semsar verification and CRM | 15 – 28 Feb | To do |
@@ -46,8 +46,8 @@ All checks passed on 27 December: 60 backend tests, 24 Flutter tests, no analyze
   - [x] `chore: add Claude Code instructions and roadmap`: `CLAUDE.md`, `docs/ROADMAP.md`
 - [x] Add a `.gitattributes` with `* text=auto` (Windows scripts `*.cmd text eol=crlf`, `mvnw text eol=lf`), because the files mix two line-ending styles. Commit it alone, together with the renormalized files: `chore: normalize line endings`.
 - [x] Remove the peer-review line from `.github/PULL_REQUEST_TEMPLATE.md`, or delete the file since pull requests are no longer used.
-- [ ] **[YOU]** Try the full path: become an owner, create a listing, add a photo taken with a phone, publish it, find it as a visitor, add it to favorites, archive it.
-- [ ] Close the milestone: tag `v0.2-j2`.
+- [x] **[YOU]** Try the full path: become an owner, create a listing, add a photo taken with a phone, publish it, find it as a visitor, add it to favorites, archive it.
+- [x] Close the milestone: tag `v0.2-j2`.
 
 ## 1. J3: DarCommunity and moderation (BF05, BF06, BNF12)
 
