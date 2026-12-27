@@ -19,11 +19,12 @@ class ListingFilter {
     this.maxPrice,
     this.rentalType,
     this.minBedrooms,
-    this.furnishedOnly = false,
+    bool? furnished,
+    bool furnishedOnly = false,
     this.availableOn,
     this.features = const {},
     this.sort = ListingSort.newest,
-  });
+  }) : furnished = furnished ?? (furnishedOnly ? true : null);
 
   final String query;
   final PropertyType? propertyType;
@@ -32,10 +33,12 @@ class ListingFilter {
   final int? maxPrice;
   final RentalType? rentalType;
   final int? minBedrooms;
-  final bool furnishedOnly;
+  final bool? furnished;
   final DateTime? availableOn;
   final Set<ListingFeature> features;
   final ListingSort sort;
+
+  bool get furnishedOnly => furnished == true;
 
   /// Criteria chosen in the filter sheet; the search text and the property type are always visible.
   int get activeSheetFilters => [
@@ -43,7 +46,7 @@ class ListingFilter {
         minPrice != null || maxPrice != null,
         rentalType != null,
         minBedrooms != null,
-        furnishedOnly,
+        furnished != null,
         availableOn != null,
         features.isNotEmpty,
         sort != ListingSort.newest,
@@ -70,7 +73,7 @@ class ListingFilter {
         maxPrice: maxPrice,
         rentalType: rentalType,
         minBedrooms: minBedrooms,
-        furnishedOnly: furnishedOnly,
+        furnished: furnished,
         availableOn: availableOn,
         features: features,
         sort: sort,
@@ -84,7 +87,7 @@ class ListingFilter {
         if (maxPrice != null) 'maxPrice': maxPrice,
         if (rentalType != null) 'rentalType': rentalType!.code,
         if (minBedrooms != null) 'minBedrooms': minBedrooms,
-        if (furnishedOnly) 'furnished': true,
+        if (furnished != null) 'furnished': furnished,
         if (availableOn != null) 'availableOn': toIsoDate(availableOn!),
         if (features.isNotEmpty)
           'features': features.map((feature) => feature.code).join(','),

@@ -27,7 +27,7 @@ class _ListingFilterSheetState extends State<ListingFilterSheet> {
   );
   late RentalType? _rentalType = widget.initial.rentalType;
   late int? _minBedrooms = widget.initial.minBedrooms;
-  late bool _furnishedOnly = widget.initial.furnishedOnly;
+  late bool? _furnished = widget.initial.furnished;
   late DateTime? _availableOn = widget.initial.availableOn;
   late Set<ListingFeature> _features = widget.initial.features;
   late ListingSort _sort = widget.initial.sort;
@@ -64,7 +64,7 @@ class _ListingFilterSheetState extends State<ListingFilterSheet> {
         maxPrice: int.tryParse(_maxPrice.text),
         rentalType: _rentalType,
         minBedrooms: _minBedrooms,
-        furnishedOnly: _furnishedOnly,
+        furnished: _furnished,
         availableOn: _availableOn,
         features: _features,
         sort: _sort,
@@ -178,12 +178,24 @@ class _ListingFilterSheetState extends State<ListingFilterSheet> {
                     ),
                 ],
               ),
+              const SizedBox(height: 18),
+              Text('Ameublement', style: theme.textTheme.titleSmall),
               const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Meublé uniquement'),
-                value: _furnishedOnly,
-                onChanged: (value) => setState(() => _furnishedOnly = value),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final option in const <(bool?, String)>[
+                    (null, 'Peu importe'),
+                    (true, 'Meublé'),
+                    (false, 'Non meublé'),
+                  ])
+                    ChoiceChip(
+                      label: Text(option.$2),
+                      selected: _furnished == option.$1,
+                      onSelected: (_) => setState(() => _furnished = option.$1),
+                    ),
+                ],
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,

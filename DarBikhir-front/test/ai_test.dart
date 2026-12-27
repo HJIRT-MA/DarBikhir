@@ -280,5 +280,51 @@ void main() {
 
       expect(find.text('Trop de requêtes'), findsOneWidget);
     });
+
+    testWidgets('Modifier sheet preserves Non meuble filter when applied',
+        (tester) async {
+      final ai = FakeAiRepository(
+        criteria: const AiCriteria(
+          city: 'Rabat',
+          furnished: false,
+        ),
+      );
+      await _openExplore(tester, profile: testProfile(), ai: ai);
+
+      await tester.tap(find.text('Recherche DarAI'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byType(TextField),
+        'Appartement non meublé à Rabat',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rechercher avec DarAI'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Modifier'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Non meublé'), findsOneWidget);
+
+      await tester.tap(find.text('Modifier'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Afficher les annonces'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Afficher les annonces'));
+      await tester.pumpAndSettle();
+
+      expect(ai.lastCriteriaSearch, isNotNull);
+      expect(ai.lastCriteriaSearch!.furnished, isFalse);
+      expect(find.text('Non meublé'), findsOneWidget);
+    });
   });
 }

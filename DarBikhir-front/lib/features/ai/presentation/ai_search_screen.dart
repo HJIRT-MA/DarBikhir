@@ -100,7 +100,7 @@ class _AiSearchScreenState extends State<AiSearchScreen> {
                   padding: const EdgeInsets.all(20),
                   children: [
                     Text(
-                      'Décrivez le logement recherché en français, darija ou anglais',
+                      'Décrivez le logement recherché en français, darija (latine ou arabe) ou anglais',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: DarBikhirColors.darkGreen,
