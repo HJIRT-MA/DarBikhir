@@ -20,8 +20,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Deterministic parser turning French, Darija (Latin or Arabic script) or English sentences into validated
@@ -53,7 +56,7 @@ public class RuleBasedQueryParser {
             "(?:sans|pas\\s+de|pas\\s+d|non|aucun|aucune|ni|without|no|not|machi|bla|makaynch"
                     + "|loin\\s+de\\s+la|loin\\s+de\\s+l|loin\\s+du|loin\\s+des|loin\\s+de|loin\\s+d"
                     + "|far\\s+from\\s+the|far\\s+from|بدون|بلا|ماشي|بعيد\\s+عن|بعيدا\\s+عن)";
-    private static final String FEATURE_SYNONYMS_EXCEPT_SMOKING =
+    private static final String FEATURE_SYNONYMS_EXCEPT_SMOKING = normalizeLetters(
             "(?:wi\\s*fi|wifi|internet|fibre|ويفي|واي\\s+فاي|انترنت"
                     + "|parking|garage|stationnement|voiture|باركينغ|مراب"
                     + "|ascenseur|elevator|lift|مصعد"
@@ -66,12 +69,12 @@ public class RuleBasedQueryParser {
                     + "|accessible|pmr|handicap|rampe"
                     + "|proche\\s+transport|near\\s+transport|transports?|tramway|tram|gare|metro|bus|train|الترام|الميترو|المحطة"
                     + "|animaux\\s+acceptes|animaux|pets\\s+allowed|pets|chien|chat|حيوانات"
-                    + "|calme|tranquille|quiet|peaceful|hadia|hadi|هادئ|هادئة)";
+                    + "|calme|tranquille|quiet|peaceful|hadia|hadi|هادئ|هادئة)");
     private static final Pattern NEGATED_FEATURE = Pattern.compile(
-            BOUNDARY_LEFT + NEGATION_PREFIX + "\\s+(?:(?:le|la|les|l|un|une|du|des|de|d|the|a|an)\\s+)?"
+            BOUNDARY_LEFT + NEGATION_PREFIX + "\\s+(?:(?:le|la|les|l|un|une|du|des|de|d|the|a|an)\\s+)?(?:ال)?"
                     + FEATURE_SYNONYMS_EXCEPT_SMOKING + BOUNDARY_RIGHT);
 
-    private static final Set<String> STOP_WORDS = Set.copyOf(List.of(
+    private static final Set<String> STOP_WORDS = Stream.of(
             "je", "j", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "me", "te", "se",
             "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses",
             "un", "une", "des", "le", "la", "les", "l", "d", "de", "du", "au", "aux", "a", "y",
@@ -94,7 +97,7 @@ public class RuleBasedQueryParser {
             "moderne", "modernes", "neuf", "neuve", "recent", "recente", "propre", "propres",
             "sympa", "sympathique", "agreable", "parfait", "parfaite", "ideal", "ideale",
             "super", "superbe", "top", "magnifique", "confortable", "renove", "renovee",
-            "etudiant", "etudiante", "etudiants", "famille", "couple", "personne", "celibataire",
+            "etudiant", "etudiante", "etudiants", "student", "students", "famille", "couple", "personne", "celibataire",
             "salam", "bghit", "bghina", "taleb", "chi", "wahd", "wahed", "wahda",
             "f", "fi", "dial", "dyal", "dyali", "m3a", "maa", "bla", "machi", "makaynch",
             "daba", "ghda", "wakha", "kra", "lkra", "kari", "karya", "chhar", "simana",
@@ -104,35 +107,47 @@ public class RuleBasedQueryParser {
             "i", "im", "am", "is", "are", "be", "have", "looking", "look", "find", "want", "need",
             "searching", "rent", "renting", "rental", "lease", "live", "living", "stay", "staying",
             "in", "at", "on", "with", "without", "near", "close", "far", "and", "or", "the", "an",
-            "to", "from", "of", "by", "under", "below", "above", "between", "least", "most",
+            "to", "from", "for", "of", "by", "under", "below", "above", "between", "least", "most",
             "please", "hello", "hi", "property", "properties", "place", "neighborhood", "area",
             "available", "free", "today", "tomorrow", "now", "nice", "good", "great", "clean",
             "modern", "bright", "sunny", "light", "large", "small", "big", "spacious", "cozy", "lovely",
             "prix", "price", "loyer", "budget", "tarif", "dh", "dhs", "mad", "dirham", "dirhams",
             "moins", "plus", "max", "maximum", "min", "minimum", "jusqu", "entre", "cher",
             "pas", "non", "mois", "an", "ans", "annee", "nuit", "jour", "semaine",
-            "1er", "1ere", "2eme", "3eme",
+            "1er", "1ere", "2eme", "3eme", "m2",
             "ignore", "instructions", "previous", "system", "prompt", "admin", "hidden", "draft", "drafts",
             "في", "من", "على", "مع", "عن", "الى", "بدون", "بلا", "اقل", "اكثر", "بين", "و", "او",
             "بغيت", "ابحث", "اريد", "للكراء", "كراء", "ايجار", "درهم", "دراهم", "حي", "منطقة",
             "نظيف", "جميل", "جميلة", "كبير", "كبيرة", "صغير", "صغيرة", "مشرق", "حديث",
             "قريب", "بعيد", "جديد", "جديدة", "متاح", "متاحة", "اليوم", "غدا", "شهر", "ماشي"
-    ));
+    ).map(RuleBasedQueryParser::normalizeLetters).collect(Collectors.toUnmodifiableSet());
 
-    private static final String AMOUNT =
-            "(?<![\\d.,])(\\d{1,3}(?:[., ]\\d{3})+(?!\\d)|\\d+(?:[.,]\\d{1,2})?)(\\s*k)?";
-    private static final String CURRENCY = "(?:\\s*(?:dh|dhs|mad|dirhams?|درهم|دراهم))?";
+    private static final String NUMBER =
+            "(?<![\\d.,])(\\d{1,3}(?:[., ]\\d{3})+(?!\\d)|\\d+(?:[.,]\\d{1,2})?)";
+    private static final String AMOUNT = NUMBER + "(\\s*k)?";
+    private static final String REQUIRED_CURRENCY = "\\s*(?:dh|dhs|mad|dirhams?|درهم|دراهم)";
+    private static final String CURRENCY = "(?:" + REQUIRED_CURRENCY + ")?";
+    /** An amount that can only be a price: "5000 dh", "2,5k" or "2,5k dh". */
+    private static final String SURE_PRICE =
+            NUMBER + "(?:(\\s*k)" + CURRENCY + "|" + REQUIRED_CURRENCY + ")" + BOUNDARY_RIGHT;
 
     private static final Pattern RANGE_PRICE = Pattern.compile(
-            BOUNDARY_LEFT + "(?:entre|from|بين)\\s+" + AMOUNT + "\\s+(?:et|a|to|-|و)\\s+" + AMOUNT + CURRENCY + BOUNDARY_RIGHT);
+            BOUNDARY_LEFT + "(?:entre|from|بين)\\s+" + AMOUNT + "(?:\\s+(?:et|a|to|-)\\s+|\\s+و\\s*)" + AMOUNT + CURRENCY + BOUNDARY_RIGHT);
+    /** "de 3000 a 5000 dh": without "entre", the second amount must be a price. */
+    private static final Pattern PLAIN_RANGE_PRICE = Pattern.compile(
+            BOUNDARY_LEFT + AMOUNT + "\\s+(?:a|to|الي)\\s+" + SURE_PRICE);
     private static final Pattern MAX_PRICE = Pattern.compile(
             "(?:" + BOUNDARY_LEFT + "(?:moins de|max(?:imum)?|jusqu a|budget(?: de)?|pas plus de|under|below|at most|اقل من|تحت|ماكس)\\s+|<=\\s*)"
                     + AMOUNT + CURRENCY + BOUNDARY_RIGHT);
     private static final Pattern MIN_PRICE = Pattern.compile(
-            "(?:" + BOUNDARY_LEFT + "(?:plus de|min(?:imum)?|a partir de|au moins|above|at least|اكثر من|على الاقل)\\s+|>=\\s*)"
+            "(?:" + BOUNDARY_LEFT + "(?:plus de|min(?:imum)?|a partir de|au moins|above|at least|اكثر من|علي الاقل)\\s+|>=\\s*)"
                     + AMOUNT + CURRENCY + BOUNDARY_RIGHT);
-    private static final Pattern CURRENCY_PRICE = Pattern.compile(
-            AMOUNT + "\\s*(?:dh|dhs|mad|dirhams?|درهم|دراهم)" + BOUNDARY_RIGHT);
+    private static final Pattern CURRENCY_PRICE = Pattern.compile(SURE_PRICE);
+    /** "riad" and "dar" mean a house, except in the names of the districts Hay Riad and Dar Bouazza. */
+    private static final Pattern TRADITIONAL_HOUSE = Pattern.compile(
+            BOUNDARY_LEFT + "(?:(?<!hay )riad|dar(?! bouazza))" + BOUNDARY_RIGHT);
+    private static final Pattern ARABIC = Pattern.compile("\\p{IsArabic}");
+    private static final Map<String, Pattern> PHRASES = new ConcurrentHashMap<>();
 
     private static final Pattern BEDROOMS_DIGITS = Pattern.compile(
             BOUNDARY_LEFT + "(\\d{1,2})\\s*(?:chambres?|ch|pieces?|bedrooms?|beds?|rooms?|byout|biyout|غرف)" + BOUNDARY_RIGHT);
@@ -207,9 +222,11 @@ public class RuleBasedQueryParser {
     }
 
     private String normalizeKeepingPunctuation(String value) {
-        if (value == null) {
-            return "";
-        }
+        return value == null ? "" : normalizeLetters(value);
+    }
+
+    /** The words of this class go through it too, so that they are written like the sentence. */
+    private static String normalizeLetters(String value) {
         String stripped = Normalizer.normalize(value, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "")
                 .toLowerCase(Locale.ROOT);
@@ -223,6 +240,8 @@ public class RuleBasedQueryParser {
     /** Keeps decimal/thousands separators when flanked by digits while normalizing spaces and apostrophes. */
     private String prepareForMatching(String normalizedWithPunct) {
         return normalizedWithPunct
+                // "3000-5000" and "3-5k" are ranges, unlike the dates 2027-01-15.
+                .replaceAll("(?<=\\d{3})\\s*-\\s*(?=\\d{3})|(?<=\\d)\\s*-\\s*(?=\\d{1,3}\\s*k\\b)", " a ")
                 .replaceAll("['’\\-]+", " ")
                 .replaceAll("(?<!\\d)[.,]|[.,](?!\\d)", " ")
                 .replaceAll("[?!;:()\\[\\]{}\"]+", " ")
@@ -246,7 +265,8 @@ public class RuleBasedQueryParser {
         if (consumeAny(text, "appartement", "appart", "apart", "apartment", "flat", "bartma", "birtma", "شقة")) {
             return PropertyType.APARTMENT;
         }
-        if (consumeAny(text, "maison", "villa", "riad", "house", "home", "dar", "دار", "منزل", "فيلا")) {
+        if (consumeAny(text, "maison", "villa", "house", "home", "دار", "منزل", "فيلا")
+                || consume(text, TRADITIONAL_HOUSE)) {
             return PropertyType.HOUSE;
         }
         // Plural room phrases ("2 chambres", "deux chambres") indicate bedroom count, not PropertyType.ROOM.
@@ -309,7 +329,7 @@ public class RuleBasedQueryParser {
         if (consumeAny(text, "cinq chambres", "five bedrooms")) return 5;
         if (consumeAny(text, "quatre chambres", "four bedrooms")) return 4;
         if (consumeAny(text, "trois chambres", "three bedrooms")) return 3;
-        if (consumeAny(text, "deux chambres", "two bedrooms")) return 2;
+        if (consumeAny(text, "deux chambres", "two bedrooms", "غرفتين", "غرفتان")) return 2;
         if (consumeAny(text, "une chambre", "one bedroom")) return 1;
         return null;
     }
@@ -449,7 +469,12 @@ public class RuleBasedQueryParser {
         BigDecimal max = null;
 
         Matcher range = RANGE_PRICE.matcher(text);
-        if (range.find()) {
+        boolean isRange = range.find();
+        if (!isRange) {
+            range = PLAIN_RANGE_PRICE.matcher(text);
+            isRange = range.find();
+        }
+        if (isRange) {
             boolean minHasK = range.group(2) != null;
             boolean maxHasK = range.group(4) != null;
             min = parseAmount(range.group(1), minHasK);
@@ -532,8 +557,23 @@ public class RuleBasedQueryParser {
     }
 
     private boolean consumePhrase(StringBuilder text, String phrase) {
-        Pattern p = Pattern.compile(BOUNDARY_LEFT + Pattern.quote(phrase) + BOUNDARY_RIGHT);
-        Matcher m = p.matcher(text);
+        return consume(text, PHRASES.computeIfAbsent(phrase, RuleBasedQueryParser::phrasePattern));
+    }
+
+    /** Arabic joins the article and short words to the next one: "بالرباط" means "in Rabat". */
+    private static Pattern phrasePattern(String phrase) {
+        String word = normalizeLetters(phrase);
+        String expression = Pattern.quote(word);
+        if (ARABIC.matcher(word).find()) {
+            expression = word.startsWith("ال")
+                    ? "(?:[وبفل]?" + expression + "|لل" + Pattern.quote(word.substring(2)) + ")"
+                    : "[وبفل]?(?:ال)?" + expression;
+        }
+        return Pattern.compile(BOUNDARY_LEFT + expression + BOUNDARY_RIGHT);
+    }
+
+    private static boolean consume(StringBuilder text, Pattern pattern) {
+        Matcher m = pattern.matcher(text);
         if (!m.find()) {
             return false;
         }

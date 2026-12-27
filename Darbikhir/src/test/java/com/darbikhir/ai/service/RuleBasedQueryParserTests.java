@@ -6,12 +6,15 @@ import com.darbikhir.listing.entity.ListingFeature;
 import com.darbikhir.listing.entity.PropertyType;
 import com.darbikhir.listing.entity.RentalType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -90,6 +93,56 @@ class RuleBasedQueryParserTests {
         assertThat(result.minPrice()).isEqualByComparingTo(new BigDecimal("2000"));
         assertThat(result.maxPrice()).isEqualByComparingTo(new BigDecimal("4500"));
         assertThat(result.sort()).isEqualTo(ListingSort.PRICE_ASC);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "Appartement de 3000 à 5000 dh, 3000, 5000", "Appartement 3000-5000 dh, 3000, 5000",
+            "Appartement 3-5k, 3000, 5000", "Appartement entre 3.000 et 5.000 dh, 3000, 5000",
+            "Studio 2.5k, , 2500", "Studio 5 000 dh, , 5000", "Appartement S+2 à 5000 dh, , 5000",
+            "شقة بين 2000 و4000 درهم, 2000, 4000"})
+    void parsesPriceRangesAndShortAmounts(String sentence, BigDecimal min, BigDecimal max) {
+        ListingSearchRequest result = parser.parse(sentence, 0, 20);
+        assertThat(result.minPrice()).usingComparator(Comparator.nullsFirst(BigDecimal::compareTo)).isEqualTo(min);
+        assertThat(result.maxPrice()).isEqualByComparingTo(max);
+        assertThat(result.q()).isNull();
+    }
+
+    @Test
+    void datesWithHyphensAreNotPrices() {
+        ListingSearchRequest result = parser.parse("Studio disponible le 2027-06-15", 0, 20);
+        assertThat(result.availableOn()).isEqualTo(LocalDate.of(2027, 6, 15));
+        assertThat(result.minPrice()).isNull();
+        assertThat(result.maxPrice()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "شقة بالرباط, Rabat, APARTMENT", "شقة للكراء بالدار البيضاء, Casablanca, APARTMENT",
+            "شقة فالرباط, Rabat, APARTMENT", "غرفة بطنجة, Tanger, ROOM", "الشقة للدار البيضاء, Casablanca, APARTMENT",
+            "House for rent in Rabat, Rabat, HOUSE"})
+    void leavesNoKeywordFromJoinedArabicWordsOrEnglish(String sentence, String city, PropertyType type) {
+        ListingSearchRequest result = parser.parse(sentence, 0, 20);
+        assertThat(result.city()).isEqualTo(city);
+        assertThat(result.propertyType()).isEqualTo(type);
+        assertThat(result.q()).isNull();
+    }
+
+    @Test
+    void understandsArabicFeaturesAndTheirNegation() {
+        assertThat(parser.parse("شقة هادئة في الرباط", 0, 20).features()).containsExactly(ListingFeature.QUIET);
+        assertThat(parser.parse("بيت هادئ بفاس", 0, 20).features()).containsExactly(ListingFeature.QUIET);
+        assertThat(parser.parse("شقة بالرباط بدون المصعد", 0, 20).features()).isNull();
+        assertThat(parser.parse("شقة غرفتين في الرباط", 0, 20).minBedrooms()).isEqualTo(2);
+    }
+
+    @Test
+    void districtsNamedRiadOrDarAreNotHouses() {
+        ListingSearchRequest hayRiad = parser.parse("Chambre à Hay Riad Rabat", 0, 20);
+        assertThat(hayRiad.propertyType()).isEqualTo(PropertyType.ROOM);
+        assertThat(hayRiad.q()).isEqualTo("hay riad");
+        assertThat(parser.parse("Chambre à Dar Bouazza", 0, 20).propertyType()).isEqualTo(PropertyType.ROOM);
+        assertThat(parser.parse("Riad à Marrakech", 0, 20).propertyType()).isEqualTo(PropertyType.HOUSE);
     }
 
     @Test
