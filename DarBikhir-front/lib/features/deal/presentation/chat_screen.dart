@@ -273,7 +273,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Visit() => VisitCard(
               key: key,
               visit: entry,
-              canConfirm: conversation.canWrite,
+              canConfirm: conversation.canPropose,
               onConfirm: isBusy
                   ? null
                   : () => _run(_controller.confirmVisit(entry)),

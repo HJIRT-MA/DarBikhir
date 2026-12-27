@@ -25,7 +25,7 @@ Choix validé le 27 décembre : carte d'identité (recto et verso) et **un** jus
 |---|---|
 | Formats | PDF, JPEG ou PNG, 5 Mo au plus ; le contenu est contrôlé, pas seulement le nom |
 | Images | Décodées puis réencodées, sans métadonnées, comme les photos d'annonces |
-| PDF | En-tête et fin de fichier contrôlés ; refusé s'il contient un script, une action de lancement ou un fichier joint visibles. Ce contrôle simple ne remplace pas un antivirus |
+| PDF | En-tête et fin de fichier contrôlés ; refusé s'il contient un script, une action automatique ou de lancement, ou un fichier joint visibles. Ce contrôle simple ne remplace pas un antivirus |
 | Stockage | Dossier `verification-documents`, séparé des photos ; aucune URL publique |
 | Lecture | Le demandeur et les administrateurs ; chaque lecture par un administrateur est inscrite au journal d'audit |
 | Conservation | Supprimés 30 jours après la décision (`DOCUMENT_RETENTION`) ; il ne reste que la décision, sa date, son motif et le type de justificatif |
