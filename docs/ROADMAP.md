@@ -109,7 +109,7 @@ Branch `feat/j6-ai-staging`, from `main`.
 
 **DarAI**
 
-- [x] **DECIDE** Provider: rules only, free and offline; or a language model with the rules as fallback (recommended, needs an API key and a small budget). `AppProperties.Ai` already has the settings. The key goes in `.env` only. *(Chosen: LLM + offline rule-based fallback; zero-budget staging kept local for now.)*
+- [ ] **DECIDE** Provider: rules only, free and offline; or a language model with the rules as fallback (recommended, needs an API key and a small budget). `AppProperties.Ai` already has the settings. The key goes in `.env` only. *(Still open: cost and Moroccan Law 09-08 check before enabling external LLM; `rule-based` kept as default.)*
 - [x] `POST /api/v1/ai/search` for signed-in members: a sentence in French, darija or English becomes the criteria of `ListingSearchRequest`, which are validated and then run by the existing J2 search. The model never sees the database and never writes a listing.
 - [x] Return the criteria that were understood, so the user can correct them. If the model fails, is slow, or answers nonsense, use the rules.
 - [x] Limit the number of requests per member, set a timeout, and do not log the sentences.

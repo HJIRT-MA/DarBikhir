@@ -17,13 +17,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
 /**
  * Turns a member's natural-language query into validated search filters and runs the existing J2
- * listing search. Never logs the query sentence, never generates SQL, and never exposes hidden listings.
+ * listing search. Intentionally non-transactional so any external LLM HTTP call never holds a database
+ * connection from the pool. Never logs the query sentence, never generates SQL, and never exposes hidden listings.
  */
 @Service
 public class AiSearchService {
@@ -52,7 +52,6 @@ public class AiSearchService {
         this.validator = validator;
     }
 
-    @Transactional
     public AiSearchResponse search(AiSearchRequest request, Jwt jwt) {
         User member = userService.requireActiveUser(jwt);
         rateLimiter.acquire(member.getId(), MemberAction.AI_SEARCH);

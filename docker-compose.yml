@@ -79,6 +79,11 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:8081}
       STORAGE_ROOT: /app/storage
       DOCUMENT_RETENTION: ${DOCUMENT_RETENTION:-30d}
+      AI_PROVIDER: ${AI_PROVIDER:-rule-based}
+      AI_LLM_ENDPOINT: ${AI_LLM_ENDPOINT:-}
+      AI_LLM_API_KEY: ${AI_LLM_API_KEY:-}
+      AI_LLM_MODEL: ${AI_LLM_MODEL:-}
+      AI_TIMEOUT: ${AI_TIMEOUT:-4s}
     volumes:
       - darbikhir_storage:/app/storage
     ports:

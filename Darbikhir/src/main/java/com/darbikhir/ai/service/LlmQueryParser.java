@@ -7,6 +7,8 @@ import com.darbikhir.listing.entity.ListingFeature;
 import com.darbikhir.listing.entity.PropertyType;
 import com.darbikhir.listing.entity.RentalType;
 import jakarta.validation.Validator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
@@ -45,6 +47,7 @@ public class LlmQueryParser {
             - "sort": one of ["NEWEST", "PRICE_ASC", "PRICE_DESC"]
             """;
 
+    private static final Logger log = LoggerFactory.getLogger(LlmQueryParser.class);
     private static final BigDecimal MAX_SANE_PRICE = new BigDecimal("10000000");
 
     private final LlmClient llmClient;
@@ -85,12 +88,15 @@ public class LlmQueryParser {
                     timeout);
             return parseAndValidate(rawJson, page, size);
         } catch (RuntimeException ex) {
+            log.warn("SECURITY_AUDIT event=AI_LLM_FALLBACK reason=LLM_CALL_FAILED error={}",
+                    ex.getClass().getSimpleName());
             return Optional.empty();
         }
     }
 
     Optional<ListingSearchRequest> parseAndValidate(String rawJson, Integer page, Integer size) {
         if (!StringUtils.hasText(rawJson)) {
+            log.warn("SECURITY_AUDIT event=AI_LLM_FALLBACK reason=EMPTY_RESPONSE");
             return Optional.empty();
         }
         String cleaned = stripCodeFence(rawJson.trim());
@@ -98,9 +104,12 @@ public class LlmQueryParser {
         try {
             root = objectMapper.readTree(cleaned);
         } catch (RuntimeException ex) {
+            log.warn("SECURITY_AUDIT event=AI_LLM_FALLBACK reason=INVALID_JSON error={}",
+                    ex.getClass().getSimpleName());
             return Optional.empty();
         }
         if (root == null || !root.isObject()) {
+            log.warn("SECURITY_AUDIT event=AI_LLM_FALLBACK reason=NON_OBJECT_JSON");
             return Optional.empty();
         }
 
@@ -126,6 +135,7 @@ public class LlmQueryParser {
                 || furnished != null || availableOn != null || !features.isEmpty();
         if (!hasAnyCriterion && sort == ListingSort.NEWEST) {
             // An empty or nonsensical JSON payload yields to the deterministic rule-based parser.
+            log.warn("SECURITY_AUDIT event=AI_LLM_FALLBACK reason=NO_CRITERIA_EXTRACTED");
             return Optional.empty();
         }
 
@@ -144,7 +154,11 @@ public class LlmQueryParser {
                 page,
                 size
         );
-        return validator.validate(candidate).isEmpty() ? Optional.of(candidate) : Optional.empty();
+        if (!validator.validate(candidate).isEmpty()) {
+            log.warn("SECURITY_AUDIT event=AI_LLM_FALLBACK reason=VALIDATION_FAILED");
+            return Optional.empty();
+        }
+        return Optional.of(candidate);
     }
 
     private static String stripCodeFence(String text) {

@@ -25,12 +25,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -143,12 +145,16 @@ class AiSearchIntegrationTests {
     }
 
     @Test
-    void usesLlmWhenConfiguredAndFallsBackToRulesOnFailure() throws Exception {
+    void usesLlmWhenConfiguredAndFallsBackToRulesOnFailureWithoutHoldingTransaction() throws Exception {
         appProperties.getAi().setProvider("llm");
         appProperties.getAi().setLlmEndpoint("https://llm.example/v1/chat/completions");
         appProperties.getAi().setLlmApiKey("secret-test-key");
+        AtomicBoolean txActiveDuringLlm = new AtomicBoolean(true);
         when(llmClient.extractFiltersJson(anyString(), anyString(), anyString(), anyString(), anyString(), any()))
-                .thenReturn("{\"city\":\"Rabat\",\"propertyType\":\"STUDIO\",\"maxPrice\":4000}");
+                .thenAnswer(invocation -> {
+                    txActiveDuringLlm.set(TransactionSynchronizationManager.isActualTransactionActive());
+                    return "{\"city\":\"Rabat\",\"propertyType\":\"STUDIO\",\"maxPrice\":4000}";
+                });
 
         mockMvc.perform(post(AI_SEARCH)
                         .header("Authorization", memberToken)
@@ -159,6 +165,8 @@ class AiSearchIntegrationTests {
                 .andExpect(jsonPath("$.fallbackUsed").value(false))
                 .andExpect(jsonPath("$.criteria.city").value("Rabat"))
                 .andExpect(jsonPath("$.results.content", hasSize(1)));
+
+        assertThat(txActiveDuringLlm).isFalse();
 
         when(llmClient.extractFiltersJson(anyString(), anyString(), anyString(), anyString(), anyString(), any()))
                 .thenThrow(new IllegalStateException("timeout"));
