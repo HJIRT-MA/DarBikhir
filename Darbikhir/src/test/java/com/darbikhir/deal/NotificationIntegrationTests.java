@@ -71,6 +71,7 @@ class NotificationIntegrationTests extends DealIntegrationTest {
         create(owner, offers + "/" + third + "/refuse", null).andExpect(status().isOk());
         latest(seeker, "OFFER_REFUSED");
         String fourth = idOf(create(seeker, offers, "{\"amount\": 4250}"));
+        latest(owner, "OFFER_RECEIVED");
         create(seeker, offers + "/" + fourth + "/cancel", null).andExpect(status().isOk());
         latest(owner, "OFFER_CANCELLED");
 
