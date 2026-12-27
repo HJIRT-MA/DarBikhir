@@ -42,7 +42,7 @@ Les documents d'identité sont les données les plus sensibles de l'application.
   \item chaque lecture par un administrateur est inscrite au journal d'audit, sans le contenu du document ;
   \item les fichiers sont stockés à part des photos, sans adresse publique, et ne sont pas gardés en cache ;
   \item les images sont décodées puis réencodées, ce qui supprime leurs métadonnées ; un PDF contenant un script, une
-  commande ou un fichier joint visibles est refusé ;
+  commande, une action automatique ou un fichier joint visibles est refusé ;
   \item les fichiers sont supprimés 30 jours après la décision, et tout de suite si le membre annule sa demande. Il ne reste
   que la décision, sa date, son motif et le type de justificatif.
 \end{itemize}
@@ -90,7 +90,7 @@ GET & \texttt{/api/v1/crm/dashboard} & Semsar \\ \hline
 
 \subsection{Tests du jalon 5}
 
-La suite automatisée comprend désormais 166 tests pour le backend et 87 pour l'application Flutter, tous réussis. Les tests
+La suite automatisée comprend désormais 180 tests pour le backend et 87 pour l'application Flutter, tous réussis. Les tests
 du backend ont été exécutés sur H2 et sur PostgreSQL~16, la base utilisée en production.
 
 \begin{table}[htbp]

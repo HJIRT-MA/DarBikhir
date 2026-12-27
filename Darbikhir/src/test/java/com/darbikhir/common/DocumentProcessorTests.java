@@ -38,10 +38,21 @@ class DocumentProcessorTests {
     @ParameterizedTest
     @ValueSource(strings = {
             "/S /JavaScript /JS (app.alert(1))", "/S /J#61vaScript", "/S /Launch /F (cmd.exe)",
-            "/Names << /EmbeddedFiles 3 0 R >>", "/Subtype /RichMedia"})
+            "/Names << /EmbeddedFiles 3 0 R >>", "/Subtype /RichMedia",
+            "/JS (app.alert(1))", "/JS<6170702E>", "/JS 4 0 R", "/#4aS (app.alert(1))",
+            "/AA << /O 5 0 R >>", "/AA 5 0 R",
+            "/OpenAction << /S /URI /URI (https://example.com) >>", "/OpenAction 5 0 R", "/Open#41ction 5 0 R"})
     void aPdfWithActiveContentIsRefused(String content) {
         assertThatThrownBy(() -> processor.process(TestDocuments.pdf(content)))
                 .isInstanceOf(BadRequestException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/OpenAction [3 0 R /Fit]", "/OpenAction[1 0 R /XYZ null null 0]",
+            "/Length 12 >> stream\nx/JS\u0001y/AA\u0002z\nendstream <<", "/AAPL:Keywords [ (bail) ]"})
+    void anOrdinaryPdfIsAccepted(String content) {
+        assertThat(processor.process(TestDocuments.pdf(content)).contentType()).isEqualTo("application/pdf");
     }
 
     @Test
