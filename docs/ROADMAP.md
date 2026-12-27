@@ -11,7 +11,7 @@ Work through the tasks in order and tick each box in the same commit as the work
 | J1 Authentication | 21 Dec – 3 Jan | Done, tagged `v0.1-j1` |
 | J2 Listings, search, favorites | 4 – 17 Jan | Done, tagged `v0.2-j2` |
 | J3 Community and moderation | 18 – 31 Jan | Done, tagged `v0.3-j3` |
-| J4 Messages, offers, visits, notifications | 1 – 14 Feb | Built, to be tried in the app |
+| J4 Messages, offers, visits, notifications | 1 – 14 Feb | Done, tagged `v0.4-j4` |
 | J5 Semsar verification and CRM | 15 – 28 Feb | To do |
 | J6 DarAI, staging, demo | 1 – 14 Mar | To do |
 
@@ -85,7 +85,7 @@ Branch `feat/j4-deal`, from `main`. This is the most delicate milestone: do it i
 - [x] **Notifications**: new message, offer, answer, visit, moderation decision. List, unread count, mark as read. The text never contains the content of a message.
 - [x] Show clearly that accepting an offer is not signing a lease (required by the report).
 - [x] Flutter: "Contacter" on the listing detail, conversation list, chat with offers and visits inside the thread, notification screen with a badge.
-- [ ] Close the milestone: tag `v0.4-j4`.
+- [x] Close the milestone: tag `v0.4-j4`.
 
 ## 3. J5: DarPro (BF10, BF11, BF12, BNF02)
 
