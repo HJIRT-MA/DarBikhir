@@ -65,3 +65,5 @@ app:
     enforce-audience: ${KEYCLOAK_ENFORCE_AUDIENCE:true}
   storage:
     local-root: ${STORAGE_ROOT:./storage}
+  limits:
+    reports-before-hiding: ${REPORTS_BEFORE_HIDING:50}

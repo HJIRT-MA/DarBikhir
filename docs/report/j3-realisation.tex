@@ -45,12 +45,26 @@ ouverts, puis classe le signalement sans suite ou masque le contenu. Dans les de
   \item une décision règle tous les signalements ouverts du même contenu ;
   \item si deux administrateurs traitent le même signalement, le second reçoit une réponse \texttt{409} ;
   \item un contenu masqué disparaît pour tous, sauf pour son auteur, qui voit le motif et peut seulement le supprimer ;
-  \item une annonce masquée quitte la recherche et les favoris, et son propriétaire ne peut plus la publier ;
+  \item une annonce masquée quitte la recherche et les favoris, et son propriétaire ne peut plus la publier tant qu'elle est masquée ;
   \item les publications et les commentaires d'un compte suspendu disparaissent, puis reviennent à la réactivation.
 \end{itemize}
 
 Chaque signalement et chaque décision est inscrit dans le journal d'audit avec les identifiants concernés, sans le texte du
-contenu. Un contenu masqué ne peut pas être rétabli dans cette version.
+contenu.
+
+\subsection{Masquage automatique et rétablissement}
+
+Lorsque 50 membres actifs différents ont signalé une même publication, celle-ci est masquée sans attendre un
+administrateur. Ses signalements restent ouverts : l'administrateur confirme ensuite le masquage avec son propre motif, ou
+classe les signalements sans suite, ce qui rend la publication de nouveau visible. Le seuil est un paramètre de
+configuration.
+
+La publication est verrouillée pendant l'enregistrement d'un signalement, afin que des signalements simultanés soient tous
+comptés. Les signalements déjà traités ne comptent plus, ce qui évite qu'une publication jugée acceptable soit masquée de
+nouveau au premier signalement.
+
+Un administrateur peut aussi consulter les publications, commentaires et annonces masqués, et les rétablir. Une erreur de
+modération n'est donc pas définitive.
 
 \subsection{Limitation des abus}
 
@@ -89,7 +103,9 @@ PUT, DELETE & \texttt{/api/v1/comments/\{id\}} & Auteur \\
 PUT, DELETE & \texttt{/api/v1/comments/\{id\}/vote} & Compte actif \\
 POST & \texttt{/api/v1/reports} & Compte actif \\
 GET & \texttt{/api/v1/admin/reports} & Administrateur \\
-POST & \texttt{/api/v1/admin/reports/\{id\}/decision} & Administrateur \\ \hline
+POST & \texttt{/api/v1/admin/reports/\{id\}/decision} & Administrateur \\
+GET & \texttt{/api/v1/admin/hidden-contents/\{type\}} & Administrateur \\
+POST & \texttt{/api/v1/admin/hidden-contents/\{type\}/\{id\}/restore} & Administrateur \\ \hline
 \end{tabular}
 \caption{Routes de l'API de la communauté et de la modération}
 \label{tab:routes-communaute}
@@ -97,7 +113,7 @@ POST & \texttt{/api/v1/admin/reports/\{id\}/decision} & Administrateur \\ \hline
 
 \subsection{Tests du jalon 3}
 
-À la fin du jalon, la suite automatisée comprend 91 tests pour le backend et 42 pour l'application Flutter, tous réussis.
+À la fin du jalon, la suite automatisée comprend 98 tests pour le backend et 45 pour l'application Flutter, tous réussis.
 Les tests du backend ont été exécutés sur H2 et sur PostgreSQL~16, la base utilisée en production.
 
 \begin{table}[htbp]
@@ -111,6 +127,7 @@ Votes & Double vote, changement, annulation, votes simultanés, vote sur son pro
 Commentaires & Un seul niveau de réponse, suppression avec réponses conservées \\
 Signalement & Doublon, contenu personnel, motif obligatoire, compte suspendu \\
 Modération & Accès réservé à l'administrateur, contenu masqué, décision déjà prise, annonce masquée non publiable \\
+Masquage automatique & Seuil atteint, signalements simultanés, comptes suspendus ignorés, confirmation, rétablissement \\
 Fréquence & Limite atteinte puis levée après une heure \\
 Flutter & Parcours du visiteur, publication, votes, commentaires, contenu masqué, signalement et modération ; écrans de la
 communauté testés à la taille d'un petit téléphone \\ \hline

@@ -60,11 +60,13 @@ Branch `feat/j3-community`, from `main`.
 - [x] Reports (BF06): a member reports a post, a comment or a **listing**, with a reason. One open report per member and target. Nobody reports their own content.
 - [x] Moderation for ADMIN: queue of open reports, then dismiss or hide the content, with a written reason. Hidden content disappears for everyone except its author, who sees that it was hidden. Every decision is audited.
 - [x] A hidden listing leaves the search and the favorites, and its owner cannot publish it again.
+- [x] Hide a post automatically after 50 open reports, until an administrator decides, and let administrators restore hidden content (added on 27 December).
 - [x] Limit how often one member can post, comment and report, to stop spam.
 - [x] Flutter: community list, posts, post detail with comments and votes, editor, report dialog (also on the listing detail), moderation screen for admins. Add the tab to `AppShell`; keep at most five tabs.
 - [x] Tests: double votes, votes from two devices at once, editing someone else's post, hidden content, reports by a suspended account.
 - [x] Commits: migration and API, reports and moderation, Flutter screens, docs. Push after each one.
-- [ ] **[YOU]** Try the full path: publish, comment, vote, report, then hide the content as an administrator. Take the screenshots.
+- [x] **[YOU]** Try the full path: publish, comment, vote, report, then hide the content as an administrator. Take the screenshots.
+- [ ] **[YOU]** Try the automatic hiding and the restoring, with `REPORTS_BEFORE_HIDING` set to 1.
 - [ ] Close the milestone: tag `v0.3-j3`.
 
 ## 2. J4: DarDeal (BF07, BF08, BF09, BF14, BNF02)
