@@ -88,7 +88,31 @@ class ProfileScreen extends StatelessWidget {
                           icon: const Icon(Icons.notifications_none_rounded),
                           label: const Text('Notifications'),
                         ),
+                        if (!profile.isSuspended) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                context.push(AppRoutes.semsarApplication),
+                            icon: const Icon(Icons.verified_outlined),
+                            label: const Text('Vérification semsar'),
+                          ),
+                        ],
+                        if (profile.isSemsar) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => context.push(AppRoutes.pro),
+                            icon: const Icon(Icons.work_outline_rounded),
+                            label: const Text('Espace pro'),
+                          ),
+                        ],
                         if (profile.canModerate) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                context.push(AppRoutes.verifications),
+                            icon: const Icon(Icons.fact_check_outlined),
+                            label: const Text('Vérifications des semsars'),
+                          ),
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
                             onPressed: () => context.push(AppRoutes.moderation),

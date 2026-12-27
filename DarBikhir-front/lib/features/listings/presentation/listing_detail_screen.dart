@@ -283,6 +283,13 @@ class _ListingDetails extends StatelessWidget {
               icon: Icons.person_outline_rounded,
               text: 'Proposé par ${listing.ownerName}',
             ),
+            if (listing.isOwnerVerified)
+              TextButton.icon(
+                onPressed: () =>
+                    context.push(AppRoutes.semsar(listing.ownerId)),
+                icon: const Icon(Icons.verified_rounded, size: 18),
+                label: const Text('Semsar vérifié : voir sa page'),
+              ),
           ],
         ),
       ),

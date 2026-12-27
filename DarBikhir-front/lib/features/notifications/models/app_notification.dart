@@ -14,6 +14,9 @@ enum NotificationType {
   postRestored('POST_RESTORED'),
   commentRestored('COMMENT_RESTORED'),
   listingRestored('LISTING_RESTORED'),
+  semsarApproved('SEMSAR_APPROVED'),
+  semsarRefused('SEMSAR_REFUSED'),
+  semsarRevoked('SEMSAR_REVOKED'),
 
   /// Sent by a more recent server.
   unknown('');
@@ -86,9 +89,23 @@ class AppNotification {
       NotificationType.commentRestored =>
         'Votre commentaire est de nouveau visible.',
       NotificationType.listingRestored => 'Votre annonce est de nouveau visible.',
+      NotificationType.semsarApproved =>
+        'Votre demande de vérification est approuvée.',
+      NotificationType.semsarRefused =>
+        'Votre demande de vérification est refusée. Consultez le motif.',
+      NotificationType.semsarRevoked =>
+        'Votre vérification a été retirée. Consultez le motif.',
       NotificationType.unknown => 'Nouvelle activité sur votre compte.',
     };
   }
+
+  bool get isAboutVerification => switch (type) {
+        NotificationType.semsarApproved ||
+        NotificationType.semsarRefused ||
+        NotificationType.semsarRevoked =>
+          true,
+        _ => false,
+      };
 
   AppNotification asRead() => AppNotification(
         id: id,

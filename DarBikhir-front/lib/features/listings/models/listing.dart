@@ -72,6 +72,7 @@ class Listing {
     required this.id,
     required this.ownerId,
     required this.ownerName,
+    this.isOwnerVerified = false,
     required this.title,
     required this.description,
     required this.city,
@@ -99,6 +100,7 @@ class Listing {
       id: json['id'].toString(),
       ownerId: json['ownerId'].toString(),
       ownerName: json['ownerName']?.toString() ?? '',
+      isOwnerVerified: json['ownerVerified'] == true,
       title: json['title'].toString(),
       description: json['description'].toString(),
       city: json['city'].toString(),
@@ -132,6 +134,9 @@ class Listing {
   final String id;
   final String ownerId;
   final String ownerName;
+
+  /// The owner is a semsar whose documents were checked, with a public page.
+  final bool isOwnerVerified;
   final String title;
   final String description;
   final String city;
@@ -174,6 +179,7 @@ class Listing {
         id: id,
         ownerId: ownerId,
         ownerName: ownerName,
+        isOwnerVerified: isOwnerVerified,
         title: title,
         description: description,
         city: city,

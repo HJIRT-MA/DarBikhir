@@ -35,6 +35,7 @@ Future<AuthController> _openApp(
       moderationRepository: FakeModerationRepository(),
       dealRepository: deals ?? FakeDealRepository(),
       notificationRepository: notifications ?? FakeNotificationRepository(),
+      proRepository: FakeProRepository(),
     ),
   );
   await tester.pumpAndSettle();

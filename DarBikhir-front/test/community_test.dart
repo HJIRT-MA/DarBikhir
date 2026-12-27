@@ -32,6 +32,7 @@ Future<void> _openApp(
       moderationRepository: moderation ?? FakeModerationRepository(),
       dealRepository: FakeDealRepository(),
       notificationRepository: FakeNotificationRepository(),
+      proRepository: FakeProRepository(),
     ),
   );
   await tester.pumpAndSettle();

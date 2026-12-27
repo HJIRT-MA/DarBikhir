@@ -21,6 +21,7 @@ Future<AuthController> _pumpApp(
       moderationRepository: FakeModerationRepository(),
       dealRepository: FakeDealRepository(),
       notificationRepository: FakeNotificationRepository(),
+      proRepository: FakeProRepository(),
     ),
   );
   await tester.pumpAndSettle();

@@ -28,6 +28,12 @@ import '../features/moderation/presentation/moderation_screen.dart';
 import '../features/notifications/data/notification_repository.dart';
 import '../features/notifications/presentation/notification_controllers.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
+import '../features/pro/data/pro_repository.dart';
+import '../features/pro/presentation/pro_screen.dart';
+import '../features/pro/presentation/professional_profile_screen.dart';
+import '../features/pro/presentation/semsar_application_screen.dart';
+import '../features/pro/presentation/semsar_page_screen.dart';
+import '../features/pro/presentation/verifications_screen.dart';
 import '../features/splash/splash_screen.dart';
 import 'app_shell.dart';
 
@@ -48,6 +54,10 @@ class AppRoutes {
   static const moderation = '/moderation';
   static const messages = '/messages';
   static const notifications = '/notifications';
+  static const semsarApplication = '/semsar-application';
+  static const verifications = '/admin/verifications';
+  static const pro = '/pro';
+  static const proProfile = '/pro/profile';
 
   static String listing(String id) => '/listings/$id';
 
@@ -62,11 +72,19 @@ class AppRoutes {
   static String editPost(String id) => '/posts/$id/edit';
 
   static String conversation(String id) => '$messages/$id';
+
+  static String semsar(String userId) => '/semsars/$userId';
 }
 
 bool _isPublisherRoute(String location) =>
     location == AppRoutes.myListings ||
     location.startsWith('${AppRoutes.myListings}/');
+
+bool _isProRoute(String location) =>
+    location == AppRoutes.pro || location.startsWith('${AppRoutes.pro}/');
+
+bool _isAdminRoute(String location) =>
+    location == AppRoutes.moderation || location == AppRoutes.verifications;
 
 bool _isPostFormRoute(String location) =>
     (location.startsWith('${AppRoutes.community}/') &&
@@ -77,12 +95,14 @@ bool _isProtectedRoute(String location) =>
     location == AppRoutes.profile ||
     location == AppRoutes.publicProfile ||
     location == AppRoutes.session ||
-    location == AppRoutes.moderation ||
     location == AppRoutes.notifications ||
+    location == AppRoutes.semsarApplication ||
     location == AppRoutes.messages ||
     location.startsWith('${AppRoutes.messages}/') ||
     _isPostFormRoute(location) ||
-    _isPublisherRoute(location);
+    _isPublisherRoute(location) ||
+    _isProRoute(location) ||
+    _isAdminRoute(location);
 
 bool _isPublicAuthRoute(String location) =>
     location == AppRoutes.splash ||
@@ -96,6 +116,7 @@ GoRouter createAppRouter({
   required ModerationRepository moderationRepository,
   required DealRepository dealRepository,
   required NotificationRepository notificationRepository,
+  required ProRepository proRepository,
   required ExploreController exploreController,
   required UnreadCountController unreadController,
 }) {
@@ -119,8 +140,10 @@ GoRouter createAppRouter({
             !authState.profile!.canPublishListings) {
           return AppRoutes.profile;
         }
-        if (location == AppRoutes.moderation &&
-            !authState.profile!.canModerate) {
+        if (_isAdminRoute(location) && !authState.profile!.canModerate) {
+          return AppRoutes.profile;
+        }
+        if (_isProRoute(location) && !authState.profile!.isSemsar) {
           return AppRoutes.profile;
         }
         return null;
@@ -278,6 +301,39 @@ GoRouter createAppRouter({
         builder: (context, state) => NotificationsScreen(
           repository: notificationRepository,
           unreadController: unreadController,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.semsarApplication,
+        builder: (context, state) => SemsarApplicationScreen(
+          repository: proRepository,
+          authController: authController,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.verifications,
+        builder: (context, state) =>
+            VerificationsScreen(repository: proRepository),
+      ),
+      GoRoute(
+        path: AppRoutes.pro,
+        builder: (context, state) => ProScreen(
+          repository: proRepository,
+          listingRepository: listingRepository,
+          dealRepository: dealRepository,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.proProfile,
+        builder: (context, state) =>
+            ProfessionalProfileScreen(repository: proRepository),
+      ),
+      GoRoute(
+        path: '/semsars/:id',
+        builder: (context, state) => SemsarPageScreen(
+          key: ValueKey(state.pathParameters['id']),
+          userId: state.pathParameters['id']!,
+          repository: proRepository,
         ),
       ),
     ],

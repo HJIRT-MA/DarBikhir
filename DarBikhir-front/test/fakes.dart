@@ -18,6 +18,10 @@ import 'package:darbikhir_front/features/moderation/models/hidden_content.dart';
 import 'package:darbikhir_front/features/moderation/models/report.dart';
 import 'package:darbikhir_front/features/notifications/data/notification_repository.dart';
 import 'package:darbikhir_front/features/notifications/models/app_notification.dart';
+import 'package:darbikhir_front/features/pro/data/pro_repository.dart';
+import 'package:darbikhir_front/features/pro/models/prospect.dart';
+import 'package:darbikhir_front/features/pro/models/semsar_application.dart';
+import 'package:darbikhir_front/features/pro/models/semsar_page.dart';
 import 'package:darbikhir_front/shared/paging/result_page.dart';
 
 UserProfile testProfile({List<String> roles = const ['USER']}) => UserProfile(
@@ -37,11 +41,13 @@ Listing testListing({
   List<ListingImage> images = const [],
   bool isHidden = false,
   String? hiddenReason,
+  bool isOwnerVerified = false,
 }) =>
     Listing(
       id: id,
       ownerId: ownerId,
       ownerName: 'Salma Idrissi',
+      isOwnerVerified: isOwnerVerified,
       title: title,
       description: 'Proche du tramway et des commerces.',
       city: 'Casablanca',
@@ -132,6 +138,9 @@ class FakeAuthRepository extends AuthRepository {
 
   @override
   Future<UserProfile?> restoreSession() async => profile;
+
+  @override
+  Future<UserProfile> fetchCurrentUser() async => profile!;
 
   @override
   Future<UserProfile> updateProfile({
@@ -805,5 +814,254 @@ class FakeNotificationRepository implements NotificationRepository {
     for (final notification in [...notifications]) {
       await markRead(notification.id);
     }
+  }
+}
+
+SemsarApplication testApplication(
+  ApplicationStatus status, {
+  List<DocumentKind> documents = DocumentKind.values,
+  String contentType = 'image/jpeg',
+  String? reason,
+}) =>
+    SemsarApplication(
+      id: 'application-1',
+      status: status,
+      proofType: ProofType.tradeRegister,
+      reason: reason,
+      submittedAt: DateTime(2027, 3, 1),
+      decidedAt: DateTime(2027, 3, 2),
+      documentsDeletedAt: DateTime(2027, 4, 1),
+      documents: [
+        for (final kind in documents)
+          ApplicationDocument(
+            id: kind.code,
+            kind: kind,
+            contentType: contentType,
+            isAvailable: true,
+          ),
+      ],
+    );
+
+/// Keeps one application and the prospects in memory, and records the changes.
+class FakeProRepository implements ProRepository {
+  FakeProRepository({this.application, List<Prospect> prospects = const []})
+      : prospects = [...prospects];
+
+  SemsarApplication? application;
+  final List<Prospect> prospects;
+  final List<String> actions = [];
+  AppException? nextError;
+  ProspectDraft? lastDraft;
+  String? presentation;
+  bool isPublished = true;
+
+  void _act(String action) {
+    final error = nextError;
+    nextError = null;
+    if (error != null) throw error;
+    actions.add(action);
+  }
+
+  static ResultPage<T> _page<T>(List<T> items) =>
+      ResultPage(items: items, page: 0, total: items.length, isLast: true);
+
+  @override
+  Future<MyApplication> fetchMyApplication() async => MyApplication(
+        application: application,
+        canApply: application == null ||
+            application!.status == ApplicationStatus.refused ||
+            application!.status == ApplicationStatus.revoked,
+        retentionDays: 30,
+      );
+
+  @override
+  Future<void> startApplication() async {
+    _act('start');
+    application = testApplication(ApplicationStatus.draft, documents: []);
+  }
+
+  @override
+  Future<void> addDocument(
+    String applicationId,
+    DocumentKind kind,
+    Uint8List bytes,
+    String filename,
+  ) async {
+    _act('document:${kind.code}');
+    application = testApplication(
+      ApplicationStatus.draft,
+      documents: [
+        for (final document in application!.documents) document.kind,
+        kind,
+      ],
+    );
+  }
+
+  @override
+  Future<Uint8List> readOwnDocument(
+    String applicationId,
+    String documentId,
+  ) async {
+    _act('read:$documentId');
+    return transparentPng;
+  }
+
+  @override
+  Future<void> submitApplication(
+    String applicationId,
+    ProofType proofType,
+  ) async {
+    _act('submit:${proofType.code}');
+    application = testApplication(ApplicationStatus.pending);
+  }
+
+  @override
+  Future<void> deleteApplication(String applicationId) async {
+    _act('delete');
+    application = null;
+  }
+
+  @override
+  Future<ResultPage<ReviewedApplication>> fetchApplications(
+    ApplicationStatus status, {
+    int page = 0,
+  }) async =>
+      _page([
+        if (application?.status == status)
+          ReviewedApplication(
+            application: application!,
+            applicantName: 'Hicham Alaoui',
+            applicantEmail: 'hicham@darbikhir.ma',
+            isApplicantSuspended: false,
+          ),
+      ]);
+
+  @override
+  Future<Uint8List> readDocumentAsAdmin(
+    String applicationId,
+    String documentId,
+  ) async {
+    _act('admin-read:$documentId');
+    return transparentPng;
+  }
+
+  @override
+  Future<void> approve(String applicationId) async {
+    _act('approve');
+    application = testApplication(ApplicationStatus.approved);
+  }
+
+  @override
+  Future<void> refuse(String applicationId, String reason) async {
+    _act('refuse:$reason');
+    application = testApplication(ApplicationStatus.refused, reason: reason);
+  }
+
+  @override
+  Future<void> revoke(String applicationId, String reason) async {
+    _act('revoke:$reason');
+    application = testApplication(ApplicationStatus.revoked, reason: reason);
+  }
+
+  @override
+  Future<SemsarPage> fetchSemsarPage(String userId) async {
+    if (!isPublished) throw AppException.notFound();
+    return SemsarPage(
+      fullName: 'Salma Idrissi',
+      presentation: presentation,
+      verifiedAt: DateTime(2027, 3, 2),
+      proofType: ProofType.tradeRegister,
+      publishedListings: 4,
+    );
+  }
+
+  @override
+  Future<ProfessionalProfile> fetchMyProfile() async => ProfessionalProfile(
+        userId: 'semsar-1',
+        activityZone: 'Casablanca',
+        presentation: presentation,
+        isPublished: isPublished,
+      );
+
+  @override
+  Future<ProfessionalProfile> updateMyProfile({
+    required String agencyName,
+    required String activityZone,
+    required String presentation,
+  }) {
+    _act('profile:$activityZone');
+    this.presentation = presentation;
+    return fetchMyProfile();
+  }
+
+  @override
+  Future<ProDashboard> fetchDashboard() async => ProDashboard(
+        prospects: {
+          for (final stage in ProspectStage.values)
+            stage: prospects.where((item) => item.stage == stage).length,
+        },
+        publishedListings: 4,
+      );
+
+  @override
+  Future<ResultPage<Prospect>> fetchProspects(
+    ProspectStage stage, {
+    int page = 0,
+  }) async {
+    _act('list:${stage.code}');
+    return _page(prospects.where((item) => item.stage == stage).toList());
+  }
+
+  Prospect _describe(String id, ProspectDraft draft, ProspectStage stage) =>
+      Prospect(
+        id: id,
+        name: draft.name,
+        phone: draft.phone,
+        notes: draft.notes,
+        stage: stage,
+        listingId: draft.listingId,
+        listingTitle: draft.listingId == null ? null : 'Appartement à Maârif',
+        conversationId: draft.conversationId,
+        updatedAt: DateTime(2027, 3, 1),
+      );
+
+  void _replace(String id, Prospect Function(Prospect current) change) {
+    final position = prospects.indexWhere((item) => item.id == id);
+    prospects[position] = change(prospects[position]);
+  }
+
+  @override
+  Future<void> addProspect(ProspectDraft draft) async {
+    _act('add');
+    lastDraft = draft;
+    prospects.add(
+      _describe('prospect-${prospects.length + 1}', draft, ProspectStage.isNew),
+    );
+  }
+
+  @override
+  Future<void> updateProspect(String id, ProspectDraft draft) async {
+    _act('update:$id');
+    lastDraft = draft;
+    _replace(id, (current) => _describe(id, draft, current.stage));
+  }
+
+  @override
+  Future<void> moveProspect(String id, ProspectStage stage) async {
+    _act('move:$id:${stage.code}');
+    _replace(
+      id,
+      (current) => _describe(
+        id,
+        ProspectDraft(name: current.name, listingId: current.listingId),
+        stage,
+      ),
+    );
+  }
+
+  @override
+  Future<void> deleteProspect(String id) async {
+    _act('delete:$id');
+    prospects.removeWhere((item) => item.id == id);
   }
 }

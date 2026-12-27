@@ -73,6 +73,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         AppRoutes.conversation(conversationId),
       AppNotification(:final postId?) => AppRoutes.post(postId),
       AppNotification(:final listingId?) => AppRoutes.listing(listingId),
+      _ when notification.isAboutVerification => AppRoutes.semsarApplication,
       _ => null,
     };
     if (!notification.isRead &&

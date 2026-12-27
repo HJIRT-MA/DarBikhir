@@ -84,6 +84,8 @@ class UserProfile {
   bool get canPublishListings =>
       !isSuspended && (roles.contains('OWNER') || roles.contains('SEMSAR'));
 
+  bool get isSemsar => !isSuspended && roles.contains('SEMSAR');
+
   bool get canModerate => !isSuspended && roles.contains('ADMIN');
 
   bool get isSuspended => status.toUpperCase() == 'SUSPENDED';
