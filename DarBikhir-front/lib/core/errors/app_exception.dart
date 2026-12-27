@@ -2,6 +2,7 @@ enum AppErrorType {
   cancelled,
   unauthorized,
   forbidden,
+  notFound,
   network,
   timeout,
   keycloakUnavailable,
@@ -31,6 +32,11 @@ class AppException implements Exception {
         'Accès refusé. Vous n’avez pas les autorisations nécessaires.',
   ]) =>
       AppException(type: AppErrorType.forbidden, message: message);
+
+  factory AppException.notFound() => const AppException(
+        type: AppErrorType.notFound,
+        message: 'Ce contenu n’existe plus ou n’est plus disponible.',
+      );
 
   factory AppException.network([
     String message =

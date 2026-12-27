@@ -1,0 +1,281 @@
+enum PropertyType {
+  apartment('APARTMENT', 'Appartement'),
+  house('HOUSE', 'Maison'),
+  studio('STUDIO', 'Studio'),
+  room('ROOM', 'Chambre');
+
+  const PropertyType(this.code, this.label);
+  final String code;
+  final String label;
+}
+
+enum RentalType {
+  longTerm('LONG_TERM', 'Longue durée', 'mois'),
+  shortTerm('SHORT_TERM', 'Courte durée', 'nuit'),
+  colocation('COLOCATION', 'Colocation', 'mois');
+
+  const RentalType(this.code, this.label, this.priceUnit);
+  final String code;
+  final String label;
+  final String priceUnit;
+}
+
+enum ListingStatus {
+  draft('DRAFT', 'Brouillon'),
+  published('PUBLISHED', 'Publiée'),
+  archived('ARCHIVED', 'Archivée');
+
+  const ListingStatus(this.code, this.label);
+  final String code;
+  final String label;
+}
+
+enum ListingFeature {
+  wifi('WIFI', 'Wi-Fi'),
+  parking('PARKING', 'Parking'),
+  elevator('ELEVATOR', 'Ascenseur'),
+  airConditioning('AIR_CONDITIONING', 'Climatisation'),
+  heating('HEATING', 'Chauffage'),
+  balcony('BALCONY', 'Balcon'),
+  equippedKitchen('EQUIPPED_KITCHEN', 'Cuisine équipée'),
+  washingMachine('WASHING_MACHINE', 'Machine à laver'),
+  security('SECURITY', 'Résidence sécurisée'),
+  accessible('ACCESSIBLE', 'Accessible PMR'),
+  nearTransport('NEAR_TRANSPORT', 'Proche des transports'),
+  petsAllowed('PETS_ALLOWED', 'Animaux acceptés'),
+  nonSmoking('NON_SMOKING', 'Non-fumeur'),
+  quiet('QUIET', 'Environnement calme');
+
+  const ListingFeature(this.code, this.label);
+  final String code;
+  final String label;
+}
+
+class ListingImage {
+  const ListingImage({required this.id, required this.url});
+
+  factory ListingImage.fromJson(Map<String, dynamic> json) => ListingImage(
+        id: json['id'].toString(),
+        url: json['url'].toString(),
+      );
+
+  final String id;
+
+  /// Path on the API server, for example `/api/v1/listings/…/images/…`.
+  final String url;
+}
+
+class Listing {
+  const Listing({
+    required this.id,
+    required this.ownerId,
+    required this.ownerName,
+    required this.title,
+    required this.description,
+    required this.city,
+    required this.district,
+    this.address,
+    required this.price,
+    required this.propertyType,
+    required this.rentalType,
+    required this.bedrooms,
+    required this.bathrooms,
+    required this.area,
+    required this.furnished,
+    this.availableFrom,
+    this.features = const {},
+    required this.status,
+    this.images = const [],
+    this.isFavorite = false,
+  });
+
+  factory Listing.fromJson(Map<String, dynamic> json) {
+    final featureCodes = (json['features'] as List? ?? const []).toSet();
+    return Listing(
+      id: json['id'].toString(),
+      ownerId: json['ownerId'].toString(),
+      ownerName: json['ownerName']?.toString() ?? '',
+      title: json['title'].toString(),
+      description: json['description'].toString(),
+      city: json['city'].toString(),
+      district: json['district'].toString(),
+      address: json['address']?.toString(),
+      price: (json['price'] as num).toDouble(),
+      propertyType: PropertyType.values
+          .firstWhere((type) => type.code == json['propertyType']),
+      rentalType: RentalType.values
+          .firstWhere((type) => type.code == json['rentalType']),
+      bedrooms: (json['bedrooms'] as num).toInt(),
+      bathrooms: (json['bathrooms'] as num).toInt(),
+      area: (json['area'] as num).toInt(),
+      furnished: json['furnished'] == true,
+      availableFrom: DateTime.tryParse(json['availableFrom']?.toString() ?? ''),
+      features: ListingFeature.values
+          .where((feature) => featureCodes.contains(feature.code))
+          .toSet(),
+      status: ListingStatus.values
+          .firstWhere((status) => status.code == json['status']),
+      images: (json['images'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ListingImage.fromJson)
+          .toList(growable: false),
+      isFavorite: json['favorite'] == true,
+    );
+  }
+
+  final String id;
+  final String ownerId;
+  final String ownerName;
+  final String title;
+  final String description;
+  final String city;
+  final String district;
+
+  /// Only sent by the server to the owner of the listing.
+  final String? address;
+  final double price;
+  final PropertyType propertyType;
+  final RentalType rentalType;
+  final int bedrooms;
+  final int bathrooms;
+  final int area;
+  final bool furnished;
+  final DateTime? availableFrom;
+  final Set<ListingFeature> features;
+  final ListingStatus status;
+  final List<ListingImage> images;
+  final bool isFavorite;
+
+  bool get isPublished => status == ListingStatus.published;
+
+  String get location => '$district, $city';
+
+  String get priceLabel => '${formatPrice(price)} / ${rentalType.priceUnit}';
+
+  String get availabilityLabel {
+    final date = availableFrom;
+    if (date == null || !date.isAfter(DateTime.now())) {
+      return 'Disponible immédiatement';
+    }
+    return 'Disponible à partir du ${formatDate(date)}';
+  }
+
+  Listing withFavorite(bool value) => Listing(
+        id: id,
+        ownerId: ownerId,
+        ownerName: ownerName,
+        title: title,
+        description: description,
+        city: city,
+        district: district,
+        address: address,
+        price: price,
+        propertyType: propertyType,
+        rentalType: rentalType,
+        bedrooms: bedrooms,
+        bathrooms: bathrooms,
+        area: area,
+        furnished: furnished,
+        availableFrom: availableFrom,
+        features: features,
+        status: status,
+        images: images,
+        isFavorite: value,
+      );
+}
+
+class ListingPage {
+  const ListingPage({
+    required this.listings,
+    required this.page,
+    required this.total,
+    required this.isLast,
+  });
+
+  factory ListingPage.fromJson(Map<String, dynamic> json) => ListingPage(
+        listings: (json['content'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(Listing.fromJson)
+            .toList(growable: false),
+        page: (json['page'] as num).toInt(),
+        total: (json['totalElements'] as num).toInt(),
+        isLast: json['last'] == true,
+      );
+
+  final List<Listing> listings;
+  final int page;
+  final int total;
+  final bool isLast;
+}
+
+/// What the owner types in the form; the status and the photos are managed separately.
+class ListingDraft {
+  const ListingDraft({
+    required this.title,
+    required this.description,
+    required this.city,
+    required this.district,
+    required this.address,
+    required this.price,
+    required this.propertyType,
+    required this.rentalType,
+    required this.bedrooms,
+    required this.bathrooms,
+    required this.area,
+    required this.furnished,
+    required this.availableFrom,
+    required this.features,
+  });
+
+  final String title;
+  final String description;
+  final String city;
+  final String district;
+  final String address;
+  final double price;
+  final PropertyType propertyType;
+  final RentalType rentalType;
+  final int bedrooms;
+  final int bathrooms;
+  final int area;
+  final bool furnished;
+  final DateTime? availableFrom;
+  final Set<ListingFeature> features;
+
+  Map<String, dynamic> toJson() => {
+        'title': title.trim(),
+        'description': description.trim(),
+        'city': city.trim(),
+        'district': district.trim(),
+        'address': address.trim(),
+        'price': price,
+        'propertyType': propertyType.code,
+        'rentalType': rentalType.code,
+        'bedrooms': bedrooms,
+        'bathrooms': bathrooms,
+        'area': area,
+        'furnished': furnished,
+        'availableFrom':
+            availableFrom == null ? null : toIsoDate(availableFrom!),
+        'features': features.map((feature) => feature.code).toList(),
+      };
+}
+
+/// `4500.0` becomes `4 500 DH`, with non-breaking spaces.
+String formatPrice(double price) {
+  final hasCents = price != price.roundToDouble();
+  final parts = price.toStringAsFixed(hasCents ? 2 : 0).split('.');
+  final whole = parts.first.replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+$)'),
+    (_) => '\u00A0',
+  );
+  return '$whole${hasCents ? ',${parts.last}' : ''}\u00A0DH';
+}
+
+String formatDate(DateTime date) =>
+    '${_twoDigits(date.day)}/${_twoDigits(date.month)}/${date.year}';
+
+String toIsoDate(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-${_twoDigits(date.month)}-${_twoDigits(date.day)}';
+
+String _twoDigits(int value) => value.toString().padLeft(2, '0');

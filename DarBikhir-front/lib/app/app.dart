@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/config/app_config.dart';
@@ -7,16 +8,24 @@ import '../core/storage/secure_token_storage.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/auth_service_factory.dart';
 import '../features/auth/presentation/auth_controller.dart';
+import '../features/listings/data/listing_repository.dart';
+import '../features/listings/presentation/listing_list_controller.dart';
 import 'router.dart';
 import 'theme.dart';
 
 class DarBikhirApp extends StatefulWidget {
+  /// Tests inject both dependencies; the real app builds them from its configuration.
   const DarBikhirApp({
     super.key,
     this.authController,
-  });
+    this.listingRepository,
+  }) : assert(
+          (authController == null) == (listingRepository == null),
+          'Provide both dependencies or none',
+        );
 
   final AuthController? authController;
+  final ListingRepository? listingRepository;
 
   @override
   State<DarBikhirApp> createState() => _DarBikhirAppState();
@@ -24,25 +33,35 @@ class DarBikhirApp extends StatefulWidget {
 
 class _DarBikhirAppState extends State<DarBikhirApp> {
   late final AuthController _authController;
+  late final ListingRepository _listingRepository;
+  late final ExploreController _exploreController;
   late final GoRouter _router;
   bool _ownsController = false;
+  String? _signedInUserId;
 
   @override
   void initState() {
     super.initState();
     if (widget.authController != null) {
       _authController = widget.authController!;
+      _listingRepository = widget.listingRepository!;
     } else {
       _ownsController = true;
-      _authController = _buildDefaultController();
+      _buildDefaultDependencies();
     }
-    _router = createAppRouter(_authController);
+    _exploreController = ExploreController(repository: _listingRepository);
+    _router = createAppRouter(
+      authController: _authController,
+      listingRepository: _listingRepository,
+      exploreController: _exploreController,
+    );
+    _authController.addListener(_onAuthChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _authController.initialize();
     });
   }
 
-  AuthController _buildDefaultController() {
+  void _buildDefaultDependencies() {
     final config = AppConfig.fromEnvironment()..validate();
     final tokenStorage = SecureTokenStorage();
     final authService = createAuthService(config);
@@ -58,12 +77,23 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       tokenStorage: tokenStorage,
       onRefreshToken: repository.refreshSession,
     );
-    return AuthController(repository: repository);
+    _authController = AuthController(repository: repository);
+    _listingRepository = ListingRepository(apiClient: apiClient);
+  }
+
+  void _onAuthChanged() {
+    final userId = _authController.state.profile?.id;
+    if (userId != _signedInUserId) {
+      _signedInUserId = userId;
+      _exploreController.onSessionChanged();
+    }
   }
 
   @override
   void dispose() {
+    _authController.removeListener(_onAuthChanged);
     _router.dispose();
+    _exploreController.dispose();
     if (_ownsController) {
       _authController.dispose();
     }
@@ -76,6 +106,9 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       title: 'DarBikhir',
       debugShowCheckedModeBanner: false,
       theme: DarBikhirTheme.light(),
+      locale: const Locale('fr'),
+      supportedLocales: const [Locale('fr')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
     );
   }

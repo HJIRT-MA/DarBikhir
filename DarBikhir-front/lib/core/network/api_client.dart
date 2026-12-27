@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../config/app_config.dart';
@@ -72,6 +74,11 @@ class ApiClient {
           final retryOptions = err.requestOptions;
           retryOptions.extra[_retriedKey] = true;
           retryOptions.headers['Authorization'] = 'Bearer $refreshedAccessToken';
+          final data = retryOptions.data;
+          if (data is FormData) {
+            // The body of an upload can be read only once.
+            retryOptions.data = data.clone();
+          }
           try {
             final response = await _dio.fetch<dynamic>(retryOptions);
             handler.resolve(response);
@@ -108,9 +115,75 @@ class ApiClient {
         requestUri.port == origin.port;
   }
 
-  Future<Map<String, dynamic>> getJson(String path) async {
+  String absoluteUrl(String path) {
+    final base = _config.apiBaseUrl;
+    return base.endsWith('/')
+        ? '${base.substring(0, base.length - 1)}$path'
+        : '$base$path';
+  }
+
+  Future<Map<String, dynamic>> getJson(
+    String path, {
+    Map<String, dynamic>? query,
+  }) async {
     try {
-      final response = await _dio.get<Map<String, dynamic>>(path);
+      final response = await _dio.get<Map<String, dynamic>>(
+        path,
+        queryParameters: query,
+      );
+      return _requireJsonBody(response);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  Future<Uint8List> getBytes(String path) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        path,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(response.data ?? const []);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> deleteJson(String path) async {
+    try {
+      final response = await _dio.delete<Map<String, dynamic>>(path);
+      return _requireJsonBody(response);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  /// For endpoints that answer `204 No Content`.
+  Future<void> sendWithoutBody(String method, String path) async {
+    try {
+      await _dio.request<void>(path, options: Options(method: method));
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> uploadFile(
+    String path,
+    Uint8List bytes,
+    String filename,
+  ) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        path,
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(bytes, filename: filename),
+        }),
+        options: Options(
+          contentType: Headers.multipartFormDataContentType,
+          sendTimeout: const Duration(minutes: 1),
+          receiveTimeout: const Duration(seconds: 30),
+        ),
+      );
       return _requireJsonBody(response);
     } on DioException catch (e) {
       throw _mapDioException(e);
@@ -169,8 +242,15 @@ class ApiClient {
       }
       return AppException.forbidden();
     }
+    if (status == 404) {
+      return AppException.notFound();
+    }
     if (status == 400 || status == 422) {
-      final serverMessage = _extractErrorMessage(e.response?.data);
+      final data = e.response?.data;
+      if (data is Map && data['error'] == 'FILE_TOO_LARGE') {
+        return AppException.unknown('Le fichier dépasse la taille maximale de 5 Mo.');
+      }
+      final serverMessage = _extractErrorMessage(data);
       return AppException.unknown(
         serverMessage ?? 'Les données saisies sont invalides.',
       );
