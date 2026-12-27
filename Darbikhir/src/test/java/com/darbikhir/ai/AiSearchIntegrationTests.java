@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
@@ -181,6 +182,51 @@ class AiSearchIntegrationTests {
                 .andExpect(jsonPath("$.criteria.city").value("Rabat"))
                 .andExpect(jsonPath("$.criteria.propertyType").value("STUDIO"))
                 .andExpect(jsonPath("$.results.content", hasSize(1)));
+    }
+
+    @Test
+    void wordsThatMatchNoListingAreIgnoredAndReturned() throws Exception {
+        ask("Appartement avec salon à Casablanca Maarif et piscine")
+                .andExpect(jsonPath("$.criteria.q").value("maarif"))
+                .andExpect(jsonPath("$.ignoredWords", contains("salon", "piscine")))
+                .andExpect(jsonPath("$.results.content", hasSize(1)))
+                .andExpect(jsonPath("$.results.content[0].title").value("Superbe appartement Maarif"));
+        ask("Studio avec piscine à Rabat")
+                .andExpect(jsonPath("$.criteria.q").doesNotExist())
+                .andExpect(jsonPath("$.ignoredWords", contains("piscine")))
+                .andExpect(jsonPath("$.results.content", hasSize(1)));
+    }
+
+    @Test
+    void wordsAreKeptWhenIgnoringThemWouldNotHelp() throws Exception {
+        ask("Appartement à Casablanca Maarif")
+                .andExpect(jsonPath("$.criteria.q").value("maarif"))
+                .andExpect(jsonPath("$.ignoredWords", hasSize(0)));
+        // Nothing else was understood: showing every listing would be misleading.
+        ask("piscine")
+                .andExpect(jsonPath("$.criteria.q").value("piscine"))
+                .andExpect(jsonPath("$.ignoredWords", hasSize(0)))
+                .andExpect(jsonPath("$.results.content", hasSize(0)));
+        // No listing in this city: the word is not the reason.
+        ask("Appartement avec piscine à Ifrane")
+                .andExpect(jsonPath("$.criteria.q").value("piscine"))
+                .andExpect(jsonPath("$.ignoredWords", hasSize(0)));
+        // Words found only in a draft or a hidden listing count as unknown.
+        ask("Appartement secret masquee à Casablanca")
+                .andExpect(jsonPath("$.ignoredWords", contains("secret", "masquee")))
+                .andExpect(jsonPath("$.results.content", hasSize(2)));
+    }
+
+    /** A new member each time, so that the hourly limit is not reached. */
+    private ResultActions ask(String sentence) throws Exception {
+        String id = "kc-ai-" + UUID.randomUUID();
+        String token = "Bearer " + TestJwtSupport.createToken(
+                id, id + "@darbikhir.ma", "Nadia Bennani", List.of("USER"));
+        return mockMvc.perform(post(AI_SEARCH)
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"" + sentence + "\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test

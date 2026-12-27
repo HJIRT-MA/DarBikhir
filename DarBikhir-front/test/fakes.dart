@@ -1074,6 +1074,7 @@ class FakeAiRepository implements AiRepository {
     AiCriteria? criteria,
     this.engine = AiEngine.ruleBased,
     this.fallbackUsed = false,
+    this.ignoredWords = const [],
   })  : listings = listings ?? [testListing()],
         criteria = criteria ??
             const AiCriteria(
@@ -1088,6 +1089,7 @@ class FakeAiRepository implements AiRepository {
   final AiCriteria criteria;
   final AiEngine engine;
   final bool fallbackUsed;
+  final List<String> ignoredWords;
   final List<String> queries = [];
   AiCriteria? lastCriteriaSearch;
   Object? error;
@@ -1103,6 +1105,7 @@ class FakeAiRepository implements AiRepository {
       criteria: criteria,
       engine: engine,
       fallbackUsed: fallbackUsed,
+      ignoredWords: ignoredWords,
       results: ListingPage(
         listings: listings,
         page: page,

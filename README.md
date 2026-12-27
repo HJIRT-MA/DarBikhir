@@ -324,7 +324,7 @@ Documents are PDF, JPEG or PNG files of 5 MB at most, stored apart from the phot
 
 | Method | Path | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/ai/search` | `ACTIVE` user | Parses French, Darija or English queries into validated J2 search criteria (`LLM` or `RULE_BASED` fallback), returns understood filters (`criteria`) and matching published listings |
+| `POST` | `/api/v1/ai/search` | `ACTIVE` user | Parses French, Darija or English queries into validated J2 search criteria (`LLM` or `RULE_BASED` fallback), returns understood filters (`criteria`), the words ignored because no listing matched them (`ignoredWords`) and matching published listings |
 
 Each member is limited to 30 DarAI searches per hour (`429`). User query sentences are never logged, and adversarial instructions inside the query cannot access drafts, hidden listings or other tables. The rules are described in [`docs/design/j6-ai.md`](docs/design/j6-ai.md).
 

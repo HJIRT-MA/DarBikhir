@@ -83,6 +83,7 @@ void main() {
         },
         'engine': 'LLM',
         'fallbackUsed': false,
+        'ignoredWords': ['piscine'],
         'results': {
           'content': [_listingJson],
           'page': 0,
@@ -94,6 +95,7 @@ void main() {
       });
 
       expect(result.engine, AiEngine.llm);
+      expect(result.ignoredWords, ['piscine']);
       expect(result.fallbackUsed, isFalse);
       expect(result.criteria.city, 'Casablanca');
       expect(result.criteria.q, 'maarif');
@@ -279,6 +281,31 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Trop de requêtes'), findsOneWidget);
+    });
+
+    testWidgets('ignored words are shown until the member changes a criterion',
+        (tester) async {
+      final ai = FakeAiRepository(ignoredWords: ['salon', 'piscine']);
+      await _openExplore(tester, profile: testProfile(), ai: ai);
+      await tester.tap(find.text('Recherche DarAI'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Appartement avec salon');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rechercher avec DarAI'));
+      await tester.pumpAndSettle();
+
+      final notice = find.textContaining('salon, piscine');
+      await tester.scrollUntilVisible(
+        notice,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(notice, findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.close_rounded).first);
+      await tester.pumpAndSettle();
+      expect(ai.lastCriteriaSearch, isNotNull);
+      expect(notice, findsNothing);
     });
 
     testWidgets('Modifier sheet preserves Non meuble filter when applied',

@@ -25,6 +25,7 @@ flowchart LR
 | Isolation DB | `AiSearchService.search` n'ouvre aucune transaction pendant l'appel HTTP ; seules la vérification du compte et la recherche J2 touchent la base |
 | Visibilité | Seule la recherche J2 (`PUBLISHED`, non masquée, propriétaire `ACTIVE`) est exécutée |
 | Négations et dates | Les tournures négatives (`sans parking`, `pas de wifi`, `loin de la gare`) excluent l'équipement correspondant ; les prix séparés (`.`, `,`) et dates (`pour septembre`, `le 1er mars`) sont extraits |
+| Mots sans résultat | La recherche J2 exige que chaque mot-clé figure dans le titre, la ville ou le quartier. Si rien ne correspond, seuls les mots qui donnent encore une annonce sont gardés (8 essais au plus) ; les autres sont renvoyés dans `ignoredWords` et affichés. Si la phrase ne contient aucun autre critère, ou si les autres critères ne donnent rien non plus, rien n'est ignoré |
 | Injection de prompt | La phrase utilisateur est isolée comme donnée brute (`<user_query>...</user_query>`) ; les instructions ou mots-clés SQL sont ignorés et chaque champ produit passe la Bean Validation de `ListingSearchRequest` |
 | Mode secours | `HttpLlmClient` applique une deadline globale (en-têtes + corps) ; en cas d'échec ou de réponse invalide, `RuleBasedQueryParser` prend le relais (`fallbackUsed = true`) et un avertissement sans phrase ni clé est journalisé (`AI_LLM_FALLBACK`) |
 | Confidentialité | La phrase saisie par l'utilisateur n'est jamais écrite dans les journaux applicatifs ; seul l'événement `SECURITY_AUDIT event=AI_SEARCH` (moteur utilisé et repli) est journalisé |
@@ -34,7 +35,7 @@ flowchart LR
 
 | Méthode | Route | Accès | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/ai/search` | Membre `ACTIVE` | Retourne `criteria` (filtres compris), `engine` (`LLM` ou `RULE_BASED`), `fallbackUsed` et `results` (page J2) |
+| `POST` | `/api/v1/ai/search` | Membre `ACTIVE` | Retourne `criteria` (filtres compris), `engine` (`LLM` ou `RULE_BASED`), `fallbackUsed`, `ignoredWords` (mots ignorés) et `results` (page J2) |
 
 ## Écran Flutter
 

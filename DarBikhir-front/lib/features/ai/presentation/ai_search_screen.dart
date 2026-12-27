@@ -158,6 +158,7 @@ class _AiSearchScreenState extends State<AiSearchScreen> {
                         criteria: criteria,
                         engine: _controller.engine,
                         fallbackUsed: _controller.fallbackUsed,
+                        ignoredWords: _controller.ignoredWords,
                         onUpdate: _controller.updateCriteria,
                         onEditSheet: () => _openFilterSheet(criteria),
                       ),
@@ -233,6 +234,7 @@ class _UnderstoodCriteriaCard extends StatelessWidget {
     required this.criteria,
     required this.engine,
     required this.fallbackUsed,
+    required this.ignoredWords,
     required this.onUpdate,
     required this.onEditSheet,
   });
@@ -240,6 +242,7 @@ class _UnderstoodCriteriaCard extends StatelessWidget {
   final AiCriteria criteria;
   final AiEngine? engine;
   final bool fallbackUsed;
+  final List<String> ignoredWords;
   final Future<void> Function(AiCriteria) onUpdate;
   final VoidCallback onEditSheet;
 
@@ -301,6 +304,14 @@ class _UnderstoodCriteriaCard extends StatelessWidget {
                     ),
                 ],
               ),
+            if (ignoredWords.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Ignoré, car aucune annonce ne correspond : '
+                '${ignoredWords.join(', ')}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
           ],
         ),
       ),

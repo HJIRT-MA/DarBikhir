@@ -180,6 +180,7 @@ class AiSearchResult {
     required this.criteria,
     required this.engine,
     required this.fallbackUsed,
+    this.ignoredWords = const [],
     required this.results,
   });
 
@@ -187,11 +188,17 @@ class AiSearchResult {
         criteria: AiCriteria.fromJson(json['criteria'] as Map<String, dynamic>),
         engine: AiEngine.fromCode(json['engine']),
         fallbackUsed: json['fallbackUsed'] == true,
+        ignoredWords: (json['ignoredWords'] as List? ?? const [])
+            .whereType<String>()
+            .toList(growable: false),
         results: ListingPage.fromJson(json['results'] as Map<String, dynamic>),
       );
 
   final AiCriteria criteria;
   final AiEngine engine;
   final bool fallbackUsed;
+
+  /// Words that matched no listing, so the search was done without them.
+  final List<String> ignoredWords;
   final ListingPage results;
 }

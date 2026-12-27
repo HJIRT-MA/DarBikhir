@@ -15,6 +15,7 @@ class AiSearchController extends ChangeNotifier {
   AiCriteria? _criteria;
   AiEngine? _engine;
   bool _fallbackUsed = false;
+  List<String> _ignoredWords = const [];
   List<Listing> _items = const [];
   int _page = 0;
   int _total = 0;
@@ -28,6 +29,7 @@ class AiSearchController extends ChangeNotifier {
   AiCriteria? get criteria => _criteria;
   AiEngine? get engine => _engine;
   bool get fallbackUsed => _fallbackUsed;
+  List<String> get ignoredWords => _ignoredWords;
   List<Listing> get items => _items;
   int get total => _total;
   bool get hasMore => _hasMore;
@@ -55,6 +57,7 @@ class AiSearchController extends ChangeNotifier {
       _criteria = response.criteria;
       _engine = response.engine;
       _fallbackUsed = response.fallbackUsed;
+      _ignoredWords = response.ignoredWords;
       _items = response.results.items;
       _page = response.results.page;
       _total = response.results.total;
@@ -72,6 +75,7 @@ class AiSearchController extends ChangeNotifier {
   Future<void> updateCriteria(AiCriteria updated) async {
     if (_isLoading) return;
     _criteria = updated;
+    _ignoredWords = const [];
     _isLoading = true;
     _errorMessage = null;
     _notify();

@@ -64,6 +64,11 @@ public class ListingService {
     }
 
     @Transactional(readOnly = true)
+    public boolean hasResults(ListingSearchRequest search) {
+        return listingRepository.count(ListingSpecifications.visibleMatching(search)) > 0;
+    }
+
+    @Transactional(readOnly = true)
     public ListingResponse get(UUID listingId, Jwt jwt) {
         UUID viewerId = userService.viewerId(jwt);
         Listing listing = requireReadable(listingId, viewerId);
