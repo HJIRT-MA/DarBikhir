@@ -1,6 +1,6 @@
 # DarBikhir
 
-Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication, rental listings, community and moderation), implemented as a **Spring Boot modular monolith** acting as an **OAuth2 Resource Server** backed by **Keycloak (OIDC + JWT)** and **PostgreSQL**.
+Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication, rental listings, community and moderation, private negotiation), implemented as a **Spring Boot modular monolith** acting as an **OAuth2 Resource Server** backed by **Keycloak (OIDC + JWT)** and **PostgreSQL**.
 
 ---
 
@@ -9,7 +9,7 @@ Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication, 
 - **Identity Provider**: Keycloak (`darbikhir` realm) handles user registration, login, password reset / account recovery, logout, and JWT issuance.
 - **Flutter Client**: Public OIDC client (`darbikhir-mobile`) authenticating via **Authorization Code Flow + PKCE (S256)** without storing any client secret.
 - **Spring Boot Resource Server**: Validates JWT signatures, issuer (`iss`), expiration (`exp`), not-before (`nbf`), and intended API audience (`aud = darbikhir-api`), maps Keycloak roles into Spring Security authorities, and stores/reconciles business profiles in PostgreSQL.
-- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`, `V6__automatic_hiding.sql`) and Hibernate schema validation (`ddl-auto: validate`).
+- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`, `V6__automatic_hiding.sql`, `V7__conversations.sql`, `V8__offers_and_visits.sql`, `V9__notifications.sql`) and Hibernate schema validation (`ddl-auto: validate`).
 
 ```mermaid
 flowchart LR
@@ -52,8 +52,10 @@ DarBikhir/
         │   │   ├── security/               # SecurityConfig, KeycloakJwtAuthenticationConverter, AudienceValidator, 401/403 handlers
         │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse, photo processing and storage, rate limits
         │   │   ├── community/              # Communities, posts, comments and votes
+        │   │   ├── deal/                   # Conversations, contact blocking, offers and visits
         │   │   ├── listing/                # Listings: search, owner space, photos, favorites
         │   │   ├── moderation/             # Reports and decisions of the administrators
+        │   │   ├── notification/           # Notifications shown in the app
         │   │   └── user/                   # User entity, repository, service, UserController, AdminUserController
         │   └── resources/
         │       ├── application.yml
@@ -63,9 +65,12 @@ DarBikhir/
         │           ├── V3__listings.sql
         │           ├── V4__communities.sql
         │           ├── V5__reports.sql
-        │           └── V6__automatic_hiding.sql
+        │           ├── V6__automatic_hiding.sql
+        │           ├── V7__conversations.sql
+        │           ├── V8__offers_and_visits.sql
+        │           └── V9__notifications.sql
         └── test/
-            ├── java/com/darbikhir/         # Security, account, listing, photo, community and moderation tests
+            ├── java/com/darbikhir/         # Security, account, listing, photo, community, moderation, negotiation and notification tests
             └── resources/application-test.yml
 ```
 
@@ -101,6 +106,7 @@ Key variables (all configurable via environment variables; never commit `.env`):
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:8081` | Allowed dev origins |
 | `STORAGE_ROOT` | `./storage` | Folder of the listing photos (a Docker volume with `--profile full-stack`) |
 | `REPORTS_BEFORE_HIDING` | `50` | Open reports from different members that hide a post automatically; use a small value for a demo |
+| `OFFER_VALIDITY` | `3d` | Time to answer an offer before it expires (`2m` for a demo) |
 
 ---
 
@@ -256,6 +262,28 @@ The rules are described in [`docs/design/j2-listings.md`](docs/design/j2-listing
 | `POST` | `/api/v1/admin/hidden-contents/{type}/{id}/restore` | `ROLE_ADMIN` only | Makes the content visible again and dismisses its open reports; `409` if it is not hidden |
 
 Hidden content answers `404` to everyone except its author. A post with 50 open reports is hidden automatically until an administrator decides. Each member is limited per hour to 5 posts, 30 comments and 10 reports (`429`). The rules are described in [`docs/design/j3-community.md`](docs/design/j3-community.md).
+
+### Conversations, offers and visits
+
+Every route needs an `ACTIVE` account. A conversation answers `404` to everyone except its two participants, administrators included.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/v1/conversations` | Own conversations, latest activity first: `listingId`, `page`, `size` |
+| `POST` | `/api/v1/conversations` | Contacts the owner of a published listing, or writes in the existing conversation |
+| `GET` | `/api/v1/conversations/{id}/thread` | Messages, offers and visits; `after` returns only the messages that follow a number |
+| `GET` / `POST` | `/api/v1/conversations/{id}/messages` | Reads the messages that precede a number (`before`), or sends one |
+| `PUT` | `/api/v1/conversations/{id}/read` | Marks as read up to a number |
+| `PUT` / `DELETE` | `/api/v1/conversations/{id}/block` | Blocks or unblocks the other participant (idempotent) |
+| `POST` | `/api/v1/conversations/{id}/offers` | Proposes an offer; `409` if another one is pending |
+| `POST` | `/api/v1/conversations/{id}/offers/{offerId}/accept`, `/refuse`, `/counter` | Receiver only; `409` if the offer is settled or expired |
+| `POST` | `/api/v1/conversations/{id}/offers/{offerId}/cancel` | Author only: withdraws the offer |
+| `POST` | `/api/v1/conversations/{id}/visits` | Proposes a date within one year |
+| `POST` | `/api/v1/conversations/{id}/visits/{visitId}/confirm`, `/cancel` | The other participant confirms; both can cancel |
+| `GET` | `/api/v1/notifications`, `/api/v1/notifications/unread-count` | Own notifications and unread count |
+| `PUT` | `/api/v1/notifications/{id}/read`, `/api/v1/notifications/read-all` | Marks as read |
+
+**Accepting an offer is not signing a lease.** Each member is limited per hour to 10 new conversations, 200 messages, and 20 offers or visits (`429`). The rules are described in [`docs/design/j4-deal.md`](docs/design/j4-deal.md).
 
 **Suspended accounts** are blocked on every protected route (`403`, `error: ACCOUNT_SUSPENDED`), including admin routes, even if their token is still valid. Only `GET /api/v1/users/me` stays available, so the app can display the status.
 

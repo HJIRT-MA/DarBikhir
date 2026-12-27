@@ -11,7 +11,7 @@ Work through the tasks in order and tick each box in the same commit as the work
 | J1 Authentication | 21 Dec – 3 Jan | Done, tagged `v0.1-j1` |
 | J2 Listings, search, favorites | 4 – 17 Jan | Done, tagged `v0.2-j2` |
 | J3 Community and moderation | 18 – 31 Jan | Done, tagged `v0.3-j3` |
-| J4 Messages, offers, visits, notifications | 1 – 14 Feb | To do |
+| J4 Messages, offers, visits, notifications | 1 – 14 Feb | Built, to be tried in the app |
 | J5 Semsar verification and CRM | 15 – 28 Feb | To do |
 | J6 DarAI, staging, demo | 1 – 14 Mar | To do |
 

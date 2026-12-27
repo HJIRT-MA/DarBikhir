@@ -73,7 +73,7 @@ Toutes les routes demandent un compte actif.
 - **Écritures ordonnées** : chaque écriture verrouille la ligne de la conversation. Deux réponses simultanées à une offre sont traitées l'une après l'autre : la première gagne, la seconde reçoit `409`.
 - **Deuxième protection** : chaque offre et chaque visite porte un numéro de version (`@Version`), et une colonne unique (`pending_key`) interdit deux offres en attente même en cas d'erreur dans le code.
 - **Expiration calculée** : l'état affiché dépend de la date limite. La tâche planifiée ne fait que ranger la base.
-- **Notifications** : elles contiennent un type et des identifiants, et l'application écrit la phrase. Les messages d'une même conversation ne produisent qu'une notification non lue. Ouvrir la conversation la marque comme lue.
+- **Notifications** : elles contiennent un type et des identifiants, et l'application écrit la phrase. Les messages d'une même conversation ne produisent qu'une notification non lue. Ouvrir la conversation la marque comme lue, sauf si quelque chose vient d'arriver que le membre n'a pas encore reçu.
 - **Audit** : blocages et réponses aux offres produisent une ligne `SECURITY_AUDIT`, sans montant ni texte.
 
 ## Écrans Flutter

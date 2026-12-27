@@ -1,0 +1,136 @@
+% ======================================================================
+% DarBikhir - realisation du jalon 4, a copier dans le chapitre 4 (Overleaf)
+% Ce fichier ne se compile pas seul.
+% Captures conseillees : bouton Contacter, liste des messages, conversation
+% avec une contre-offre, confirmation avant acceptation, visite confirmee,
+% conversation bloquee, notifications avec badge.
+% ======================================================================
+
+
+% ----------------------------------------------------------------------
+% Chapitre 4 : nouvelle section, a placer apres celle du jalon 3
+% ----------------------------------------------------------------------
+\section{Réalisation du jalon 4 : DarDeal}
+
+Le quatrième jalon permet à un membre de contacter l'auteur d'une annonce, de négocier un loyer et de fixer une visite sans
+quitter l'application (BF07, BF08, BF09, BF14 et BNF02). Messages, offres et visites apparaissent dans une même
+conversation.
+
+\subsection{Conversations privées}
+
+Il existe une seule conversation par annonce et par demandeur ; une contrainte d'unicité de la base le garantit. Seuls les
+deux participants y ont accès. Toute autre personne, administrateur compris, reçoit une réponse \texttt{404}, qui ne révèle
+pas l'existence de la conversation. Le contenu des messages n'est jamais écrit dans les journaux.
+
+Messages, offres et visites partagent une numérotation propre à chaque conversation. L'ordre d'affichage ne dépend donc pas
+de l'horloge du serveur, et l'application peut demander uniquement ce qui suit le dernier numéro reçu.
+
+Un participant peut bloquer l'autre. Plus aucun message, aucune offre ni aucune visite n'est alors possible, dans les deux
+sens et dans toutes leurs conversations, mais l'historique reste lisible. Refuser une offre ou annuler une visite reste
+permis, car ces actions ne sollicitent pas l'autre membre.
+
+\subsection{Négociation}
+
+Une offre comporte un montant et une date d'entrée facultative. Elle peut être acceptée, refusée, retirée par son auteur ou
+suivie d'une contre-offre. Une contre-offre crée une nouvelle offre liée à la précédente : aucune proposition n'est
+modifiée, et l'historique de la négociation reste complet. Une seule offre peut attendre une réponse dans une conversation.
+
+\begin{itemize}
+  \item seul le destinataire répond à une offre, et seul son auteur peut la retirer ;
+  \item une offre expire après trois jours, et la date limite est contrôlée au moment de la réponse : une offre expirée ne
+  peut pas être acceptée, même si la tâche planifiée qui met la base à jour n'est pas encore passée ;
+  \item accepter une offre n'est pas signer un bail : l'application le rappelle avant chaque acceptation, sur l'offre acceptée
+  et dans la notification.
+\end{itemize}
+
+\subsection{Réponses simultanées}
+
+Deux réponses à la même offre peuvent arriver au même instant, par exemple une acceptation et un retrait. Trois protections
+se complètent :
+
+\begin{itemize}
+  \item la conversation est verrouillée pendant chaque écriture : la première réponse est enregistrée, la seconde reçoit
+  \texttt{409} ;
+  \item chaque offre porte un numéro de version, qui refuse une modification fondée sur un état dépassé ;
+  \item une colonne unique interdit deux offres en attente dans la même conversation.
+\end{itemize}
+
+Des tests envoient quatre réponses en parallèle et vérifient qu'une seule réussit.
+
+\subsection{Visites}
+
+Chaque participant peut proposer une date, à venir et à un an au plus. L'autre participant la confirme, et les deux peuvent
+l'annuler. Pour déplacer une visite, il suffit de l'annuler et de proposer une autre date.
+
+\subsection{Notifications}
+
+Un membre est averti d'un nouveau message, d'une offre, d'une réponse, d'une visite, et du masquage ou du rétablissement de
+son contenu par la modération. La notification contient un type et des références, jamais le texte d'un message.
+Plusieurs messages non lus d'une même conversation ne produisent qu'une seule notification.
+
+Les notifications restent dans l'application. L'envoi de notifications \og push \fg{} demanderait un service externe, écarté
+du MVP. De même, l'application interroge le serveur toutes les 4 secondes dans une conversation ouverte et toutes les
+30 secondes pour le badge, au lieu de maintenir une connexion WebSocket. Ce choix est plus simple à déployer et à tester ;
+il génère en contrepartie des requêtes inutiles, ce qui devrait être revu pour un grand nombre d'utilisateurs.
+
+\subsection{Limitation des abus}
+
+Chaque membre est limité, par heure, à 10 nouvelles conversations, 200 messages et 20 offres ou visites. Lorsqu'un compte est
+suspendu, son nom et ses messages sont masqués pour les autres participants et ses conversations sont fermées. Lorsqu'une
+annonce est masquée par la modération, ses conversations restent lisibles mais ne permettent plus d'écrire.
+
+\subsection{Routes de l'API}
+
+Toutes ces routes demandent un compte actif.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{2.4cm}p{8.4cm}p{3cm}}
+\hline
+\textbf{Méthode} & \textbf{Route} & \textbf{Accès} \\ \hline
+GET, POST & \texttt{/api/v1/conversations} & Compte actif \\
+GET & \texttt{/api/v1/conversations/\{id\}/thread} & Participants \\
+GET, POST & \texttt{/api/v1/conversations/\{id\}/messages} & Participants \\
+PUT & \texttt{/api/v1/conversations/\{id\}/read} & Participants \\
+PUT, DELETE & \texttt{/api/v1/conversations/\{id\}/block} & Participants \\
+POST & \texttt{/api/v1/conversations/\{id\}/offers} & Participants \\
+POST & \texttt{.../offers/\{offerId\}/accept}, \texttt{/refuse}, \texttt{/counter} & Destinataire \\
+POST & \texttt{.../offers/\{offerId\}/cancel} & Auteur de l'offre \\
+POST & \texttt{/api/v1/conversations/\{id\}/visits} & Participants \\
+POST & \texttt{.../visits/\{visitId\}/confirm} & Autre participant \\
+POST & \texttt{.../visits/\{visitId\}/cancel} & Participants \\
+GET & \texttt{/api/v1/notifications} & Compte actif \\
+GET & \texttt{/api/v1/notifications/unread-count} & Compte actif \\
+PUT & \texttt{/api/v1/notifications/\{id\}/read} & Destinataire \\
+PUT & \texttt{/api/v1/notifications/read-all} & Compte actif \\ \hline
+\end{tabular}
+\caption{Routes de l'API des conversations et des notifications}
+\label{tab:routes-deal}
+\end{table}
+
+\subsection{Tests du jalon 4}
+
+La suite automatisée comprend désormais 134 tests pour le backend et 64 pour l'application Flutter, tous réussis. Les tests
+du backend ont été exécutés sur H2 et sur PostgreSQL~16, la base utilisée en production.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{4.2cm}p{9.8cm}}
+\hline
+\textbf{Domaine} & \textbf{Vérifications} \\ \hline
+Confidentialité & Visiteur, autre membre, administrateur et compte suspendu refusés ; texte absent des journaux et des
+notifications \\
+Conversations & Une seule par annonce et demandeur, premiers messages simultanés, messages non lus, annonce archivée ou masquée \\
+Blocage & Refus dans les deux sens, autres annonces comprises ; levée réservée à son auteur \\
+Offres & Droits du destinataire et de l'auteur, contre-offre, offre déjà réglée, expiration avant le passage de la tâche
+planifiée \\
+Simultanéité & Réponses, offres et contre-offres parallèles ; modification fondée sur une version dépassée refusée \\
+Visites & Date passée ou trop lointaine, confirmation, annulation, actions simultanées \\
+Notifications & Destinataire de chaque événement, regroupement des messages, lecture, notifications d'autrui inaccessibles \\
+Flutter & Prise de contact, arrivée automatique des messages, échec d'envoi, négociation, visite, blocage et badge \\ \hline
+\end{tabular}
+\caption{Couverture des tests automatisés du jalon 4}
+\label{tab:tests-deal}
+\end{table}
