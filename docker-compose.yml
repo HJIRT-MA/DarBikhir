@@ -76,7 +76,10 @@ services:
       KEYCLOAK_API_AUDIENCE: ${KEYCLOAK_API_AUDIENCE:-darbikhir-api}
       KEYCLOAK_RESOURCE_CLIENT_ID: ${KEYCLOAK_RESOURCE_CLIENT_ID:-darbikhir-api}
       KEYCLOAK_ENFORCE_AUDIENCE: "true"
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:8081,http://10.0.2.2:8081}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:8081}
+      STORAGE_ROOT: /app/storage
+    volumes:
+      - darbikhir_storage:/app/storage
     ports:
       - "${SERVER_PORT:-8081}:8081"
     healthcheck:
@@ -88,4 +91,5 @@ services:
 
 volumes:
   darbikhir_pg_data:
+  darbikhir_storage:
   darbikhir_kc_data:

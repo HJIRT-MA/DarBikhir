@@ -26,5 +26,7 @@ app:
     audience: darbikhir-api
     resource-client-id: darbikhir-api
     enforce-audience: true
+  storage:
+    local-root: ./target/test-storage
   ai:
     provider: rule-based

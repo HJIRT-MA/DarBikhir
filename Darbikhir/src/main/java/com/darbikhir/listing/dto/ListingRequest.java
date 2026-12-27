@@ -1,17 +1,21 @@
 package com.darbikhir.listing.dto;
 
-import com.darbikhir.listing.entity.ListingStatus;
+import com.darbikhir.listing.entity.ListingFeature;
 import com.darbikhir.listing.entity.PropertyType;
 import com.darbikhir.listing.entity.RentalType;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Set;
 
+/** The status is deliberately absent: it only changes through the publish and archive endpoints. */
 public record ListingRequest(
         @NotBlank(message = "Title is required")
         @Size(min = 5, max = 180, message = "Title must be between 5 and 180 characters")
@@ -34,10 +38,8 @@ public record ListingRequest(
 
         @NotNull(message = "Price is required")
         @DecimalMin(value = "1.00", message = "Price must be at least 1.00")
+        @Digits(integer = 10, fraction = 2, message = "Price must have at most 10 digits and 2 decimals")
         BigDecimal price,
-
-        @Size(max = 8, message = "Currency must not exceed 8 characters")
-        String currency,
 
         @NotNull(message = "Property type is required")
         PropertyType propertyType,
@@ -47,21 +49,24 @@ public record ListingRequest(
 
         @NotNull(message = "Bedrooms count is required")
         @Min(value = 0, message = "Bedrooms cannot be negative")
+        @Max(value = 50, message = "Bedrooms must not exceed 50")
         Integer bedrooms,
 
         @NotNull(message = "Bathrooms count is required")
         @Min(value = 0, message = "Bathrooms cannot be negative")
+        @Max(value = 50, message = "Bathrooms must not exceed 50")
         Integer bathrooms,
 
         @NotNull(message = "Area is required")
-        @Positive(message = "Area must be greater than 0")
-        Double area,
+        @Min(value = 1, message = "Area must be greater than 0")
+        @Max(value = 100000, message = "Area must not exceed 100000")
+        Integer area,
 
         @NotNull(message = "Furnished flag is required")
         Boolean furnished,
 
-        Boolean available,
+        LocalDate availableFrom,
 
-        ListingStatus status
+        Set<@NotNull(message = "Feature must not be null") ListingFeature> features
 ) {
 }

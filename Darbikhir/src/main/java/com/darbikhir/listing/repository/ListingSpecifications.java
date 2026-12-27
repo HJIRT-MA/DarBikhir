@@ -1,62 +1,76 @@
 package com.darbikhir.listing.repository;
 
-import com.darbikhir.listing.dto.ListingSearchFilter;
+import com.darbikhir.common.text.SearchText;
+import com.darbikhir.listing.dto.ListingSearchRequest;
 import com.darbikhir.listing.entity.Listing;
+import com.darbikhir.listing.entity.ListingFeature;
 import com.darbikhir.listing.entity.ListingStatus;
+import com.darbikhir.user.entity.UserStatus;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.util.StringUtils;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.Set;
 
 public final class ListingSpecifications {
+
+    private static final char ESCAPE = '\\';
 
     private ListingSpecifications() {
     }
 
-    public static Specification<Listing> publishedWithFilter(ListingSearchFilter filter) {
+    /** Published listings whose owner is not suspended, narrowed by the criteria that are present. */
+    public static Specification<Listing> visibleMatching(ListingSearchRequest search) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("status"), ListingStatus.PUBLISHED));
+            predicates.add(cb.equal(root.get("owner").get("status"), UserStatus.ACTIVE));
 
-            if (filter == null) {
-                return cb.and(predicates.toArray(Predicate[]::new));
+            for (String word : SearchText.normalize(search.q()).split(" ")) {
+                if (!word.isEmpty()) {
+                    predicates.add(cb.like(root.get("searchText"), "%" + escapeLike(word) + "%", ESCAPE));
+                }
             }
-            if (StringUtils.hasText(filter.city())) {
-                predicates.add(cb.equal(
-                        cb.lower(root.get("city")),
-                        filter.city().trim().toLowerCase(Locale.ROOT)));
+            String city = SearchText.normalize(search.city());
+            if (!city.isEmpty()) {
+                predicates.add(cb.equal(root.get("cityKey"), city));
             }
-            if (StringUtils.hasText(filter.district())) {
-                predicates.add(cb.like(
-                        cb.lower(root.get("district")),
-                        "%" + filter.district().trim().toLowerCase(Locale.ROOT) + "%"));
+            if (search.minPrice() != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("price"), search.minPrice()));
             }
-            if (filter.minPrice() != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("price"), filter.minPrice()));
+            if (search.maxPrice() != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("price"), search.maxPrice()));
             }
-            if (filter.maxPrice() != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("price"), filter.maxPrice()));
+            if (search.propertyType() != null) {
+                predicates.add(cb.equal(root.get("propertyType"), search.propertyType()));
             }
-            if (filter.propertyType() != null) {
-                predicates.add(cb.equal(root.get("propertyType"), filter.propertyType()));
+            if (search.rentalType() != null) {
+                predicates.add(cb.equal(root.get("rentalType"), search.rentalType()));
             }
-            if (filter.rentalType() != null) {
-                predicates.add(cb.equal(root.get("rentalType"), filter.rentalType()));
+            if (search.minBedrooms() != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("bedrooms"), search.minBedrooms()));
             }
-            if (filter.bedrooms() != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("bedrooms"), filter.bedrooms()));
+            if (search.furnished() != null) {
+                predicates.add(cb.equal(root.get("furnished"), search.furnished()));
             }
-            if (filter.furnished() != null) {
-                predicates.add(cb.equal(root.get("furnished"), filter.furnished()));
+            if (search.availableOn() != null) {
+                Expression<LocalDate> availableFrom = root.get("availableFrom");
+                predicates.add(cb.or(
+                        cb.isNull(availableFrom),
+                        cb.lessThanOrEqualTo(availableFrom, search.availableOn())));
             }
-            if (filter.available() != null) {
-                predicates.add(cb.equal(root.get("available"), filter.available()));
+            if (search.features() != null) {
+                Expression<Set<ListingFeature>> features = root.get("features");
+                search.features().forEach(feature -> predicates.add(cb.isMember(feature, features)));
             }
-
             return cb.and(predicates.toArray(Predicate[]::new));
         };
+    }
+
+    private static String escapeLike(String word) {
+        return word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

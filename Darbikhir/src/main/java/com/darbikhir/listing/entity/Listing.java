@@ -1,7 +1,11 @@
 package com.darbikhir.listing.entity;
 
+import com.darbikhir.common.text.SearchText;
 import com.darbikhir.user.entity.User;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -11,12 +15,20 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -40,17 +52,24 @@ public class Listing {
     @Column(name = "city", nullable = false, length = 100)
     private String city;
 
+    /** Normalized city, so that "Fès" and "fes" match. */
+    @Column(name = "city_key", nullable = false, length = 100)
+    private String cityKey;
+
     @Column(name = "district", nullable = false, length = 120)
     private String district;
 
+    /** Exact address, only ever returned to the owner of the listing. */
     @Column(name = "address", length = 255)
     private String address;
 
+    /** Normalized title, city and district, used by the free text search. */
+    @Column(name = "search_text", nullable = false, length = 500)
+    private String searchText;
+
+    /** In MAD: per month, or per night for short-term rentals. */
     @Column(name = "price", nullable = false, precision = 12, scale = 2)
     private BigDecimal price;
-
-    @Column(name = "currency", nullable = false, length = 8)
-    private String currency = "MAD";
 
     @Enumerated(EnumType.STRING)
     @Column(name = "property_type", nullable = false, length = 24)
@@ -61,23 +80,39 @@ public class Listing {
     private RentalType rentalType;
 
     @Column(name = "bedrooms", nullable = false)
-    private Integer bedrooms;
+    private int bedrooms;
 
     @Column(name = "bathrooms", nullable = false)
-    private Integer bathrooms;
+    private int bathrooms;
 
+    /** In square meters. */
     @Column(name = "area", nullable = false)
-    private Double area;
+    private int area;
 
     @Column(name = "furnished", nullable = false)
-    private Boolean furnished = Boolean.FALSE;
+    private boolean furnished;
 
-    @Column(name = "available", nullable = false)
-    private Boolean available = Boolean.TRUE;
+    /** Null when the property is available immediately. */
+    @Column(name = "available_from")
+    private LocalDate availableFrom;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 24)
     private ListingStatus status = ListingStatus.DRAFT;
+
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "listing_features", joinColumns = @JoinColumn(name = "listing_id"))
+    @Column(name = "feature", nullable = false, length = 32)
+    @Enumerated(EnumType.STRING)
+    private Set<ListingFeature> features = new HashSet<>();
+
+    /** The first image is the cover. */
+    @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("createdAt ASC, id ASC")
+    private List<ListingImage> images = new ArrayList<>();
+
+    @Column(name = "published_at")
+    private Instant publishedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -97,23 +132,46 @@ public class Listing {
         Instant now = Instant.now();
         this.createdAt = now;
         this.updatedAt = now;
-        if (this.currency == null) {
-            this.currency = "MAD";
-        }
-        if (this.status == null) {
-            this.status = ListingStatus.DRAFT;
-        }
-        if (this.furnished == null) {
-            this.furnished = Boolean.FALSE;
-        }
-        if (this.available == null) {
-            this.available = Boolean.TRUE;
-        }
+        refreshSearchColumns();
     }
 
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = Instant.now();
+        refreshSearchColumns();
+    }
+
+    private void refreshSearchColumns() {
+        this.cityKey = SearchText.normalize(city);
+        this.searchText = SearchText.normalize(title + " " + city + " " + district);
+    }
+
+    public void publish() {
+        this.status = ListingStatus.PUBLISHED;
+        this.publishedAt = Instant.now();
+    }
+
+    public void archive() {
+        this.status = ListingStatus.ARCHIVED;
+    }
+
+    public boolean isPublished() {
+        return status == ListingStatus.PUBLISHED;
+    }
+
+    public void replaceFeatures(Collection<ListingFeature> newFeatures) {
+        features.retainAll(newFeatures);
+        features.addAll(newFeatures);
+    }
+
+    public ListingImage addImage(String storageKey, String contentType, long sizeBytes) {
+        ListingImage image = new ListingImage(this, storageKey, contentType, sizeBytes);
+        images.add(image);
+        return image;
+    }
+
+    public void removeImage(ListingImage image) {
+        images.remove(image);
     }
 
     public UUID getId() {
@@ -172,14 +230,6 @@ public class Listing {
         this.price = price;
     }
 
-    public String getCurrency() {
-        return currency;
-    }
-
-    public void setCurrency(String currency) {
-        this.currency = currency;
-    }
-
     public PropertyType getPropertyType() {
         return propertyType;
     }
@@ -196,52 +246,60 @@ public class Listing {
         this.rentalType = rentalType;
     }
 
-    public Integer getBedrooms() {
+    public int getBedrooms() {
         return bedrooms;
     }
 
-    public void setBedrooms(Integer bedrooms) {
+    public void setBedrooms(int bedrooms) {
         this.bedrooms = bedrooms;
     }
 
-    public Integer getBathrooms() {
+    public int getBathrooms() {
         return bathrooms;
     }
 
-    public void setBathrooms(Integer bathrooms) {
+    public void setBathrooms(int bathrooms) {
         this.bathrooms = bathrooms;
     }
 
-    public Double getArea() {
+    public int getArea() {
         return area;
     }
 
-    public void setArea(Double area) {
+    public void setArea(int area) {
         this.area = area;
     }
 
-    public Boolean getFurnished() {
+    public boolean isFurnished() {
         return furnished;
     }
 
-    public void setFurnished(Boolean furnished) {
+    public void setFurnished(boolean furnished) {
         this.furnished = furnished;
     }
 
-    public Boolean getAvailable() {
-        return available;
+    public LocalDate getAvailableFrom() {
+        return availableFrom;
     }
 
-    public void setAvailable(Boolean available) {
-        this.available = available;
+    public void setAvailableFrom(LocalDate availableFrom) {
+        this.availableFrom = availableFrom;
     }
 
     public ListingStatus getStatus() {
         return status;
     }
 
-    public void setStatus(ListingStatus status) {
-        this.status = status;
+    public Set<ListingFeature> getFeatures() {
+        return Set.copyOf(features);
+    }
+
+    public List<ListingImage> getImages() {
+        return List.copyOf(images);
+    }
+
+    public Instant getPublishedAt() {
+        return publishedAt;
     }
 
     public Instant getCreatedAt() {

@@ -7,8 +7,14 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpecificationExecutor<Listing> {
@@ -21,5 +27,29 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
     Optional<Listing> findWithOwnerById(UUID id);
 
     @EntityGraph(attributePaths = "owner")
-    Page<Listing> findByOwnerId(UUID ownerId, Pageable pageable);
+    Page<Listing> findByOwnerIdOrderByUpdatedAtDescIdAsc(UUID ownerId, Pageable pageable);
+
+    @Query("""
+            select l from ListingFavorite f join f.listing l join fetch l.owner o
+            where f.userId = :userId
+              and l.status = com.darbikhir.listing.entity.ListingStatus.PUBLISHED
+              and o.status = com.darbikhir.user.entity.UserStatus.ACTIVE
+            order by f.createdAt desc, l.id
+            """)
+    Page<Listing> findVisibleFavorites(@Param("userId") UUID userId, Pageable pageable);
+
+    @Query("select f.listingId from ListingFavorite f where f.userId = :userId and f.listingId in :listingIds")
+    Set<UUID> findFavoriteIds(@Param("userId") UUID userId, @Param("listingIds") Collection<UUID> listingIds);
+
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            INSERT INTO listing_favorites (user_id, listing_id, created_at) VALUES (:userId, :listingId, :now)
+            ON CONFLICT DO NOTHING
+            """)
+    void addFavorite(@Param("userId") UUID userId, @Param("listingId") UUID listingId, @Param("now") Instant now);
+
+    @Modifying
+    @Query(nativeQuery = true,
+            value = "DELETE FROM listing_favorites WHERE user_id = :userId AND listing_id = :listingId")
+    void removeFavorite(@Param("userId") UUID userId, @Param("listingId") UUID listingId);
 }

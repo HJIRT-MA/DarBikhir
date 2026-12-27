@@ -1,34 +1,34 @@
 package com.darbikhir.listing.entity;
 
-import com.darbikhir.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.IdClass;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
+import java.io.Serializable;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Read model of the favorites; rows are written by the idempotent queries of the repository. */
 @Entity
 @Table(name = "listing_favorites")
+@IdClass(ListingFavorite.Key.class)
 public class ListingFavorite {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @Column(name = "user_id")
+    private UUID userId;
+
+    @Id
+    @Column(name = "listing_id")
+    private UUID listingId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false, updatable = false)
-    private User user;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "listing_id", nullable = false, updatable = false)
+    @JoinColumn(name = "listing_id", insertable = false, updatable = false)
     private Listing listing;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -37,29 +37,6 @@ public class ListingFavorite {
     protected ListingFavorite() {
     }
 
-    public ListingFavorite(User user, Listing listing) {
-        this.user = user;
-        this.listing = listing;
-    }
-
-    @PrePersist
-    protected void onCreate() {
-        this.createdAt = Instant.now();
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public User getUser() {
-        return user;
-    }
-
-    public Listing getListing() {
-        return listing;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
+    public record Key(UUID userId, UUID listingId) implements Serializable {
     }
 }

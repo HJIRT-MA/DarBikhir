@@ -72,7 +72,6 @@ public class AppProperties {
 
     public static class Storage {
         private String localRoot = "./storage";
-        private long maxFileSizeBytes = 5 * 1024 * 1024;
 
         public String getLocalRoot() {
             return localRoot;
@@ -80,14 +79,6 @@ public class AppProperties {
 
         public void setLocalRoot(String localRoot) {
             this.localRoot = localRoot;
-        }
-
-        public long getMaxFileSizeBytes() {
-            return maxFileSizeBytes;
-        }
-
-        public void setMaxFileSizeBytes(long maxFileSizeBytes) {
-            this.maxFileSizeBytes = maxFileSizeBytes;
         }
     }
 

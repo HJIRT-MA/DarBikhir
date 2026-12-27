@@ -1,12 +1,15 @@
 package com.darbikhir.listing.dto;
 
 import com.darbikhir.listing.entity.Listing;
+import com.darbikhir.listing.entity.ListingFeature;
 import com.darbikhir.listing.entity.ListingStatus;
 import com.darbikhir.listing.entity.PropertyType;
 import com.darbikhir.listing.entity.RentalType;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record ListingResponse(
@@ -19,19 +22,26 @@ public record ListingResponse(
         String district,
         String address,
         BigDecimal price,
-        String currency,
         PropertyType propertyType,
         RentalType rentalType,
-        Integer bedrooms,
-        Integer bathrooms,
-        Double area,
-        Boolean furnished,
-        Boolean available,
+        int bedrooms,
+        int bathrooms,
+        int area,
+        boolean furnished,
+        LocalDate availableFrom,
+        List<ListingFeature> features,
         ListingStatus status,
+        List<ListingImageResponse> images,
+        boolean favorite,
+        Instant publishedAt,
         Instant createdAt,
         Instant updatedAt
 ) {
-    public static ListingResponse from(Listing listing, boolean includePrivateAddress) {
+    /**
+     * @param viewerId user reading the listing, null for a visitor. The address is reserved for the owner.
+     */
+    public static ListingResponse from(Listing listing, UUID viewerId, boolean favorite) {
+        boolean ownListing = listing.getOwner().getId().equals(viewerId);
         return new ListingResponse(
                 listing.getId(),
                 listing.getOwner().getId(),
@@ -40,19 +50,21 @@ public record ListingResponse(
                 listing.getDescription(),
                 listing.getCity(),
                 listing.getDistrict(),
-                includePrivateAddress ? listing.getAddress() : null,
+                ownListing ? listing.getAddress() : null,
                 listing.getPrice(),
-                listing.getCurrency(),
                 listing.getPropertyType(),
                 listing.getRentalType(),
                 listing.getBedrooms(),
                 listing.getBathrooms(),
                 listing.getArea(),
-                listing.getFurnished(),
-                listing.getAvailable(),
+                listing.isFurnished(),
+                listing.getAvailableFrom(),
+                listing.getFeatures().stream().sorted().toList(),
                 listing.getStatus(),
+                listing.getImages().stream().map(ListingImageResponse::from).toList(),
+                favorite,
+                listing.getPublishedAt(),
                 listing.getCreatedAt(),
-                listing.getUpdatedAt()
-        );
+                listing.getUpdatedAt());
     }
 }

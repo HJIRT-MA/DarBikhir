@@ -1,18 +1,19 @@
 package com.darbikhir.common.storage;
 
 import org.springframework.core.io.Resource;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.util.Set;
 
 public interface FileStorageService {
 
-    StoredFile store(MultipartFile file, String folder, Set<String> allowedContentTypes);
+    /**
+     * Stores the content under a generated name. When called inside a transaction that rolls back,
+     * the file is removed again, so the disk never keeps files that the database does not know.
+     *
+     * @return the key to load or delete the file later
+     */
+    String store(byte[] content, String folder, String extension);
 
-    Resource loadAsResource(String storageKey);
+    Resource load(String storageKey);
 
-    void deleteIfExists(String storageKey);
-
-    record StoredFile(String storageKey, String safeFilename, String contentType, long sizeBytes) {
-    }
+    /** Deletes the file once the current transaction is committed, or immediately without a transaction. */
+    void delete(String storageKey);
 }

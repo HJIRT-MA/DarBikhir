@@ -142,12 +142,6 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <excludes>
-                        <exclude>com/darbikhir/listing/**</exclude>
-                        <exclude>com/darbikhir/common/storage/**</exclude>
-                    </excludes>
-                </configuration>
                 <executions>
                     <execution>
                         <id>default-compile</id>
