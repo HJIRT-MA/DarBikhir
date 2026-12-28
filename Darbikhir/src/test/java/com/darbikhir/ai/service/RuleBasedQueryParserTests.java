@@ -8,6 +8,7 @@ import com.darbikhir.listing.entity.RentalType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -106,6 +107,22 @@ class RuleBasedQueryParserTests {
         assertThat(result.minPrice()).usingComparator(Comparator.nullsFirst(BigDecimal::compareTo)).isEqualTo(min);
         assertThat(result.maxPrice()).isEqualByComparingTo(max);
         assertThat(result.q()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "chi appartement b 3500, 3500", "chi appartement b 3 500, 3500", "chi appartement b 3.5k, 3500",
+            "chi appartement b 3500 dh, 3500", "بغيت شقة ب 5000, 5000", "بغيت شقة ب5000, 5000"})
+    void understandsAPriceAfterTheDarijaPreposition(String sentence, BigDecimal max) {
+        ListingSearchRequest result = parser.parse(sentence, 0, 20);
+        assertThat(result.maxPrice()).isEqualByComparingTo(max);
+        assertThat(result.propertyType()).isEqualTo(PropertyType.APARTMENT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"appartement b 2 chambres", "appartement b 120 m2", "appartement bloc b 12"})
+    void aSmallNumberAfterTheDarijaPrepositionIsNotAPrice(String sentence) {
+        assertThat(parser.parse(sentence, 0, 20).maxPrice()).isNull();
     }
 
     @Test

@@ -136,8 +136,10 @@ public class RuleBasedQueryParser {
     /** "de 3000 a 5000 dh": without "entre", the second amount must be a price. */
     private static final Pattern PLAIN_RANGE_PRICE = Pattern.compile(
             BOUNDARY_LEFT + AMOUNT + "\\s+(?:a|to|الي)\\s+" + SURE_PRICE);
+    /** "b 3500" is "for 3500" in darija. A smaller number after "b" may count rooms or square metres. */
+    private static final String DARIJA_PRICE = "(?:b\\s+|ب\\s*)(?=\\d{4}|\\d{1,3}[., ]\\d{3}|\\d[\\d.,]*\\s*k)";
     private static final Pattern MAX_PRICE = Pattern.compile(
-            "(?:" + BOUNDARY_LEFT + "(?:moins de|max(?:imum)?|jusqu a|budget(?: de)?|pas plus de|under|below|at most|اقل من|تحت|ماكس)\\s+|<=\\s*)"
+            "(?:" + BOUNDARY_LEFT + DARIJA_PRICE + "|" + BOUNDARY_LEFT + "(?:moins de|max(?:imum)?|jusqu a|budget(?: de)?|pas plus de|under|below|at most|اقل من|تحت|ماكس)\\s+|<=\\s*)"
                     + AMOUNT + CURRENCY + BOUNDARY_RIGHT);
     private static final Pattern MIN_PRICE = Pattern.compile(
             "(?:" + BOUNDARY_LEFT + "(?:plus de|min(?:imum)?|a partir de|au moins|above|at least|اكثر من|علي الاقل)\\s+|>=\\s*)"
