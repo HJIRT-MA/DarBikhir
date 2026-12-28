@@ -10,6 +10,7 @@ Future<String?> contactOwner(
   BuildContext context, {
   required DealRepository repository,
   required Listing listing,
+  String firstMessage = 'Bonjour, votre annonce est-elle toujours disponible ?',
 }) async {
   final existing = await repository.fetchConversations(listingId: listing.id);
   if (existing.items.isNotEmpty) {
@@ -21,7 +22,7 @@ Future<String?> contactOwner(
     title: 'Contacter ${listing.ownerName}',
     label: 'Votre message',
     action: 'Envoyer',
-    initialValue: 'Bonjour, votre annonce est-elle toujours disponible ?',
+    initialValue: firstMessage,
     maxLength: 2000,
   );
   return message == null ? null : repository.contact(listing.id, message);

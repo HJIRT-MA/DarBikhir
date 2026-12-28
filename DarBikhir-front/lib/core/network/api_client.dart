@@ -125,11 +125,13 @@ class ApiClient {
   Future<Map<String, dynamic>> getJson(
     String path, {
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         path,
         queryParameters: query,
+        cancelToken: cancelToken,
       );
       return _requireJsonBody(response);
     } on DioException catch (e) {

@@ -13,6 +13,7 @@ import '../data/deal_repository.dart';
 import '../models/deal.dart';
 import 'deal_controllers.dart';
 import 'offer_dialog.dart';
+import 'visit_dialog.dart';
 import 'widgets/thread_entries.dart';
 
 /// A conversation, with its offers and visits among the messages.
@@ -130,25 +131,10 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _proposeVisit() async {
-    final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      helpText: 'Date de la visite',
-      initialDate: now.add(const Duration(days: 1)),
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 364)),
-    );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      helpText: 'Heure de la visite',
-      initialTime: const TimeOfDay(hour: 10, minute: 0),
-    );
-    if (time == null || !mounted) return;
-    final scheduledAt =
-        DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final scheduledAt = await askForVisitDate(context);
+    if (scheduledAt == null || !mounted) return;
     if (!scheduledAt.isAfter(DateTime.now())) {
-      _showError('Choisissez une heure à venir.');
+      _showError(pastVisitMessage);
       return;
     }
     await _run(_controller.proposeVisit(scheduledAt));

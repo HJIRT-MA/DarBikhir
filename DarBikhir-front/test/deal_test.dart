@@ -37,6 +37,7 @@ Future<AuthController> _openApp(
       notificationRepository: notifications ?? FakeNotificationRepository(),
       proRepository: FakeProRepository(),
       aiRepository: FakeAiRepository(),
+      exploreSources: fakeExploreSources(),
     ),
   );
   await tester.pumpAndSettle();
@@ -110,7 +111,7 @@ void main() {
       await _goTo(tester, location);
       expect(find.text('Créer un compte'), findsOneWidget);
     }
-    await _goTo(tester, AppRoutes.explore);
+    await _goTo(tester, AppRoutes.listings);
     expect(find.byTooltip('Messages'), findsNothing);
   });
 
@@ -317,7 +318,7 @@ void main() {
     final auth = await _openApp(
       tester,
       notifications: notifications,
-      location: AppRoutes.explore,
+      location: AppRoutes.listings,
     );
     await _tap(tester, find.byTooltip('Notifications (2 non lues)'));
     await _tap(

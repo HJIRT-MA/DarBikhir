@@ -18,6 +18,9 @@ import '../features/community/presentation/post_form_screen.dart';
 import '../features/deal/data/deal_repository.dart';
 import '../features/deal/presentation/chat_screen.dart';
 import '../features/deal/presentation/conversations_screen.dart';
+import '../features/explore/presentation/explore_actions.dart';
+import '../features/explore/presentation/explore_map_controller.dart';
+import '../features/explore/presentation/explore_map_screen.dart';
 import '../features/listings/data/listing_repository.dart';
 import '../features/listings/presentation/explore_screen.dart';
 import '../features/listings/presentation/favorites_screen.dart';
@@ -46,6 +49,7 @@ class AppRoutes {
   static const welcome = '/welcome';
   static const about = '/about';
   static const explore = '/explore';
+  static const listings = '/listings';
   static const aiSearch = '/ai-search';
   static const community = '/community';
   static const favorites = '/favorites';
@@ -123,6 +127,7 @@ GoRouter createAppRouter({
   required ProRepository proRepository,
   required AiRepository aiRepository,
   required ExploreController exploreController,
+  required ExploreMapController exploreMapController,
   required UnreadCountController unreadController,
 }) {
   return GoRouter(
@@ -139,7 +144,10 @@ GoRouter createAppRouter({
 
       if (authState.isAuthenticated) {
         if (_isPublicAuthRoute(location)) {
-          return AppRoutes.profile;
+          // A suspended member first sees the status of the account.
+          return authState.profile!.isSuspended
+              ? AppRoutes.profile
+              : AppRoutes.explore;
         }
         if (_isPublisherRoute(location) &&
             !authState.profile!.canPublishListings) {
@@ -172,6 +180,21 @@ GoRouter createAppRouter({
         path: AppRoutes.about,
         builder: (context, state) => const AboutScreen(),
       ),
+      GoRoute(
+        path: AppRoutes.explore,
+        builder: (context, state) => ExploreMapScreen(
+          controller: exploreMapController,
+          actions: ExploreActions(
+            authController: authController,
+            listingRepository: listingRepository,
+            dealRepository: dealRepository,
+            mapController: exploreMapController,
+            listController: exploreController,
+          ),
+          authController: authController,
+          unreadController: unreadController,
+        ),
+      ),
       ShellRoute(
         builder: (context, state, child) => AppShell(
           currentLocation: state.matchedLocation,
@@ -180,7 +203,7 @@ GoRouter createAppRouter({
         ),
         routes: [
           GoRoute(
-            path: AppRoutes.explore,
+            path: AppRoutes.listings,
             builder: (context, state) => ExploreScreen(
               controller: exploreController,
               repository: listingRepository,

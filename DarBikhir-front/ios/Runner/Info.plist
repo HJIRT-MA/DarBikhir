@@ -60,6 +60,8 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>DarBikhir utilise votre position pour afficher les offres autour de vous.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>DarBikhir accède à vos photos pour les ajouter à vos annonces.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

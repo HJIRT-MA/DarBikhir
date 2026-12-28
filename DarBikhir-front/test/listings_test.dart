@@ -30,15 +30,17 @@ Future<void> _openExplore(
       notificationRepository: FakeNotificationRepository(),
       proRepository: FakeProRepository(),
       aiRepository: FakeAiRepository(),
+      exploreSources: fakeExploreSources(),
     ),
   );
   await tester.pumpAndSettle();
   if (profile == null) {
     await tester.ensureVisible(find.text('Continuer en tant que visiteur'));
     await tester.tap(find.text('Continuer en tant que visiteur'));
-  } else {
-    await tester.tap(find.text('Explorer'));
+    await tester.pumpAndSettle();
   }
+  // Everyone arrives on the map; the list is its other view.
+  await tester.tap(find.byTooltip('Voir en liste'));
   await tester.pumpAndSettle();
 }
 

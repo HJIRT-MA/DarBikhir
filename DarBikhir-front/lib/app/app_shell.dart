@@ -69,8 +69,12 @@ class AppShell extends StatelessWidget {
       listenable: authController,
       builder: (context, _) {
         final destinations = _destinations();
+        // The list is the other view of the map.
+        final location = currentLocation == AppRoutes.listings
+            ? AppRoutes.explore
+            : currentLocation;
         final index = destinations
-            .indexWhere((destination) => destination.route == currentLocation);
+            .indexWhere((destination) => destination.route == location);
 
         return Scaffold(
           body: child,

@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter_map/flutter_map.dart' show LatLngBounds;
+import 'package:latlong2/latlong.dart';
+
 import 'package:darbikhir_front/core/errors/app_exception.dart';
 import 'package:darbikhir_front/features/ai/data/ai_repository.dart';
 import 'package:darbikhir_front/features/ai/models/ai_search.dart';
@@ -12,6 +16,11 @@ import 'package:darbikhir_front/features/community/data/community_repository.dar
 import 'package:darbikhir_front/features/community/models/community.dart';
 import 'package:darbikhir_front/features/deal/data/deal_repository.dart';
 import 'package:darbikhir_front/features/deal/models/deal.dart';
+import 'package:darbikhir_front/features/explore/data/explore_repository.dart';
+import 'package:darbikhir_front/features/explore/data/explore_sources.dart';
+import 'package:darbikhir_front/features/explore/data/location_source.dart';
+import 'package:darbikhir_front/features/explore/data/recent_places.dart';
+import 'package:darbikhir_front/features/explore/models/explore.dart';
 import 'package:darbikhir_front/features/listings/data/listing_repository.dart';
 import 'package:darbikhir_front/features/listings/models/listing.dart';
 import 'package:darbikhir_front/features/listings/models/listing_filter.dart';
@@ -1143,3 +1152,140 @@ class FakeAiRepository implements AiRepository {
     );
   }
 }
+
+ExplorePin testPin({
+  String id = 'listing-1',
+  String title = 'Appartement à Maârif',
+  LatLng position = const LatLng(33.5790, -7.5960),
+  double price = 4500,
+  RentalType rentalType = RentalType.longTerm,
+  int distanceMeters = 450,
+  String? semsarId,
+  bool isPrimary = true,
+  bool isMine = false,
+}) =>
+    ExplorePin(
+      id: id,
+      title: title,
+      position: position,
+      city: 'Casablanca',
+      district: 'Maârif',
+      price: price,
+      propertyType: PropertyType.apartment,
+      rentalType: rentalType,
+      bedrooms: 2,
+      area: 80,
+      distanceMeters: distanceMeters,
+      semsarId: semsarId,
+      isPrimary: isPrimary,
+      isMine: isMine,
+    );
+
+/// What the map asked to the server.
+class ExploreRequest {
+  const ExploreRequest(
+    this.anchor,
+    this.radiusKm,
+    this.visibleArea,
+    this.filter,
+    this.page,
+    this.cancelToken,
+  );
+
+  final LatLng anchor;
+  final double radiusKm;
+  final LatLngBounds? visibleArea;
+  final ListingFilter filter;
+  final int page;
+  final CancelToken? cancelToken;
+}
+
+class FakeExploreRepository implements ExploreRepository {
+  FakeExploreRepository({
+    this.primary = const [],
+    this.nearby = const [],
+    this.zones = const [],
+    this.total,
+  });
+
+  List<ExplorePin> primary;
+  List<ExplorePin> nearby;
+  List<ExploreZone> zones;
+  int? total;
+  AppException? error;
+
+  /// Replaces the answers above, for example to answer late.
+  Future<ExploreResult> Function(ExploreRequest request)? answer;
+  final List<ExploreRequest> requests = [];
+
+  @override
+  Future<ExploreResult> explore({
+    required LatLng anchor,
+    required double radiusKm,
+    LatLngBounds? visibleArea,
+    required ListingFilter filter,
+    int page = 0,
+    CancelToken? cancelToken,
+  }) async {
+    final request = ExploreRequest(
+      anchor,
+      radiusKm,
+      visibleArea,
+      filter,
+      page,
+      cancelToken,
+    );
+    requests.add(request);
+    final error = this.error;
+    if (error != null) throw error;
+    final answer = this.answer;
+    if (answer != null) return answer(request);
+    return ExploreResult(
+      primary: primary,
+      nearby: nearby,
+      totalInZone: total ?? primary.length,
+      zoneName: 'Maârif',
+    );
+  }
+
+  @override
+  Future<List<ExploreZone>> fetchZones() async => zones;
+}
+
+/// Without a position, the member has refused to share it.
+class FakeLocationSource implements LocationSource {
+  FakeLocationSource([this.position]);
+
+  LatLng? position;
+  LocationProblem problem = LocationProblem.denied;
+  int requests = 0;
+
+  @override
+  Future<LatLng> currentPosition() async {
+    requests++;
+    return position ?? (throw LocationException(problem));
+  }
+}
+
+class FakeRecentPlaces implements RecentPlaces {
+  FakeRecentPlaces([this.keys = const []]);
+
+  List<String> keys;
+
+  @override
+  Future<List<String>> read() async => keys;
+
+  @override
+  Future<void> write(List<String> zoneKeys) async => keys = zoneKeys;
+}
+
+ExploreSources fakeExploreSources({
+  FakeExploreRepository? repository,
+  LocationSource? location,
+  FakeRecentPlaces? recentPlaces,
+}) =>
+    ExploreSources(
+      repository: repository ?? FakeExploreRepository(),
+      location: location ?? FakeLocationSource(),
+      recentPlaces: recentPlaces ?? FakeRecentPlaces(),
+    );

@@ -1,0 +1,630 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/foundation.dart';
+import 'package:flutter_map/flutter_map.dart' show LatLngBounds;
+import 'package:latlong2/latlong.dart';
+
+import '../../../core/errors/app_exception.dart';
+import '../../ai/data/ai_repository.dart';
+import '../../listings/models/listing.dart';
+import '../../listings/models/listing_filter.dart';
+import '../data/explore_sources.dart';
+import '../data/location_source.dart';
+import '../models/explore.dart';
+
+/// Asks the screen to show the circle of [radiusKm] around [center]. A new object is a new request.
+class CameraTarget {
+  CameraTarget(this.center, this.radiusKm);
+
+  final LatLng center;
+  final double radiusKm;
+}
+
+/// Lives as long as the app, so the map is found again as it was left.
+class ExploreMapController extends ChangeNotifier {
+  ExploreMapController({
+    required this._sources,
+    required this._aiRepository,
+    this._debounce = const Duration(milliseconds: 400),
+  });
+
+  static const defaultRadiusKm = 3.0;
+  static const maxRecentPlaces = 5;
+
+  /// Beyond this distance from every known place, the map stays where there are offers.
+  static const _servedDistanceKm = 60;
+
+  /// The map shows clearly more than the circle: the whole visible part is searched.
+  static const _zoomedOutFactor = 1.5;
+
+  final ExploreSources _sources;
+  final AiRepository _aiRepository;
+  final Duration _debounce;
+
+  /// Followed by the pin alone while the map moves, without rebuilding the screen.
+  final anchor = ValueNotifier<LatLng>(casablancaCenter);
+
+  ZoneDirectory _directory = const ZoneDirectory(casablancaZones);
+  List<String> _recentKeys = const [];
+  CameraTarget _cameraTarget = CameraTarget(casablancaCenter, defaultRadiusKm);
+  LatLng? _userPosition;
+  LocationProblem? _locationProblem;
+  ExploreZone? _chosenZone;
+  double _chosenRadiusKm = defaultRadiusKm;
+  double? _zoneRadiusKm;
+  LatLngBounds? _visibleArea;
+  ListingFilter _filter = const ListingFilter();
+  ExploreResult _result = const ExploreResult();
+  ExplorePin? _selected;
+  List<String> _ignoredWords = const [];
+  String? _notice;
+  String? _errorMessage;
+  bool _isStarted = false;
+  bool _isLoaded = false;
+  bool _isLoading = false;
+  bool _isLoadingMore = false;
+  bool _isLocating = false;
+  bool _isMoving = false;
+  bool _hasActed = false;
+  bool _isBannerDismissed = false;
+  bool _isDisposed = false;
+  int _page = 0;
+  int _requestId = 0;
+  int _session = 0;
+  CancelToken? _cancelToken;
+  Timer? _settleTimer;
+
+  ZoneDirectory get directory => _directory;
+  CameraTarget get cameraTarget => _cameraTarget;
+  LatLng? get userPosition => _userPosition;
+  LocationProblem? get locationProblem => _locationProblem;
+  double get radiusKm => _zoneRadiusKm ?? _chosenRadiusKm;
+  ListingFilter get filter => _filter;
+  ExploreResult get result => _result;
+  ExplorePin? get selected => _selected;
+
+  /// Words of the sentence that match no offer, so they were left out.
+  List<String> get ignoredWords => _ignoredWords;
+
+  /// Something to know about the zone shown, for example that no city is known around the member.
+  String? get notice => _notice;
+  String? get errorMessage => _errorMessage;
+  bool get isLoaded => _isLoaded;
+  bool get isLoading => _isLoading;
+  bool get isLoadingMore => _isLoadingMore;
+  bool get isLocating => _isLocating;
+
+  /// True while a finger moves the map and until the next answer.
+  bool get isMoving => _isMoving;
+  bool get isSearchingVisibleArea => _visibleArea != null;
+
+  bool get isBannerDismissed => _isBannerDismissed;
+
+  void dismissBanner() {
+    _isBannerDismissed = true;
+    _notify();
+  }
+
+  String get zoneName => isSearchingVisibleArea
+      ? 'Zone visible'
+      : _chosenZone?.name ?? _result.zoneName ?? 'Autour de ce point';
+
+  /// Distance between the member and the pin, or null when it means nothing.
+  double? get metersFromUser {
+    final user = _userPosition;
+    if (user == null) return null;
+    final meters = const Distance().as(LengthUnit.Meter, user, anchor.value);
+    return meters < 50 ? null : meters;
+  }
+
+  List<ExploreZone> get recentZones => _recentKeys
+      .map(_directory.byKey)
+      .nonNulls
+      .toList(growable: false);
+
+  /// Other places to try: the landmarks of Casablanca, or the districts with most offers of another city.
+  List<ExploreZone> get suggestedZones {
+    final recent = _recentKeys.toSet();
+    final city = _directory.closestTo(anchor.value)?.city;
+    final Iterable<ExploreZone> candidates;
+    if (city == null || city == 'Casablanca') {
+      candidates = casablancaZones
+          .map((zone) => _directory.byKey(zone.key) ?? zone);
+    } else {
+      candidates = _directory.zones
+          .where((zone) => zone.city == city && zone.kind == ZoneKind.district)
+          .toList()
+        ..sort((a, b) => (b.listings ?? 0).compareTo(a.listings ?? 0));
+    }
+    return candidates
+        .where((zone) => !recent.contains(zone.key))
+        .take(6)
+        .toList(growable: false);
+  }
+
+  // --- Life cycle ---
+
+  /// Shows Casablanca at once, then moves to the member if they accept: the map never waits for a permission.
+  Future<void> start() async {
+    if (_isStarted) return;
+    _isStarted = true;
+    await Future.wait([
+      _loadPlaces(),
+      refresh(),
+      _locate(isAsked: false),
+    ]);
+  }
+
+  /// A signed-in member leaves nothing behind on the device: filters, selection, position and places.
+  Future<void> onSessionChanged({required bool wasSignedIn}) async {
+    if (!wasSignedIn) {
+      // The hearts depend on who is signed in.
+      if (_isStarted) await refresh();
+      return;
+    }
+    _session++;
+    _requestId++;
+    _cancelToken?.cancel();
+    _settleTimer?.cancel();
+    anchor.value = casablancaCenter;
+    _cameraTarget = CameraTarget(casablancaCenter, defaultRadiusKm);
+    _userPosition = null;
+    _locationProblem = null;
+    _chosenZone = null;
+    _chosenRadiusKm = defaultRadiusKm;
+    _zoneRadiusKm = null;
+    _visibleArea = null;
+    _filter = const ListingFilter();
+    _result = const ExploreResult();
+    _selected = null;
+    _ignoredWords = const [];
+    _notice = null;
+    _errorMessage = null;
+    _recentKeys = const [];
+    _isLoaded = false;
+    _isLoading = false;
+    _isLoadingMore = false;
+    _isLocating = false;
+    _isMoving = false;
+    _hasActed = false;
+    _isBannerDismissed = false;
+    final wasStarted = _isStarted;
+    _isStarted = false;
+    _notify();
+    try {
+      await _sources.recentPlaces.write(const []);
+    } catch (_) {
+      // Nothing was stored.
+    }
+    if (wasStarted && hasListeners) {
+      await start();
+    }
+  }
+
+  Future<void> _loadPlaces() async {
+    final session = _session;
+    try {
+      final recent = await _sources.recentPlaces.read();
+      if (session == _session && _recentKeys.isEmpty) _recentKeys = recent;
+    } catch (_) {
+      // The suggestions are enough.
+    }
+    try {
+      final zones = await _sources.repository.fetchZones();
+      if (zones.isNotEmpty) _directory = ZoneDirectory(zones);
+    } catch (_) {
+      // The places of Casablanca stay available.
+    }
+    _notify();
+  }
+
+  // --- Position ---
+
+  /// The button on the map: the member asks for it, so the map always moves.
+  Future<void> recenter() => _locate(isAsked: true);
+
+  Future<void> _locate({required bool isAsked}) async {
+    if (_isLocating) return;
+    final session = _session;
+    _isLocating = true;
+    _notify();
+    LatLng? position;
+    LocationProblem? problem;
+    try {
+      position = await _sources.location.currentPosition();
+    } on LocationException catch (e) {
+      problem = e.problem;
+    } catch (_) {
+      problem = LocationProblem.unavailable;
+    }
+    if (session != _session || _isDisposed) return;
+    _isLocating = false;
+    _locationProblem = problem;
+    if (position == null) {
+      _notify();
+      return;
+    }
+    _userPosition = position;
+    if (!isAsked && _hasActed) {
+      // The member already chose another place while the browser was asking.
+      _notify();
+      return;
+    }
+    final closest = _directory.closestTo(position);
+    final isServed = closest == null ||
+        const Distance().as(LengthUnit.Kilometer, closest.center, position) <=
+            _servedDistanceKm;
+    if (!isServed && !isAsked) {
+      _notice = 'Aucune ville connue autour de vous : voici Casablanca.';
+      _notify();
+      return;
+    }
+    // About 100 m: enough to search, without sending the exact position.
+    await _goTo(
+      LatLng(_rounded(position.latitude), _rounded(position.longitude)),
+    );
+  }
+
+  static double _rounded(double degrees) =>
+      double.parse(degrees.toStringAsFixed(3));
+
+  // --- Moves of the map ---
+
+  /// Called for each frame while a finger moves the map.
+  void dragAnchor(LatLng position) {
+    _hasActed = true;
+    _settleTimer?.cancel();
+    anchor.value = position;
+    if (!_isMoving) {
+      _isMoving = true;
+      _chosenZone = null;
+      _notice = null;
+      _notify();
+    }
+  }
+
+  /// Called when the map stops: waits a little, then searches if the zone has changed.
+  void onMapSettled({
+    required LatLngBounds visibleArea,
+    required double visibleRadiusKm,
+  }) {
+    _settleTimer?.cancel();
+    _settleTimer = Timer(_debounce, () {
+      final area =
+          visibleRadiusKm > radiusKm * _zoomedOutFactor ? visibleArea : null;
+      if (_isMoving || area != _visibleArea) {
+        _visibleArea = area;
+        refresh();
+      }
+    });
+  }
+
+  Future<void> chooseZone(ExploreZone zone) {
+    _hasActed = true;
+    _remember(zone);
+    return _goTo(zone.center, zone: zone);
+  }
+
+  Future<void> _goTo(LatLng position, {ExploreZone? zone}) {
+    _placeAnchor(position, zone);
+    return refresh();
+  }
+
+  void _placeAnchor(LatLng position, ExploreZone? zone) {
+    _settleTimer?.cancel();
+    anchor.value = position;
+    _chosenZone = zone;
+    _zoneRadiusKm = zone?.suggestedRadiusKm;
+    _visibleArea = null;
+    _selected = null;
+    _notice = null;
+    _cameraTarget = CameraTarget(position, radiusKm);
+  }
+
+  void _remember(ExploreZone zone) {
+    _recentKeys = [
+      zone.key,
+      ..._recentKeys.where((key) => key != zone.key),
+    ].take(maxRecentPlaces).toList(growable: false);
+    unawaited(
+      _sources.recentPlaces.write(_recentKeys).catchError((Object _) {}),
+    );
+  }
+
+  // --- Criteria ---
+
+  Future<void> applyFilter(ListingFilter filter) {
+    _hasActed = true;
+    _filter = filter;
+    _ignoredWords = const [];
+    _selected = null;
+    return refresh();
+  }
+
+  /// The form: a place (or the current one), a budget and a radius.
+  Future<void> search({
+    ExploreZone? zone,
+    required ListingFilter filter,
+    required double radiusKm,
+  }) {
+    _hasActed = true;
+    _filter = filter;
+    _ignoredWords = const [];
+    _chosenRadiusKm = radiusKm;
+    if (zone != null) _remember(zone);
+    _placeAnchor(zone?.center ?? anchor.value, zone ?? _chosenZone);
+    // The radius chosen in the form is stronger than the one of the city.
+    _zoneRadiusKm = null;
+    _cameraTarget = CameraTarget(anchor.value, radiusKm);
+    return refresh();
+  }
+
+  Future<void> widenZone() => search(
+        filter: _filter,
+        radiusKm: (radiusKm * 2).clamp(1, 50).toDouble(),
+      );
+
+  Future<void> clearCriteria() => applyFilter(const ListingFilter());
+
+  /// Lets DarAI understand the sentence, then shows its criteria on the map.
+  /// Returns null on success, or the reason of the failure.
+  ///
+  /// The amounts typed next to the sentence are used when it has none.
+  Future<String?> askDarAi(
+    String sentence, {
+    int? minPrice,
+    int? maxPrice,
+  }) async {
+    final session = _session;
+    final trimmed = sentence.trim();
+    if (trimmed.length < 2) {
+      return 'Décrivez votre recherche en quelques mots.';
+    }
+    try {
+      final answer = await _aiRepository.search(trimmed);
+      if (session != _session) return null;
+      final criteria = answer.criteria;
+
+      // The place moves the map instead of filtering the text, so the close offers appear too.
+      // Only the words left by DarAI count: "salam" or "riad" may also be a district.
+      final textWords = {
+        ...ZoneDirectory.normalize(criteria.q ?? '').split(' '),
+        ...answer.ignoredWords.map(ZoneDirectory.normalize),
+      }..remove('');
+      final place = _directory.extract(
+        textWords.join(' '),
+        city: criteria.city,
+        around: anchor.value,
+      );
+      final remaining = place.rest.split(' ').where((word) => word.isNotEmpty);
+      final ignored = answer.ignoredWords.map(ZoneDirectory.normalize).toSet();
+
+      final hasPrice = criteria.minPrice != null || criteria.maxPrice != null;
+
+      _hasActed = true;
+      _ignoredWords = remaining.where(ignored.contains).toList();
+      _filter = _withPlaceOnMap(
+        criteria.toListingFilter(),
+        remaining.where((word) => !ignored.contains(word)).join(' '),
+        // A city that is not on the map stays a criterion.
+        city: place.zone == null ? criteria.city : null,
+        minPrice: hasPrice ? criteria.minPrice : minPrice,
+        maxPrice: hasPrice ? criteria.maxPrice : maxPrice,
+      );
+      final zone = place.zone;
+      if (zone != null) _remember(zone);
+      _placeAnchor(zone?.center ?? anchor.value, zone ?? _chosenZone);
+      await refresh();
+
+      if (_filter.query.isNotEmpty &&
+          _errorMessage == null &&
+          _result.primary.isEmpty &&
+          _result.nearby.isEmpty) {
+        _ignoredWords = [..._ignoredWords, ..._filter.query.split(' ')];
+        _filter = _filter.withQuery('');
+        await refresh();
+      }
+      return null;
+    } on AppException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Impossible de lancer la recherche DarAI.';
+    }
+  }
+
+  static ListingFilter _withPlaceOnMap(
+    ListingFilter filter,
+    String query, {
+    required String? city,
+    required int? minPrice,
+    required int? maxPrice,
+  }) =>
+      ListingFilter(
+        query: query,
+        city: city ?? '',
+        propertyType: filter.propertyType,
+        minPrice: minPrice,
+        maxPrice: maxPrice,
+        rentalType: filter.rentalType,
+        minBedrooms: filter.minBedrooms,
+        furnished: filter.furnished,
+        availableOn: filter.availableOn,
+        features: filter.features,
+      );
+
+  // --- Pins ---
+
+  void select(ExplorePin? pin) {
+    if (pin != null) _hasActed = true;
+    _selected = pin;
+    _notify();
+  }
+
+  void showFavorite(String listingId, {required bool isFavorite}) {
+    ExplorePin change(ExplorePin pin) =>
+        pin.id == listingId ? pin.withFavorite(isFavorite) : pin;
+    _result = _result.mapPins(change);
+    final selected = _selected;
+    if (selected != null) _selected = change(selected);
+    _notify();
+  }
+
+  // --- Loading ---
+
+  Future<void> refresh() async {
+    final requestId = ++_requestId;
+    // The older answer would put its pins in the wrong place.
+    _cancelToken?.cancel();
+    _settleTimer?.cancel();
+    final cancelToken = _cancelToken = CancelToken();
+    _isLoading = true;
+    _isLoadingMore = false;
+    _errorMessage = null;
+    _notify();
+
+    ExploreResult? result;
+    String? error;
+    try {
+      result = await _fetch(0, cancelToken);
+    } on AppException catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = 'Impossible de charger les offres.';
+    }
+    if (requestId != _requestId || _isDisposed) return;
+
+    if (result != null) {
+      _result = result;
+      _page = 0;
+      _isLoaded = true;
+      final selectedId = _selected?.id;
+      if (selectedId != null) {
+        _selected = [...result.primary, ...result.nearby]
+                .where((pin) => pin.id == selectedId)
+                .firstOrNull ??
+            _selected;
+      }
+    }
+    // After a failure, the pins already shown stay on the map.
+    _errorMessage = error;
+    _isLoading = false;
+    _isMoving = false;
+    _notify();
+  }
+
+  Future<void> loadMore() async {
+    if (_isLoading || _isLoadingMore || !_result.hasMore) return;
+    final requestId = _requestId;
+    _isLoadingMore = true;
+    _notify();
+    ExploreResult? next;
+    String? error;
+    try {
+      next = await _fetch(_page + 1, _cancelToken);
+    } on AppException catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = 'Impossible de charger les offres.';
+    }
+    if (requestId != _requestId || _isDisposed) return;
+    if (next != null) {
+      _result = _result.withMore(next);
+      _page++;
+    }
+    _errorMessage = error;
+    _isLoadingMore = false;
+    _notify();
+  }
+
+  Future<ExploreResult> _fetch(int page, CancelToken? cancelToken) =>
+      _sources.repository.explore(
+        anchor: anchor.value,
+        radiusKm: radiusKm,
+        visibleArea: _visibleArea,
+        filter: _filter,
+        page: page,
+        cancelToken: cancelToken,
+      );
+
+  void _notify() {
+    if (!_isDisposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    _settleTimer?.cancel();
+    _cancelToken?.cancel();
+    anchor.dispose();
+    super.dispose();
+  }
+}
+
+/// Labels of the active criteria, with what the filter becomes without each of them.
+List<({String label, ListingFilter without})> activeCriteria(
+  ListingFilter filter,
+) {
+  ListingFilter copy({
+    bool query = true,
+    bool city = true,
+    bool propertyType = true,
+    bool price = true,
+    bool rentalType = true,
+    bool bedrooms = true,
+    bool furnished = true,
+    bool date = true,
+    ListingFeature? withoutFeature,
+  }) =>
+      ListingFilter(
+        query: query ? filter.query : '',
+        city: city ? filter.city : '',
+        propertyType: propertyType ? filter.propertyType : null,
+        minPrice: price ? filter.minPrice : null,
+        maxPrice: price ? filter.maxPrice : null,
+        rentalType: rentalType ? filter.rentalType : null,
+        minBedrooms: bedrooms ? filter.minBedrooms : null,
+        furnished: furnished ? filter.furnished : null,
+        availableOn: date ? filter.availableOn : null,
+        features: {...filter.features}..remove(withoutFeature),
+      );
+
+  final min = filter.minPrice?.toDouble();
+  final max = filter.maxPrice?.toDouble();
+  return [
+    if (filter.query.isNotEmpty)
+      (label: '« ${filter.query} »', without: copy(query: false)),
+    if (filter.city.isNotEmpty)
+      (label: filter.city, without: copy(city: false)),
+    if (filter.rentalType != null)
+      (label: filter.rentalType!.label, without: copy(rentalType: false)),
+    if (filter.propertyType != null)
+      (label: filter.propertyType!.label, without: copy(propertyType: false)),
+    if (min != null || max != null)
+      (
+        label: min == null
+            ? 'Max ${formatPrice(max!)}'
+            : max == null
+                ? 'Min ${formatPrice(min)}'
+                : '${formatPrice(min)} à ${formatPrice(max)}',
+        without: copy(price: false),
+      ),
+    if (filter.minBedrooms != null)
+      (
+        label: '${filter.minBedrooms} ch. ou plus',
+        without: copy(bedrooms: false),
+      ),
+    if (filter.furnished != null)
+      (
+        label: filter.furnished! ? 'Meublé' : 'Non meublé',
+        without: copy(furnished: false),
+      ),
+    if (filter.availableOn != null)
+      (
+        label: 'Libre le ${formatDate(filter.availableOn!)}',
+        without: copy(date: false),
+      ),
+    for (final feature in filter.features)
+      (label: feature.label, without: copy(withoutFeature: feature)),
+  ];
+}

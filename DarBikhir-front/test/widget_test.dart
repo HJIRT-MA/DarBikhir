@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:darbikhir_front/app/app.dart';
+import 'package:darbikhir_front/app/router.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart';
 
@@ -23,9 +25,15 @@ Future<AuthController> _pumpApp(
       notificationRepository: FakeNotificationRepository(),
       proRepository: FakeProRepository(),
       aiRepository: FakeAiRepository(),
+      exploreSources: fakeExploreSources(),
     ),
   );
   await tester.pumpAndSettle();
+  if (profile != null) {
+    GoRouter.of(tester.element(find.byType(Scaffold).last))
+        .go(AppRoutes.profile);
+    await tester.pumpAndSettle();
+  }
   return controller;
 }
 

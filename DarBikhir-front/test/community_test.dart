@@ -34,12 +34,15 @@ Future<void> _openApp(
       notificationRepository: FakeNotificationRepository(),
       proRepository: FakeProRepository(),
       aiRepository: FakeAiRepository(),
+      exploreSources: fakeExploreSources(),
     ),
   );
   await tester.pumpAndSettle();
   if (profile == null) {
     await _tapVisible(tester, find.text('Continuer en tant que visiteur'));
   }
+  // The navigation bar is on the list, not on the map.
+  await _tapVisible(tester, find.byTooltip('Voir en liste'));
 }
 
 Future<void> _openCommunity(WidgetTester tester) async {
@@ -345,6 +348,7 @@ void main() {
       _report(id: 'r3', targetId: 'post-2'),
     ]);
     await _openApp(tester, moderation: moderation, profile: _admin);
+    await _goTo(tester, AppRoutes.profile);
     await _tapVisible(tester, find.text('Modération'));
     expect(find.text('Titre signalé post-1'), findsWidgets);
 
@@ -372,6 +376,7 @@ void main() {
       (WidgetTester tester) async {
     final moderation = FakeModerationRepository([_report(isTargetHidden: true)]);
     await _openApp(tester, moderation: moderation, profile: _admin);
+    await _goTo(tester, AppRoutes.profile);
     await _tapVisible(tester, find.text('Modération'));
 
     expect(find.textContaining('Masqué automatiquement'), findsOneWidget);
@@ -391,6 +396,7 @@ void main() {
       _hidden(ReportTargetType.listing, 'listing-1'),
     ]);
     await _openApp(tester, moderation: moderation, profile: _admin);
+    await _goTo(tester, AppRoutes.profile);
     await _tapVisible(tester, find.text('Modération'));
     await _tapVisible(tester, find.text('Masqués'));
     expect(find.text('Titre masqué post-1'), findsOneWidget);
