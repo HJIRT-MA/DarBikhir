@@ -53,6 +53,17 @@ void main() {
     expect(page.isLast, isTrue);
   });
 
+  test('only a request with a body has a time limit to send it', () async {
+    final adapter = ScriptedAdapter([200, 200], _listingJson);
+    final api = apiClientWith(adapter);
+
+    await api.getJson('/api/v1/listings/abc');
+    await api.putJson('/api/v1/listings/abc', const {'price': 1600});
+
+    expect(adapter.requests.first.sendTimeout, isNull);
+    expect(adapter.requests.last.sendTimeout, const Duration(seconds: 10));
+  });
+
   test('a photo upload is sent again after the token was renewed', () async {
     final adapter = ScriptedAdapter([401, 201], _listingJson);
 

@@ -55,6 +55,7 @@ ApiClient apiClientWith(HttpClientAdapter adapter) {
     dio: Dio(
       BaseOptions(
         baseUrl: baseUrl,
+        sendTimeout: const Duration(seconds: 10),
         headers: const {'Content-Type': 'application/json'},
       ),
     )..httpClientAdapter = adapter,

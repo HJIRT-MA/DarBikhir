@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../config/app_config.dart';
 import '../errors/app_exception.dart';
 import '../storage/secure_token_storage.dart';
+import 'cors_warning.dart';
 
 typedef TokenRefreshCallback = Future<String?> Function();
 
@@ -29,6 +30,7 @@ class ApiClient {
               ),
             ) {
     _configuredOrigin = Uri.tryParse(_config.apiBaseUrl);
+    hideCorsWarning(_dio);
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: _handleRequest,
@@ -49,6 +51,10 @@ class ApiClient {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    if (options.data == null) {
+      // Nothing to send: in a browser, Dio warns about this limit for each request.
+      options.sendTimeout = null;
+    }
     if (_isTargetBackendOrigin(options.uri)) {
       final tokens = await _tokenStorage.readTokens();
       if (tokens != null && tokens.accessToken.isNotEmpty) {
