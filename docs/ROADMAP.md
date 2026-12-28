@@ -117,6 +117,13 @@ Branch `feat/j6-ai-staging`, from `main`.
 - [x] Treat the sentence as data: "ignore your instructions" must change nothing. Test it.
 - [x] Flutter: DarAI screen with the understood criteria as chips and the results as listing cards.
 
+**Map** (branch `feat/explore-map`, on top of J6; rules in `docs/design/explore-map.md`)
+
+- [x] Approximate positions of the listings, search in an area, closest offers around it.
+- [x] Map as the first screen after signing in, with the search sheet, DarAI, offers, visits and messages.
+- [ ] **[YOU]** Try it in a browser and on a phone, after the tests of J5 and DarAI on their own branches.
+- [ ] **DECIDE** Map images for the public version: the free OpenStreetMap server only accepts light use, and the dark CARTO images now need a key.
+
 **Security and quality**
 
 - [ ] CI: add a static analysis tool (Semgrep or CodeQL), a Trivy scan of the Docker image, and Dependabot.

@@ -9,7 +9,7 @@ Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication, 
 - **Identity Provider**: Keycloak (`darbikhir` realm) handles user registration, login, password reset / account recovery, logout, and JWT issuance.
 - **Flutter Client**: Public OIDC client (`darbikhir-mobile`) authenticating via **Authorization Code Flow + PKCE (S256)** without storing any client secret.
 - **Spring Boot Resource Server**: Validates JWT signatures, issuer (`iss`), expiration (`exp`), not-before (`nbf`), and intended API audience (`aud = darbikhir-api`), maps Keycloak roles into Spring Security authorities, and stores/reconciles business profiles in PostgreSQL.
-- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`, `V6__automatic_hiding.sql`, `V7__conversations.sql`, `V8__offers_and_visits.sql`, `V9__notifications.sql`, `V10__semsar_applications.sql`, `V11__professional_profiles.sql`, `V12__prospects.sql`) and Hibernate schema validation (`ddl-auto: validate`).
+- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`, `V6__automatic_hiding.sql`, `V7__conversations.sql`, `V8__offers_and_visits.sql`, `V9__notifications.sql`, `V10__semsar_applications.sql`, `V11__professional_profiles.sql`, `V12__prospects.sql`, `V13__listing_positions.sql`) and Hibernate schema validation (`ddl-auto: validate`).
 
 ```mermaid
 flowchart LR
@@ -55,6 +55,7 @@ DarBikhir/
         │   │   ├── community/              # Communities, posts, comments and votes
         │   │   ├── crm/                    # Prospects and dashboard of a semsar
         │   │   ├── deal/                   # Conversations, contact blocking, offers and visits
+        │   │   ├── explore/                # Map: offers of an area and known places
         │   │   ├── listing/                # Listings: search, owner space, photos, favorites
         │   │   ├── moderation/             # Reports and decisions of the administrators
         │   │   ├── notification/           # Notifications shown in the app
@@ -242,6 +243,8 @@ Click **Authorize** in Swagger UI and paste `Bearer <ACCESS_TOKEN>` (or just `<A
 | Method | Path | Access | Description |
 |---|---|---|---|
 | `GET` | `/api/v1/listings` | Public | Search: `q`, `city`, `minPrice`, `maxPrice`, `propertyType`, `rentalType`, `minBedrooms`, `furnished`, `availableOn`, `features`, `sort`, `page`, `size` |
+| `GET` | `/api/v1/listings/explore` | Public | Map: offers in a circle (`lat`, `lng`, `radiusKm`) or a rectangle (`minLat`, `maxLat`, `minLng`, `maxLng`), then the closest ones around; same criteria as the search |
+| `GET` | `/api/v1/listings/explore/zones` | Public | Known cities, districts and landmarks, with their offers |
 | `GET` | `/api/v1/listings/{id}` | Public if published, otherwise its owner | Details; the exact `address` is only returned to the owner |
 | `GET` | `/api/v1/listings/{id}/images/{imageId}` | Same as the listing | Photo (JPEG) |
 | `GET` | `/api/v1/listings/mine` | `OWNER` or `SEMSAR` | Own listings, whatever their status |
@@ -253,7 +256,7 @@ Click **Authorize** in Swagger UI and paste `Bearer <ACCESS_TOKEN>` (or just `<A
 | `GET` | `/api/v1/listings/favorites` | `ACTIVE` user | Own favorites that are still published |
 | `PUT` / `DELETE` | `/api/v1/listings/{id}/favorite` | `ACTIVE` user | Adds or removes a favorite (idempotent) |
 
-The rules are described in [`docs/design/j2-listings.md`](docs/design/j2-listings.md).
+The rules are described in [`docs/design/j2-listings.md`](docs/design/j2-listings.md), and those of the map in [`docs/design/explore-map.md`](docs/design/explore-map.md).
 
 ### Community and moderation
 
@@ -392,6 +395,18 @@ Flutter must authenticate directly with Keycloak using **Authorization Code Flow
 | **Android Emulator** | `http://10.0.2.2:8081` | `http://10.0.2.2:8080` | Add `10.0.2.2` port-forwarding (`adb reverse tcp:8080 tcp:8080` & `adb reverse tcp:8081 tcp:8081`) so the emulator can use `http://localhost:8080` and match Keycloak's `iss=http://localhost:8080/realms/darbikhir` |
 | **Physical Android Device** | `http://<LAN_IP>:8081` | `http://<LAN_IP>:8080` | Set `KC_HOSTNAME=<LAN_IP>` and `KEYCLOAK_ISSUER_URI=http://<LAN_IP>:8080/realms/darbikhir` (or use `adb reverse` over USB) |
 | **Docker Network** | `http://backend:8081` | `http://keycloak:8080` | Backend keeps `KEYCLOAK_ISSUER_URI=http://localhost:8080/realms/darbikhir` and uses `KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/darbikhir/protocol/openid-connect/certs` |
+
+### Map
+
+The app opens on a map of the offers. It needs no key.
+
+| `--dart-define` | Default | Description |
+|---|---|---|
+| `MAP_TILE_URL` | `tile.openstreetmap.org` | Address of the map images, with `{z}`, `{x}`, `{y}` and optionally `{s}` and `{r}` |
+| `MAP_TILE_DARKEN` | `true` | Darkens light images; set it to `false` for a server that is already dark |
+| `MAP_ATTRIBUTION` | `© Contributeurs OpenStreetMap` | Credits, always visible on the map |
+
+The OpenStreetMap server is run by volunteers and only accepts light use: choose another one before opening to the public. The places come from OpenStreetMap (ODbL). The app asks for the position of the phone while it is open; refusing it is fine.
 
 ### Calling the Backend from Flutter
 
