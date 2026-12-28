@@ -430,12 +430,15 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
         MarkerClusterLayerWidget(
           options: MarkerClusterLayerOptions(
             markers: _markers,
-            maxClusterRadius: 46,
+            // About the width of a price, so that two of them never overlap.
+            maxClusterRadius: 80,
             size: const Size(42, 42),
             disableClusteringAtZoom: 17,
             maxZoom: 16,
-            padding: EdgeInsets.fromLTRB(60, 120, 60, _mapSize.height * _half),
+            // Opens a group above the sheet and the banner.
+            padding: EdgeInsets.fromLTRB(50, 80, 50, _mapSize.height * 0.63),
             showPolygon: false,
+            centerMarkerOnClick: false,
             markerChildBehavior: false,
             onMarkerTap: (marker) {
               if (marker is PinMarker) _select(marker.pin);

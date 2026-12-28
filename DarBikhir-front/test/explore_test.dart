@@ -658,7 +658,7 @@ void main() {
       expect(_location(tester), AppRoutes.explore);
       expect(find.text('Où et pour combien ?'), findsOneWidget);
       expect(find.text('Essayez DarAI'), findsOneWidget);
-      expect(find.text('© OpenStreetMap © CARTO'), findsOneWidget);
+      expect(find.text('© Contributeurs OpenStreetMap'), findsOneWidget);
       expect(_pill(), findsOneWidget);
       expect(_pill('near'), findsOneWidget);
       await tester.scrollUntilVisible(
@@ -697,8 +697,11 @@ void main() {
         ),
       );
       await app.open(tester, profile: testProfile());
+      final place = tester.getCenter(_pill());
       await _tap(tester, _pill());
 
+      // The map stays still when the price is already well visible.
+      expect(tester.getCenter(_pill()), place);
       expect(find.text('Semsar vérifié : voir sa page'), findsOneWidget);
       expect(
         tester.widget<PricePill>(find.byType(PricePill)).isSelected,
