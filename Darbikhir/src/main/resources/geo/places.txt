@@ -13,13 +13,13 @@ Casablanca|Aïn Diab|33.5812|-7.6844|corniche,عين الدياب
 Casablanca|Casablanca Finance City|33.5632|-7.6604|cfc,casa anfa
 Casablanca|Palmier|33.5807|-7.6289|palmiers
 Casablanca|Val Fleuri|33.5749|-7.6370|
-Casablanca|Derb Ghallef|33.5736|-7.6296|درب غلف
-Casablanca|Les Hôpitaux|33.5771|-7.6171|quartier des hopitaux
+Casablanca|Derb Ghallef|33.5736|-7.6296|ghallef,درب غلف,غلف
+Casablanca|Les Hôpitaux|33.5771|-7.6171|hopitaux,quartier des hopitaux
 Casablanca|Centre-Ville|33.5906|-7.6139|centre,sidi belyout,وسط المدينة
 Casablanca|Ancienne Médina|33.6007|-7.6203|medina,المدينة القديمة
 Casablanca|Mers Sultan|33.5758|-7.5999|مرس السلطان
 Casablanca|Habous|33.5775|-7.6064|الاحباس
-Casablanca|Al Fida|33.5649|-7.5966|derb sultan,الفداء
+Casablanca|Al Fida|33.5649|-7.5966|fida,derb sultan,الفداء
 Casablanca|Oasis|33.5589|-7.6386|l oasis,الوازيس
 Casablanca|Californie|33.5412|-7.6260|كاليفورنيا
 Casablanca|Beauséjour|33.5684|-7.6493|
@@ -46,7 +46,7 @@ Rabat||34.0209|-6.8416|rbat,rbatt,الرباط
 Rabat|Agdal|33.9983|-6.8543|اكدال
 Rabat|Hassan|34.0182|-6.8308|حسان
 Rabat|Océan|34.0225|-6.8478|المحيط
-Rabat|Hay Riad|33.9585|-6.8694|hay ryad,riad,حي الرياض
+Rabat|Hay Riad|33.9585|-6.8694|hay ryad,riad,حي الرياض,الرياض
 Rabat|Souissi|33.9688|-6.8348|السويسي
 Rabat|Yacoub El Mansour|33.9895|-6.8811|يعقوب المنصور
 Rabat|Youssoufia|33.9980|-6.8154|اليوسفية
