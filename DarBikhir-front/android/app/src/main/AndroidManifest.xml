@@ -7,11 +7,12 @@
         android:label="DarBikhir"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- No empty taskAffinity here, although the Flutter template adds one:
+             the Keycloak answer would open in another task and the sign-in would be lost. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
