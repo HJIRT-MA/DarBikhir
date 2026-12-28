@@ -94,6 +94,7 @@ public class SecurityConfig {
                                 HttpMethod.GET,
                                 "/api/v1/listings",
                                 "/api/v1/listings/*",
+                                "/api/v1/listings/explore/zones",
                                 "/api/v1/listings/*/images/*",
                                 "/api/v1/communities",
                                 "/api/v1/communities/*",

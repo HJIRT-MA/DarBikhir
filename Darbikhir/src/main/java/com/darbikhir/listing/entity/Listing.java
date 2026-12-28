@@ -1,5 +1,6 @@
 package com.darbikhir.listing.entity;
 
+import com.darbikhir.common.geo.GeoPoint;
 import com.darbikhir.common.text.SearchText;
 import com.darbikhir.user.entity.User;
 import com.darbikhir.user.entity.UserStatus;
@@ -66,6 +67,17 @@ public class Listing {
     /** Exact address, only ever returned to the owner of the listing. */
     @Column(name = "address", length = 255)
     private String address;
+
+    /** Approximate position, taken from the city and the district; empty when they are unknown. */
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
+    /** Key of the Place where the listing was put on the map. */
+    @Column(name = "zone_key", length = 160)
+    private String zoneKey;
 
     /** Normalized title, city and district, used by the free text search. */
     @Column(name = "search_text", nullable = false, length = 500)
@@ -156,6 +168,27 @@ public class Listing {
     private void refreshSearchColumns() {
         this.cityKey = SearchText.normalize(city);
         this.searchText = SearchText.normalize(title + " " + city + " " + district);
+    }
+
+    public void placeAt(String zoneKey, GeoPoint position) {
+        this.zoneKey = zoneKey;
+        this.latitude = position.latitude();
+        this.longitude = position.longitude();
+    }
+
+    public void removeFromMap() {
+        this.zoneKey = null;
+        this.latitude = null;
+        this.longitude = null;
+    }
+
+    /** Null when the listing is not on the map. */
+    public GeoPoint getPosition() {
+        return zoneKey == null ? null : new GeoPoint(latitude, longitude);
+    }
+
+    public String getZoneKey() {
+        return zoneKey;
     }
 
     public void publish() {

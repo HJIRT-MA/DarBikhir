@@ -1,0 +1,121 @@
+# Approximate centres of the cities and districts, used to place the listings on the map.
+# City | District or landmark (empty for the city itself) | Latitude | Longitude | Other names, separated by commas
+# Prefix a name with * for a landmark: it can be searched, but no listing is placed on it.
+# Districts: (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright
+Casablanca||33.5731|-7.5898|casa,dar el beida,dar beida,الدار البيضاء,كازا
+Casablanca|Maârif|33.5836|-7.6367|maarif extension,المعاريف
+Casablanca|Gauthier|33.5898|-7.6306|كوتييه
+Casablanca|Racine|33.5896|-7.6407|راسين
+Casablanca|Bourgogne|33.5986|-7.6419|بوركون
+Casablanca|Anfa|33.5786|-7.6906|انفا
+Casablanca|Anfa Supérieur|33.5890|-7.6639|
+Casablanca|Aïn Diab|33.5812|-7.6844|corniche,عين الدياب
+Casablanca|Casablanca Finance City|33.5632|-7.6604|cfc,casa anfa
+Casablanca|Palmier|33.5807|-7.6289|palmiers
+Casablanca|Val Fleuri|33.5749|-7.6370|
+Casablanca|Derb Ghallef|33.5736|-7.6296|درب غلف
+Casablanca|Les Hôpitaux|33.5771|-7.6171|quartier des hopitaux
+Casablanca|Centre-Ville|33.5906|-7.6139|centre,sidi belyout,وسط المدينة
+Casablanca|Ancienne Médina|33.6007|-7.6203|medina,المدينة القديمة
+Casablanca|Mers Sultan|33.5758|-7.5999|مرس السلطان
+Casablanca|Habous|33.5775|-7.6064|الاحباس
+Casablanca|Al Fida|33.5649|-7.5966|derb sultan,الفداء
+Casablanca|Oasis|33.5589|-7.6386|l oasis,الوازيس
+Casablanca|Californie|33.5412|-7.6260|كاليفورنيا
+Casablanca|Beauséjour|33.5684|-7.6493|
+Casablanca|CIL|33.5725|-7.6577|
+Casablanca|Polo|33.5587|-7.6164|
+Casablanca|Aïn Chock|33.5371|-7.5982|ain chok,عين الشق
+Casablanca|Sidi Maârouf|33.5286|-7.6465|سيدي معروف
+Casablanca|Lissasfa|33.5315|-7.6724|lissassfa,lissasfa,ليساسفة
+Casablanca|Hay Hassani|33.5703|-7.6785|الحي الحسني
+Casablanca|Oulfa|33.5545|-7.6798|el oulfa,al oulfa,الالفة
+Casablanca|Hay Mohammadi|33.5841|-7.5570|hay mohammedi,الحي المحمدي
+Casablanca|Aïn Sebaâ|33.6060|-7.5388|عين السبع
+Casablanca|Sidi Bernoussi|33.6191|-7.5003|bernoussi,سيدي البرنوصي,البرنوصي
+Casablanca|Sidi Moumen|33.5844|-7.5072|سيدي مومن
+Casablanca|Belvédère|33.5932|-7.5958|roches noires,assoukhour assawda
+Casablanca|Ben M'Sick|33.5543|-7.5814|ben msik,ابن مسيك
+Casablanca|Moulay Rachid|33.5675|-7.5452|مولاي رشيد
+Casablanca|Sbata|33.5377|-7.5640|سباتة
+Casablanca|Sidi Othmane|33.5570|-7.5604|سيدي عثمان
+Casablanca|*Twin Center|33.5867|-7.6326|twin,توين سنتر
+Casablanca|*Morocco Mall|33.5764|-7.7069|موروكو مول
+Casablanca|*Gare Casa-Voyageurs|33.5899|-7.5911|casa voyageurs
+Rabat||34.0209|-6.8416|rbat,rbatt,الرباط
+Rabat|Agdal|33.9983|-6.8543|اكدال
+Rabat|Hassan|34.0182|-6.8308|حسان
+Rabat|Océan|34.0225|-6.8478|المحيط
+Rabat|Hay Riad|33.9585|-6.8694|hay ryad,riad,حي الرياض
+Rabat|Souissi|33.9688|-6.8348|السويسي
+Rabat|Yacoub El Mansour|33.9895|-6.8811|يعقوب المنصور
+Rabat|Youssoufia|33.9980|-6.8154|اليوسفية
+Rabat|Takaddoum|33.9845|-6.8203|التقدم
+Rabat|Les Orangers|34.0148|-6.8430|orangers
+Rabat|Diour Jamaa|34.0171|-6.8477|ديور الجامع
+Rabat|Madinat Al Irfane|33.9817|-6.8646|al irfane,العرفان
+Rabat|Hay Al Fath|33.9694|-6.8992|hay el fath,حي الفتح
+Rabat|Guich Oudaya|33.9394|-6.8863|
+Salé||34.0389|-6.8166|sla,سلا
+Salé|Tabriquet|34.0426|-6.8071|تابريكت
+Salé|Bettana|34.0313|-6.8108|بطانة
+Salé|Salé El Jadida|33.9990|-6.7429|sala al jadida,سلا الجديدة
+Salé|Hay Moulay Ismail|34.0270|-6.7817|moulay ismail
+Salé|Layayda|34.0596|-6.7698|laayayda,العيايدة
+Témara||33.9264|-6.9100|temara,تمارة
+Témara|Harhoura|33.9302|-6.9471|الهرهورة
+Témara|Massira|33.9251|-6.9330|wifaq
+Marrakech||31.6295|-7.9811|marrakesh,kech,مراكش
+Marrakech|Guéliz|31.6322|-8.0108|جليز,كليز
+Marrakech|Hivernage|31.6226|-8.0083|l hivernage
+Marrakech|Médina|31.6330|-7.9885|المدينة
+Marrakech|Bab Doukkala|31.6322|-7.9970|باب دكالة
+Marrakech|Annakhil|31.6509|-7.9592|palmeraie,النخيل
+Marrakech|M'hamid|31.5912|-8.0477|mhamid,المحاميد
+Marrakech|Massira|31.6343|-8.0665|المسيرة
+Marrakech|Sidi Youssef Ben Ali|31.6090|-7.9679|syba,سيدي يوسف بن علي
+Marrakech|Agdal|31.5953|-7.9892|
+Marrakech|Azli|31.6234|-8.0530|
+Marrakech|Socoma|31.6193|-8.0644|
+Marrakech|Issil|31.6593|-8.0099|
+Marrakech|Amerchich|31.6696|-8.0044|
+Tanger||35.7673|-5.7998|tangier,tanja,طنجة
+Tanger|Médina|35.7864|-5.8110|
+Tanger|Marchan|35.7873|-5.8189|مرشان
+Tanger|Iberia|35.7826|-5.8209|
+Tanger|Malabata|35.7787|-5.7552|ghandouri
+Tanger|Bni Makada|35.7511|-5.8188|beni makada,بني مكادة
+Tanger|Boukhalef|35.7338|-5.8831|بوخالف
+Tanger|Casabarata|35.7646|-5.8238|كاساباراطا
+Tanger|Moujahidine|35.7713|-5.8442|
+Tanger|Val Fleuri|35.7695|-5.8359|
+Tanger|Dradeb|35.7865|-5.8308|
+Fès||34.0333|-5.0000|fez,فاس
+Fès|Médina|34.0631|-4.9738|fes medina,fes el bali,المدينة
+Fès|Fès Jdid|34.0559|-4.9908|fes el jadid
+Fès|Ville Nouvelle|34.0380|-4.9997|agdal,centre ville
+Fès|Saïss|34.0138|-4.9847|سايس
+Fès|Zouagha|34.0154|-5.0369|زواغة
+Fès|Bensouda|34.0126|-5.0592|بنسودة
+Fès|Narjiss|34.0165|-4.9900|mont fleuri
+Fès|Sidi Brahim|34.0267|-4.9877|سيدي ابراهيم
+Agadir||30.4278|-9.5981|اكادير
+Agadir|Talborjt|30.4237|-9.5906|تالبرجت
+Agadir|Founty|30.3946|-9.5931|sonaba
+Agadir|Hay Mohammadi|30.4356|-9.5563|hay mohammedi
+Agadir|Dakhla|30.4108|-9.5495|الداخلة
+Agadir|Salam|30.4012|-9.5490|السلام
+Agadir|El Houda|30.3992|-9.5375|الهدى
+Agadir|Tikiouine|30.3787|-9.5048|تيكيوين
+Agadir|Anza|30.4520|-9.6591|انزا
+Agadir|Bensergao|30.3887|-9.5694|بنسركاو
+Agadir|Marina|30.4250|-9.6171|
+El Jadida||33.2316|-8.5007|jadida,الجديدة
+Meknès||33.8935|-5.5473|مكناس
+Oujda||34.6867|-1.9114|وجدة
+Kénitra||34.2610|-6.5802|القنيطرة
+Tétouan||35.5785|-5.3684|تطوان
+Mohammédia||33.6861|-7.3829|المحمدية
+Essaouira||31.5085|-9.7595|الصويرة
+Settat||33.0010|-7.6166|سطات
+Benguerir||32.2359|-7.9538|بن جرير

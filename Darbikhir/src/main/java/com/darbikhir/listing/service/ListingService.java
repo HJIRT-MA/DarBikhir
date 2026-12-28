@@ -42,16 +42,19 @@ public class ListingService {
     private final UserService userService;
     private final FileStorageService fileStorage;
     private final PhotoProcessor photoProcessor;
+    private final ListingPositions positions;
 
     public ListingService(
             ListingRepository listingRepository,
             UserService userService,
             FileStorageService fileStorage,
-            PhotoProcessor photoProcessor) {
+            PhotoProcessor photoProcessor,
+            ListingPositions positions) {
         this.listingRepository = listingRepository;
         this.userService = userService;
         this.fileStorage = fileStorage;
         this.photoProcessor = photoProcessor;
+        this.positions = positions;
     }
 
     // --- Public browsing: the token is optional ---
@@ -215,11 +218,12 @@ public class ListingService {
 
     // --- Mapping ---
 
-    private static void apply(ListingRequest request, Listing listing) {
+    private void apply(ListingRequest request, Listing listing) {
         listing.setTitle(request.title().trim());
         listing.setDescription(request.description().trim());
         listing.setCity(request.city().trim());
         listing.setDistrict(request.district().trim());
+        positions.refresh(listing);
         listing.setAddress(StringUtils.hasText(request.address()) ? request.address().trim() : null);
         listing.setPrice(request.price());
         listing.setPropertyType(request.propertyType());
