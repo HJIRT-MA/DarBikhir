@@ -425,6 +425,17 @@ class ExploreMapController extends ChangeNotifier {
         _filter = _filter.withQuery('');
         await refresh();
       }
+      if (session == _session &&
+          zone == null &&
+          _errorMessage == null &&
+          _filter.isEmpty &&
+          _ignoredWords.isNotEmpty) {
+        // Nothing was understood: the same offers without a word would look like an answer.
+        _notice = 'Aucun lieu connu ni aucune offre pour '
+            '« ${_ignoredWords.join(' ')} ». La carte n’a pas bougé.';
+        _ignoredWords = const [];
+        _notify();
+      }
       return null;
     } on AppException catch (e) {
       return e.message;

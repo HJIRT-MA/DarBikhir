@@ -47,7 +47,7 @@ Couleurs dans `explore_theme.dart` ; un test vérifie que chaque texte a un cont
 | Sans position | Centre de Casablanca et bouton « Choisir un quartier » |
 | Déconnexion | Efface filtres, sélection, position et lieux récents |
 | Compte suspendu | Arrive sur son profil, qui explique son état |
-| DarAI | La phrase passe par `/api/v1/ai/search`. Le quartier compris déplace la carte ; les autres critères filtrent. « b 3500 » est compris comme un prix, même sans « dh ». Réservé aux membres |
+| DarAI | La phrase passe par `/api/v1/ai/search`. Le quartier compris déplace la carte ; les autres critères filtrent. « b 3500 » est compris comme un prix, même sans « dh ». Si le lieu est inconnu et que rien d'autre n'est compris, un message le dit et la carte ne bouge pas. Réservé aux membres |
 
 ## API
 

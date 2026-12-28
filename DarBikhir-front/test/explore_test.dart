@@ -601,6 +601,21 @@ void main() {
       expect(app.map.filter.city, isEmpty);
     });
 
+    test('DarAI: an unknown place is said, and the map does not move', () async {
+      final app = _Controllers(
+        ai: FakeAiRepository(criteria: const AiCriteria(q: 'bayt al maarifa')),
+      );
+      await app.map.start();
+      await app.map.askDarAi('bayt al maarifa');
+      expect(app.map.anchor.value, casablancaCenter);
+      expect(app.map.notice, contains('« bayt al maarifa »'));
+      expect(app.map.ignoredWords, isEmpty);
+      expect(app.map.filter.isEmpty, isTrue);
+
+      await app.map.chooseZone(_rabatZone);
+      expect(app.map.notice, isNull);
+    });
+
     test('DarAI: a city out of the map stays a criterion', () async {
       final app = _Controllers(
         ai: FakeAiRepository(criteria: const AiCriteria(city: 'Tiznit')),
