@@ -21,8 +21,7 @@ class ModerationNotifier {
     void targetHidden(Report report) {
         switch (report.getTargetType()) {
             case POST -> hidden(report.getPost());
-            case COMMENT -> notificationService.notifyAboutPost(NotificationType.COMMENT_HIDDEN,
-                    report.getComment().getAuthor(), report.getComment().getPost().getId());
+            case COMMENT -> hidden(report.getComment());
             case LISTING -> notificationService.notifyAboutListing(
                     NotificationType.LISTING_HIDDEN, report.getListing());
         }
@@ -30,6 +29,11 @@ class ModerationNotifier {
 
     void hidden(Post post) {
         notificationService.notifyAboutPost(NotificationType.POST_HIDDEN, post.getAuthor(), post.getId());
+    }
+
+    void hidden(Comment comment) {
+        notificationService.notifyAboutPost(
+                NotificationType.COMMENT_HIDDEN, comment.getAuthor(), comment.getPost().getId());
     }
 
     void restored(Post post) {

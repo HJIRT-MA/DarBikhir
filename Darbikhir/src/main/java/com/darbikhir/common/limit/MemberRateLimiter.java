@@ -84,6 +84,9 @@ public class MemberRateLimiter {
     private int limitOf(MemberAction action) {
         return switch (action) {
             case POST -> limits.getPostsPerHour();
+            case POST_IMAGE -> limits.getPostImagesPerHour();
+            case VOTE -> limits.getVotesPerHour();
+            case COMMUNITY -> limits.getCommunitiesPerHour();
             case COMMENT -> limits.getCommentsPerHour();
             case REPORT -> limits.getReportsPerHour();
             case CONVERSATION -> limits.getConversationsPerHour();

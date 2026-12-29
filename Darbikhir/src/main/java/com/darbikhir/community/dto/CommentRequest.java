@@ -10,7 +10,7 @@ public record CommentRequest(
         @NotBlank(message = "Text is required")
         @Size(max = 2000, message = "Text must not exceed 2000 characters")
         String body,
-        @Schema(description = "Comment being answered; it must not be a reply itself. Ignored when editing.")
+        @Schema(description = "Comment being answered, up to 10 levels deep. Ignored when editing.")
         UUID parentId
 ) {
 }

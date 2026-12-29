@@ -10,7 +10,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MappedSuperclass;
-import jakarta.persistence.PrePersist;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -44,32 +43,49 @@ public abstract class Contribution {
     @Column(name = "hidden_reason", length = 500)
     private String hiddenReason;
 
+    /** True when the moderators of the community hid it: only then can they show it again. */
+    @Column(name = "hidden_by_community", nullable = false)
+    private boolean hiddenByCommunity;
+
     protected Contribution() {
     }
 
     protected Contribution(User author) {
         this.author = author;
-    }
-
-    @PrePersist
-    protected void onCreate() {
         this.createdAt = Instant.now();
     }
 
+    /** Decision of an administrator. It replaces the one of a community, which can then no longer undo it. */
     public void hide(String reason) {
+        if (hiddenByCommunity) {
+            restore();
+        }
         if (hiddenAt == null) {
             this.hiddenAt = Instant.now();
             this.hiddenReason = reason;
         }
     }
 
+    /** Decision of a moderator of the community. */
+    public void hideByCommunity(String reason) {
+        if (hiddenAt == null) {
+            hide(reason);
+            this.hiddenByCommunity = true;
+        }
+    }
+
     public void restore() {
         this.hiddenAt = null;
         this.hiddenReason = null;
+        this.hiddenByCommunity = false;
     }
 
     public boolean isHidden() {
         return hiddenAt != null;
+    }
+
+    public boolean isHiddenByCommunity() {
+        return hiddenByCommunity;
     }
 
     public boolean isVisibleToEveryone() {

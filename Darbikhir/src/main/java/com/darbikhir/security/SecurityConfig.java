@@ -93,7 +93,11 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/listings/mine",
                                 "/api/v1/listings/favorites",
-                                "/api/v1/semsars/me"
+                                "/api/v1/semsars/me",
+                                "/api/v1/communities/joined",
+                                "/api/v1/posts/home",
+                                "/api/v1/posts/saved",
+                                "/api/v1/members/blocked"
                         ).access(activeAccount)
                         .requestMatchers(
                                 HttpMethod.GET,
@@ -104,8 +108,14 @@ public class SecurityConfig {
                                 "/api/v1/communities",
                                 "/api/v1/communities/*",
                                 "/api/v1/communities/*/posts",
+                                "/api/v1/communities/*/moderators",
+                                "/api/v1/posts",
                                 "/api/v1/posts/*",
                                 "/api/v1/posts/*/comments",
+                                "/api/v1/posts/*/images/*",
+                                "/api/v1/members/*",
+                                "/api/v1/members/*/posts",
+                                "/api/v1/members/*/comments",
                                 "/api/v1/semsars/*"
                         ).permitAll()
                         // Suspended users may still read their own profile, so the app can show their status.

@@ -3,7 +3,11 @@ package com.darbikhir.common.limit;
 /** Actions limited per member, to stop spam. */
 public enum MemberAction {
     POST,
+    POST_IMAGE,
     COMMENT,
+    VOTE,
+    /** Creating a community. */
+    COMMUNITY,
     REPORT,
     CONVERSATION,
     MESSAGE,

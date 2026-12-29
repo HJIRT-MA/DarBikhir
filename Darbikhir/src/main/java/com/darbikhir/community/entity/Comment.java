@@ -22,10 +22,19 @@ public class Comment extends Contribution {
     @JoinColumn(name = "post_id", nullable = false, updatable = false)
     private Post post;
 
-    /** Null for a comment on the post itself; replies have one level only. */
+    /** Null for a comment on the post itself. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_id", updatable = false)
     private Comment parent;
+
+    /** The comment that starts the thread; null for that comment itself. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "root_id", updatable = false)
+    private Comment root;
+
+    /** 0 for a comment on the post, 1 for its replies, and so on. */
+    @Column(name = "depth", nullable = false, updatable = false)
+    private int depth;
 
     @Column(name = "body", nullable = false, length = 2000)
     private String body;
@@ -41,6 +50,10 @@ public class Comment extends Contribution {
         super(author);
         this.post = post;
         this.parent = parent;
+        if (parent != null) {
+            this.root = parent.root == null ? parent : parent.root;
+            this.depth = parent.depth + 1;
+        }
         this.body = body;
     }
 
@@ -68,8 +81,12 @@ public class Comment extends Contribution {
         return deletedAt != null;
     }
 
-    public boolean isReply() {
-        return parent != null;
+    public int getDepth() {
+        return depth;
+    }
+
+    public Comment getRoot() {
+        return root;
     }
 
     public Post getPost() {

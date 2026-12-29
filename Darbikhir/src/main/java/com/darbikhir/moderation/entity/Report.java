@@ -124,6 +124,37 @@ public class Report {
         };
     }
 
+    /** @return the community of the reported post or comment, null for a listing */
+    public String getCommunitySlug() {
+        Post reported = comment != null ? comment.getPost() : post;
+        return reported == null ? null : reported.getCommunity().getSlug();
+    }
+
+    public boolean isTargetWrittenBy(UUID userId) {
+        return switch (getTargetType()) {
+            case POST -> post.isWrittenBy(userId);
+            case COMMENT -> comment.isWrittenBy(userId);
+            case LISTING -> listing.isOwnedBy(userId);
+        };
+    }
+
+    public boolean isTargetHidden() {
+        return switch (getTargetType()) {
+            case POST -> post.isHidden();
+            case COMMENT -> comment.isHidden() || comment.getPost().isHidden();
+            case LISTING -> listing.isHidden();
+        };
+    }
+
+    /** Decision of a moderator of the community, for a post or a comment. */
+    public void hideTargetByCommunity(String moderatorReason) {
+        if (post != null) {
+            post.hideByCommunity(moderatorReason);
+        } else {
+            comment.hideByCommunity(moderatorReason);
+        }
+    }
+
     public void hideTarget(String moderatorReason) {
         switch (getTargetType()) {
             case POST -> post.hide(moderatorReason);

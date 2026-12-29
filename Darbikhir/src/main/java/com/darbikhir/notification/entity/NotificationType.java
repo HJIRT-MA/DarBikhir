@@ -10,6 +10,9 @@ public enum NotificationType {
     VISIT_PROPOSED,
     VISIT_CONFIRMED,
     VISIT_CANCELLED,
+    /** Somebody commented a post of the recipient. */
+    POST_REPLY,
+    COMMENT_REPLY,
     POST_HIDDEN,
     COMMENT_HIDDEN,
     LISTING_HIDDEN,

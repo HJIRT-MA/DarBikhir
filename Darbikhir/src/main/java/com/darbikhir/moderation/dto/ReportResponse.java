@@ -8,7 +8,7 @@ import com.darbikhir.user.entity.User;
 import java.time.Instant;
 import java.util.UUID;
 
-/** For moderators only: it names the reporter and contains the reported text. */
+/** For moderators only. The reporter is named to the administrators, not to the moderators of a community. */
 public record ReportResponse(
         UUID id,
         ReportTargetType targetType,
@@ -24,17 +24,25 @@ public record ReportResponse(
         Instant createdAt
 ) {
     public static ReportResponse from(Report report) {
+        return of(report, report.getReporter().getFullName());
+    }
+
+    public static ReportResponse anonymous(Report report) {
+        return of(report, null);
+    }
+
+    private static ReportResponse of(Report report, String reporterName) {
         return switch (report.getTargetType()) {
             case POST -> of(report, report.getPost().getTitle(), report.getPost().getBody(),
-                    report.getPost().getAuthor());
+                    report.getPost().getAuthor(), reporterName);
             case COMMENT -> of(report, report.getComment().getPost().getTitle(), report.getComment().getBody(),
-                    report.getComment().getAuthor());
+                    report.getComment().getAuthor(), reporterName);
             case LISTING -> of(report, report.getListing().getTitle(), report.getListing().getDescription(),
-                    report.getListing().getOwner());
+                    report.getListing().getOwner(), reporterName);
         };
     }
 
-    private static ReportResponse of(Report report, String title, String text, User author) {
+    private static ReportResponse of(Report report, String title, String text, User author, String reporterName) {
         return new ReportResponse(
                 report.getId(),
                 report.getTargetType(),
@@ -46,7 +54,7 @@ public record ReportResponse(
                 report.isTargetHiddenAutomatically(),
                 report.getReason(),
                 report.getDetails(),
-                report.getReporter().getFullName(),
+                reporterName,
                 report.getCreatedAt());
     }
 }

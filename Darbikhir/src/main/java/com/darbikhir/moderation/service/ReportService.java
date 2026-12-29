@@ -9,6 +9,7 @@ import com.darbikhir.common.response.PageResponse;
 import com.darbikhir.community.entity.Post;
 import com.darbikhir.community.repository.CommentRepository;
 import com.darbikhir.community.repository.PostRepository;
+import com.darbikhir.community.service.CommunityAccess;
 import com.darbikhir.config.AppProperties;
 import com.darbikhir.listing.repository.ListingRepository;
 import com.darbikhir.moderation.dto.DecisionAction;
@@ -45,6 +46,7 @@ public class ReportService {
             "nombreux signalements, en attente de vérification par un administrateur";
 
     private final ReportRepository reportRepository;
+    private final CommunityAccess access;
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
     private final ListingRepository listingRepository;
@@ -55,6 +57,7 @@ public class ReportService {
 
     public ReportService(
             ReportRepository reportRepository,
+            CommunityAccess access,
             PostRepository postRepository,
             CommentRepository commentRepository,
             ListingRepository listingRepository,
@@ -63,6 +66,7 @@ public class ReportService {
             ModerationNotifier notifier,
             AppProperties properties) {
         this.reportRepository = reportRepository;
+        this.access = access;
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
         this.listingRepository = listingRepository;
@@ -103,8 +107,43 @@ public class ReportService {
     @Transactional
     public DecisionResponse decide(UUID reportId, DecisionRequest request, Jwt jwt) {
         UUID moderatorId = userService.requireActiveUser(jwt).getId();
+        Report report = reportRepository.findById(reportId).orElseThrow(ReportService::reportNotFound);
+        return decide(report, request, moderatorId, false);
+    }
+
+    // --- Moderators of a community ---
+
+    @Transactional
+    public PageResponse<ReportResponse> listOpenIn(String slug, int page, int size, Jwt jwt) {
+        access.requireModerator(slug, jwt);
+        return PageResponse.from(
+                reportRepository.findOpenIn(slug, PageRequest.of(page, size)), ReportResponse::anonymous);
+    }
+
+    /**
+     * Anyone can create a community, so its moderators cannot close the reports about themselves,
+     * nor make a fraud report disappear before an administrator reads it.
+     */
+    @Transactional
+    public DecisionResponse decideIn(String slug, UUID reportId, DecisionRequest request, Jwt jwt) {
+        UUID moderatorId = access.requireModerator(slug, jwt).getId();
         Report report = reportRepository.findById(reportId)
-                .orElseThrow(() -> new ResourceNotFoundException("Report not found"));
+                .filter(found -> slug.equals(found.getCommunitySlug()))
+                .orElseThrow(ReportService::reportNotFound);
+        if (report.isTargetWrittenBy(moderatorId)) {
+            throw new BusinessRuleException("Moderators cannot judge their own content");
+        }
+        if (report.isOpen() && report.isTargetHidden()) {
+            throw new BusinessRuleException("An administrator must decide about this content");
+        }
+        if (request.action() == DecisionAction.DISMISS && reportRepository.isReportedAsFraud(report.getTargetId())) {
+            throw new BusinessRuleException("Only an administrator can dismiss a fraud report");
+        }
+        return decide(report, request, moderatorId, true);
+    }
+
+    private DecisionResponse decide(
+            Report report, DecisionRequest request, UUID moderatorId, boolean byCommunity) {
         boolean hide = request.action() == DecisionAction.HIDE;
         String note = request.note().trim();
         if (report.getTargetType() == ReportTargetType.POST) {
@@ -119,7 +158,11 @@ public class ReportService {
             throw new ConflictException("This report has already been settled");
         }
         if (hide) {
-            report.hideTarget(note);
+            if (byCommunity) {
+                report.hideTargetByCommunity(note);
+            } else {
+                report.hideTarget(note);
+            }
             notifier.targetHidden(report);
         } else if (report.isTargetHiddenAutomatically()) {
             report.getPost().restore();
@@ -127,7 +170,7 @@ public class ReportService {
         }
         log.info("SECURITY_AUDIT event={} moderatorId={} reportId={} targetType={} targetId={} settledReports={}",
                 hide ? "CONTENT_HIDDEN" : "REPORT_DISMISSED",
-                moderatorId, reportId, report.getTargetType(), report.getTargetId(), settled);
+                moderatorId, report.getId(), report.getTargetType(), report.getTargetId(), settled);
         return new DecisionResponse(settled);
     }
 
@@ -166,6 +209,10 @@ public class ReportService {
                         return Report.ofListing(listing, reporter, request.reason(), details);
                     });
         };
+    }
+
+    private static ResourceNotFoundException reportNotFound() {
+        return new ResourceNotFoundException("Report not found");
     }
 
     private static void refuseOwnContent(boolean ownContent) {

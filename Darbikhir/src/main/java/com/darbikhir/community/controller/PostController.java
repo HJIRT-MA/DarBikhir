@@ -6,8 +6,11 @@ import com.darbikhir.community.dto.CommentResponse;
 import com.darbikhir.community.dto.ContributionSort;
 import com.darbikhir.community.dto.PostRequest;
 import com.darbikhir.community.dto.PostResponse;
+import com.darbikhir.community.dto.PostSort;
+import com.darbikhir.community.dto.TopPeriod;
 import com.darbikhir.community.dto.VoteRequest;
 import com.darbikhir.community.dto.VoteResponse;
+import com.darbikhir.community.entity.PostTag;
 import com.darbikhir.community.service.CommentService;
 import com.darbikhir.community.service.PostService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,7 +18,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,9 +34,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.time.Duration;
 import java.util.UUID;
 
 @RestController
@@ -42,6 +54,83 @@ public class PostController {
     public PostController(PostService postService, CommentService commentService) {
         this.postService = postService;
         this.commentService = commentService;
+    }
+
+    @GetMapping
+    @Operation(summary = "List or search the posts of every community (public)")
+    public PageResponse<PostResponse> search(
+            @RequestParam(defaultValue = "") @Size(max = 100) String q,
+            @RequestParam(required = false) PostTag tag,
+            @RequestParam(defaultValue = "HOT") PostSort sort,
+            @RequestParam(defaultValue = "ALL") TopPeriod period,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size,
+            @AuthenticationPrincipal Jwt jwt) {
+        return postService.search(q, tag, sort, period, page, size, jwt);
+    }
+
+    @GetMapping("/home")
+    @Operation(summary = "List the posts of the communities that one joined")
+    public PageResponse<PostResponse> home(
+            @RequestParam(defaultValue = "HOT") PostSort sort,
+            @RequestParam(defaultValue = "ALL") TopPeriod period,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size,
+            @AuthenticationPrincipal Jwt jwt) {
+        return postService.home(sort, period, page, size, jwt);
+    }
+
+    @GetMapping("/saved")
+    @Operation(summary = "List one's own saved posts, the last saved first")
+    public PageResponse<PostResponse> listSaved(
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size,
+            @AuthenticationPrincipal Jwt jwt) {
+        return postService.listSaved(page, size, jwt);
+    }
+
+    @PutMapping("/{id}/saved")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Save a post to read it later (idempotent)")
+    public void save(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        postService.save(id, jwt);
+    }
+
+    @DeleteMapping("/{id}/saved")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Remove a post from the saved ones (idempotent)")
+    public void unsave(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        postService.unsave(id, jwt);
+    }
+
+    @GetMapping("/{id}/images/{imageId}")
+    @Operation(summary = "Download a photo; same visibility as its post")
+    public ResponseEntity<Resource> getImage(
+            @PathVariable UUID id, @PathVariable UUID imageId, @AuthenticationPrincipal Jwt jwt) {
+        PostService.PostPhoto photo = postService.getImage(id, imageId, jwt);
+        CacheControl cache = photo.publiclyVisible()
+                ? CacheControl.maxAge(Duration.ofHours(1)).cachePublic()
+                : CacheControl.noStore();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(photo.contentType()))
+                .cacheControl(cache)
+                .body(photo.resource());
+    }
+
+    @PostMapping(path = "/{id}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Add a JPEG or PNG photo to one's own post (5 MB maximum, 6 photos per post)")
+    public PostResponse addImage(
+            @PathVariable UUID id, @RequestPart("file") MultipartFile file, @AuthenticationPrincipal Jwt jwt)
+            throws IOException {
+        return postService.addImage(id, file.getBytes(), jwt);
+    }
+
+    @DeleteMapping("/{id}/images/{imageId}")
+    @Operation(summary = "Remove a photo from one's own post")
+    public PostResponse removeImage(
+            @PathVariable UUID id, @PathVariable UUID imageId, @AuthenticationPrincipal Jwt jwt) {
+        return postService.removeImage(id, imageId, jwt);
     }
 
     @GetMapping("/{id}")

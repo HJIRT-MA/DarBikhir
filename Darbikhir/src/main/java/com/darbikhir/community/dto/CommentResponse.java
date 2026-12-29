@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * @param removed true for a placeholder: the comment was deleted, hidden, or its author is suspended,
+ * @param removed true for a placeholder: the comment was deleted or hidden, or its author is suspended or blocked,
  *                but its replies are still shown. It says nothing about the author or the cause.
  */
 public record CommentResponse(

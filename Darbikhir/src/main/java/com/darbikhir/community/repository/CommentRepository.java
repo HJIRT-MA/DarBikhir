@@ -16,29 +16,36 @@ import java.util.UUID;
 
 public interface CommentRepository extends JpaRepository<Comment, UUID> {
 
-    /** Comments the viewer can read, plus the removed ones that still have replies to show. */
+    /** Comments on the post that the viewer can read, plus the removed ones that still have replies to show. */
     @Query("""
             select c from Comment c join fetch c.author a
-            where c.post.id = :postId and c.parent is null
+            where c.post.id = :postId and c.root is null
               and ((c.deletedAt is null
-                    and ((c.hiddenAt is null and a.status = com.darbikhir.user.entity.UserStatus.ACTIVE)
+                    and ((c.hiddenAt is null and a.status = com.darbikhir.user.entity.UserStatus.ACTIVE
+                          and not exists (select 1 from UserBlock b1
+                              where b1.blockerId = :viewerId and b1.blockedId = a.id))
                          or a.id = :viewerId))
-                or exists (select r.id from Comment r join r.author ra
-                    where r.parent = c and r.deletedAt is null
-                      and ((r.hiddenAt is null and ra.status = com.darbikhir.user.entity.UserStatus.ACTIVE)
-                           or ra.id = :viewerId)))
+                or exists (select 1 from Comment r join r.author ra
+                    where r.root = c and r.deletedAt is null
+                    and ((r.hiddenAt is null and ra.status = com.darbikhir.user.entity.UserStatus.ACTIVE
+                          and not exists (select 1 from UserBlock b2
+                              where b2.blockerId = :viewerId and b2.blockedId = ra.id))
+                         or ra.id = :viewerId)))
             """)
     Page<Comment> findThreads(@Param("postId") UUID postId, @Param("viewerId") UUID viewerId, Pageable pageable);
 
+    /** All the replies of these threads, at every depth, even the removed ones: they link the others together. */
     @Query("""
-            select r from Comment r join fetch r.author ra
-            where r.parent.id in :parentIds and r.deletedAt is null
-              and ((r.hiddenAt is null and ra.status = com.darbikhir.user.entity.UserStatus.ACTIVE)
-                   or ra.id = :viewerId)
+            select r from Comment r join fetch r.author where r.root.id in :threadIds
             order by r.createdAt, r.id
             """)
-    List<Comment> findVisibleReplies(
-            @Param("parentIds") Collection<UUID> parentIds, @Param("viewerId") UUID viewerId);
+    List<Comment> findReplies(@Param("threadIds") Collection<UUID> threadIds);
+
+    interface CommentCount {
+        UUID getPostId();
+
+        long getTotal();
+    }
 
     @Query("""
             select c.post.id as postId, count(c.id) as total from Comment c join c.author a
@@ -47,6 +54,21 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
             group by c.post.id
             """)
     List<CommentCount> countVisible(@Param("postIds") Collection<UUID> postIds);
+
+    /** Comments of a member that everyone can read, the latest first. */
+    @Query("""
+            select c from Comment c join fetch c.author a join fetch c.post p join fetch p.community join p.author pa
+            where a.id = :authorId and c.deletedAt is null and c.hiddenAt is null and p.hiddenAt is null
+              and pa.status = com.darbikhir.user.entity.UserStatus.ACTIVE
+            order by c.createdAt desc, c.id
+            """)
+    Page<Comment> findVisibleBy(@Param("authorId") UUID authorId, Pageable pageable);
+
+    @Query("""
+            select count(c.id) as total, coalesce(sum(c.score), 0) as score from Comment c
+            where c.author.id = :authorId and c.deletedAt is null and c.hiddenAt is null and c.post.hiddenAt is null
+            """)
+    ContributionTotals totals(@Param("authorId") UUID authorId);
 
     boolean existsByParentId(UUID parentId);
 
@@ -57,14 +79,15 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
             """)
     Page<Comment> findHidden(Pageable pageable);
 
+    @Query("""
+            select c from Comment c join fetch c.author join fetch c.post p
+            where p.community.slug = :slug and c.hiddenByCommunity = true and c.deletedAt is null
+            order by c.hiddenAt desc, c.id
+            """)
+    Page<Comment> findHiddenByCommunity(@Param("slug") String slug, Pageable pageable);
+
     /** Keeps the row locked until the end of the transaction. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Comment c where c.id = :id")
     Optional<Comment> findLocked(@Param("id") UUID id);
-
-    interface CommentCount {
-        UUID getPostId();
-
-        long getTotal();
-    }
 }

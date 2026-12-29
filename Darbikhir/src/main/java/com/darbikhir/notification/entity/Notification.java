@@ -33,7 +33,7 @@ public class Notification {
     @Column(name = "type", nullable = false, updatable = false, length = 32)
     private NotificationType type;
 
-    /** The other participant of a conversation; null for a decision of the moderators. */
+    /** The other participant of a conversation, or who replied; null for a decision of the moderators. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "actor_id", updatable = false)
     private User actor;
@@ -75,6 +75,12 @@ public class Notification {
     public static Notification aboutPost(NotificationType type, User recipient, UUID postId) {
         Notification notification = new Notification(recipient, type);
         notification.postId = postId;
+        return notification;
+    }
+
+    public static Notification aboutReply(NotificationType type, User recipient, User actor, UUID postId) {
+        Notification notification = aboutPost(type, recipient, postId);
+        notification.actor = actor;
         return notification;
     }
 

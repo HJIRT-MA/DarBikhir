@@ -5,6 +5,7 @@ import com.darbikhir.common.exception.ResourceNotFoundException;
 import com.darbikhir.common.limit.MemberAction;
 import com.darbikhir.common.limit.MemberRateLimiter;
 import com.darbikhir.common.response.PageResponse;
+import com.darbikhir.common.text.PlainText;
 import com.darbikhir.community.dto.CommentRequest;
 import com.darbikhir.community.dto.CommentResponse;
 import com.darbikhir.community.dto.ContributionSort;
@@ -15,6 +16,9 @@ import com.darbikhir.community.entity.CommentVote;
 import com.darbikhir.community.entity.Post;
 import com.darbikhir.community.repository.CommentRepository;
 import com.darbikhir.community.repository.CommentVoteRepository;
+import com.darbikhir.community.repository.UserBlockRepository;
+import com.darbikhir.notification.entity.NotificationType;
+import com.darbikhir.notification.service.NotificationService;
 import com.darbikhir.user.entity.User;
 import com.darbikhir.user.service.UserService;
 import org.springframework.data.domain.Page;
@@ -23,6 +27,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,51 +37,58 @@ import java.util.stream.Stream;
 @Service
 public class CommentService {
 
+    /** Deeper answers would no longer fit on a phone. */
+    private static final int MAX_DEPTH = 10;
+
     private final CommentRepository commentRepository;
     private final CommentVoteRepository voteRepository;
+    private final UserBlockRepository blockRepository;
     private final PostService postService;
+    private final CommunityAccess access;
     private final UserService userService;
+    private final NotificationService notificationService;
     private final MemberRateLimiter rateLimiter;
 
     public CommentService(
             CommentRepository commentRepository,
             CommentVoteRepository voteRepository,
+            UserBlockRepository blockRepository,
             PostService postService,
+            CommunityAccess access,
             UserService userService,
+            NotificationService notificationService,
             MemberRateLimiter rateLimiter) {
         this.commentRepository = commentRepository;
         this.voteRepository = voteRepository;
+        this.blockRepository = blockRepository;
         this.postService = postService;
+        this.access = access;
         this.userService = userService;
+        this.notificationService = notificationService;
         this.rateLimiter = rateLimiter;
     }
 
-    /** One page of comments, each with all its replies from the oldest to the newest. */
+    /** One page of comments, each with all its replies: the oldest first, or the best first in the TOP order. */
     @Transactional(readOnly = true)
     public PageResponse<CommentResponse> list(UUID postId, ContributionSort sort, int page, int size, Jwt jwt) {
         UUID viewerId = userService.viewerId(jwt);
         postService.requireReadable(postId, viewerId);
-
         Page<Comment> threads = commentRepository.findThreads(
                 postId, viewerId, PageRequest.of(page, size, sort.toSort()));
         List<UUID> threadIds = threads.map(Comment::getId).getContent();
-        List<Comment> replies = threadIds.isEmpty()
-                ? List.of()
-                : commentRepository.findVisibleReplies(threadIds, viewerId);
-        Map<UUID, Integer> votes = myVotes(
-                viewerId, Stream.concat(threadIds.stream(), replies.stream().map(Comment::getId)).toList());
-        Map<UUID, List<CommentResponse>> repliesByThread = replies.stream().collect(Collectors.groupingBy(
-                reply -> reply.getParent().getId(),
-                Collectors.mapping(
-                        reply -> CommentResponse.from(reply, votes.getOrDefault(reply.getId(), 0), List.of()),
-                        Collectors.toList())));
-
-        return PageResponse.from(threads, comment -> {
-            List<CommentResponse> answers = repliesByThread.getOrDefault(comment.getId(), List.of());
-            return comment.isVisibleTo(viewerId)
-                    ? CommentResponse.from(comment, votes.getOrDefault(comment.getId(), 0), answers)
-                    : CommentResponse.removed(comment, answers);
-        });
+        List<Comment> replies = commentRepository.findReplies(threadIds);
+        List<UUID> ids = Stream.concat(threadIds.stream(), replies.stream().map(Comment::getId)).toList();
+        Map<UUID, Integer> votes = voteRepository.findByUserIdAndCommentIdIn(viewerId, ids).stream()
+                .collect(Collectors.toMap(CommentVote::getCommentId, CommentVote::getDirection));
+        Stream<Comment> ordered = sort == ContributionSort.TOP
+                ? replies.stream().sorted(Comparator.comparingInt(Comment::getScore).reversed())
+                : replies.stream();
+        CommentTree tree = new CommentTree(
+                ordered.collect(Collectors.groupingBy(reply -> reply.getParent().getId())),
+                votes, blockRepository.findBlockedIds(viewerId), viewerId);
+        // The query only returns threads with something to show.
+        return PageResponse.from(threads, thread -> tree.show(thread)
+                .orElseGet(() -> CommentResponse.removed(thread, List.of())));
     }
 
     @Transactional
@@ -86,10 +98,23 @@ public class CommentService {
         if (post.isHidden()) {
             throw new BusinessRuleException("A post hidden by a moderator cannot be commented");
         }
+        if (post.isLocked()) {
+            throw new BusinessRuleException("The moderators closed the comments of this post");
+        }
+        access.requireNotBanned(post.getCommunity().getSlug(), author.getId());
         Comment parent = request.parentId() == null ? null : requireParent(request.parentId(), postId);
+        User answered = parent == null ? post.getAuthor() : parent.getAuthor();
+        if (hasBlocked(post.getAuthor(), author) || hasBlocked(answered, author)) {
+            throw new BusinessRuleException("You cannot answer this member");
+        }
+        String body = PlainText.require(request.body(), "Text");
         rateLimiter.acquire(author.getId(), MemberAction.COMMENT);
-        Comment comment = commentRepository.saveAndFlush(
-                new Comment(post, parent, author, request.body().trim()));
+        Comment comment = commentRepository.saveAndFlush(new Comment(post, parent, author, body));
+        if (!answered.getId().equals(author.getId())) {
+            notificationService.notifyReply(
+                    parent == null ? NotificationType.POST_REPLY : NotificationType.COMMENT_REPLY,
+                    answered, author, postId);
+        }
         return CommentResponse.from(comment, 0, List.of());
     }
 
@@ -100,7 +125,8 @@ public class CommentService {
         if (comment.isHidden()) {
             throw new BusinessRuleException("A comment hidden by a moderator cannot be edited");
         }
-        comment.edit(request.body().trim());
+        access.requireNotBanned(comment.getPost().getCommunity().getSlug(), comment.getAuthor().getId());
+        comment.edit(PlainText.require(request.body(), "Text"));
         return CommentResponse.from(comment, 0, List.of());
     }
 
@@ -126,6 +152,8 @@ public class CommentService {
         if (comment.isWrittenBy(userId)) {
             throw new BusinessRuleException("Members cannot vote for their own comment");
         }
+        access.requireNotBanned(comment.getPost().getCommunity().getSlug(), userId);
+        rateLimiter.acquire(userId, MemberAction.VOTE);
         if (direction == null) {
             voteRepository.deleteById(new CommentVote.Key(userId, commentId));
         } else {
@@ -141,8 +169,8 @@ public class CommentService {
         Comment parent = commentRepository.findLocked(parentId)
                 .filter(found -> found.getPost().getId().equals(postId) && found.isVisibleToEveryone())
                 .orElseThrow(CommentService::notFound);
-        if (parent.isReply()) {
-            throw new BusinessRuleException("Replies cannot be answered, answer the comment instead");
+        if (parent.getDepth() >= MAX_DEPTH) {
+            throw new BusinessRuleException("This discussion is too deep, answer a comment above");
         }
         return parent;
     }
@@ -154,11 +182,8 @@ public class CommentService {
                 .orElseThrow(CommentService::notFound);
     }
 
-    private Map<UUID, Integer> myVotes(UUID viewerId, List<UUID> commentIds) {
-        return commentIds.isEmpty()
-                ? Map.of()
-                : voteRepository.findByUserIdAndCommentIdIn(viewerId, commentIds).stream()
-                        .collect(Collectors.toMap(CommentVote::getCommentId, CommentVote::getDirection));
+    private boolean hasBlocked(User member, User author) {
+        return blockRepository.existsByBlockerIdAndBlockedId(member.getId(), author.getId());
     }
 
     private static ResourceNotFoundException notFound() {

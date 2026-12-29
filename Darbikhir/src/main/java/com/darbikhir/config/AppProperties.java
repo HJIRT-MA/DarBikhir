@@ -144,7 +144,10 @@ public class AppProperties {
     /** Actions allowed per member over one hour, and reports that hide a post before any decision. */
     public static class Limits {
         private int postsPerHour = 5;
+        private int postImagesPerHour = 40;
         private int commentsPerHour = 30;
+        private int votesPerHour = 300;
+        private int communitiesPerHour = 3;
         private int reportsPerHour = 10;
         private int conversationsPerHour = 10;
         private int messagesPerHour = 200;
@@ -160,6 +163,30 @@ public class AppProperties {
 
         public void setPostsPerHour(int postsPerHour) {
             this.postsPerHour = postsPerHour;
+        }
+
+        public int getPostImagesPerHour() {
+            return postImagesPerHour;
+        }
+
+        public void setPostImagesPerHour(int postImagesPerHour) {
+            this.postImagesPerHour = postImagesPerHour;
+        }
+
+        public int getVotesPerHour() {
+            return votesPerHour;
+        }
+
+        public void setVotesPerHour(int votesPerHour) {
+            this.votesPerHour = votesPerHour;
+        }
+
+        public int getCommunitiesPerHour() {
+            return communitiesPerHour;
+        }
+
+        public void setCommunitiesPerHour(int communitiesPerHour) {
+            this.communitiesPerHour = communitiesPerHour;
         }
 
         public int getCommentsPerHour() {

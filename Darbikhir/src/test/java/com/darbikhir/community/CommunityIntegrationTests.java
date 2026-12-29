@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -40,16 +41,16 @@ class CommunityIntegrationTests extends ApiIntegrationTest {
     // --- Reading and writing ---
 
     @Test
-    void communitiesAreAFixedPublicList() throws Exception {
+    void communitiesArePublic() throws Exception {
         read(VISITOR, "/communities")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(11)))
-                .andExpect(jsonPath("$[0].slug").value("casablanca"))
-                .andExpect(jsonPath("$[4].name").value("Fès"));
+                .andExpect(jsonPath("$[*].slug", hasItems(
+                        "casablanca", "fes", "maarif-casablanca", "colocation", "etudiants",
+                        "droits-et-contrats", "arnaques")))
+                .andExpect(jsonPath("$[?(@.slug == 'fes')].name", contains("Fès")));
         read(VISITOR, "/communities/colocation").andExpect(jsonPath("$.kind").value("THEME"));
         read(VISITOR, "/communities/atlantis").andExpect(status().isNotFound());
         read(VISITOR, "/communities/atlantis/posts").andExpect(status().isNotFound());
-        create(author, "/communities", "{}").andExpect(status().isMethodNotAllowed());
     }
 
     @Test
@@ -131,13 +132,15 @@ class CommunityIntegrationTests extends ApiIntegrationTest {
     // --- Comments ---
 
     @Test
-    void repliesHaveOneLevelAndStayInTheirPost() throws Exception {
+    void repliesHaveSeveralLevelsAndStayInTheirPost() throws Exception {
         String id = post(author, "Avis sur Maârif ?");
         String other = post(author, "Avis sur Gauthier ?");
         String first = comment(reader, id, "Très vivant.", null);
         String reply = comment(author, id, "Merci !", first);
 
-        create(reader, "/posts/" + id + "/comments", commentJson("Trop profond", reply)).andExpect(status().is(422));
+        String answer = comment(reader, id, "Et bien desservi.", reply);
+        comment(author, id, "Bon à savoir.", answer);
+
         create(reader, "/posts/" + other + "/comments", commentJson("Mauvais fil", first))
                 .andExpect(status().isNotFound());
         create(reader, "/posts/" + id + "/comments", commentJson("Fantôme", UUID.randomUUID().toString()))
@@ -146,8 +149,39 @@ class CommunityIntegrationTests extends ApiIntegrationTest {
         read(VISITOR, "/posts/" + id + "/comments")
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].body").value("Très vivant."))
-                .andExpect(jsonPath("$.content[0].replies[*].body", contains("Merci !")));
-        read(VISITOR, "/posts/" + id).andExpect(jsonPath("$.commentCount").value(2));
+                .andExpect(jsonPath("$.content[0].replies[*].body", contains("Merci !")))
+                .andExpect(jsonPath("$.content[0].replies[0].replies[0].body").value("Et bien desservi."))
+                .andExpect(jsonPath("$.content[0].replies[0].replies[0].replies[0].body").value("Bon à savoir."));
+        read(VISITOR, "/posts/" + id).andExpect(jsonPath("$.commentCount").value(4));
+    }
+
+    @Test
+    void repliesStopAtTheTenthLevel() throws Exception {
+        String id = post(author, "Avis sur Maârif ?");
+        String last = comment(reader, id, "Niveau 0", null);
+        for (int level = 1; level <= 10; level++) {
+            last = comment(reader, id, "Niveau " + level, last);
+        }
+        create(reader, "/posts/" + id + "/comments", commentJson("Niveau 11", last)).andExpect(status().is(422));
+    }
+
+    /** A removed comment stays as an empty place only while something below it can still be read. */
+    @Test
+    void aBranchWithNothingLeftToReadDisappears() throws Exception {
+        String id = post(author, "Avis sur Maârif ?");
+        String first = comment(reader, id, "Premier", null);
+        String second = comment(author, id, "Deuxième", first);
+        String third = comment(reader, id, "Troisième", second);
+
+        remove(author, "/comments/" + second).andExpect(status().isNoContent());
+        read(VISITOR, "/posts/" + id + "/comments")
+                .andExpect(jsonPath("$.content[0].replies[0].removed").value(true))
+                .andExpect(jsonPath("$.content[0].replies[0].replies[0].body").value("Troisième"));
+
+        remove(reader, "/comments/" + third).andExpect(status().isNoContent());
+        read(VISITOR, "/posts/" + id + "/comments")
+                .andExpect(jsonPath("$.content[0].body").value("Premier"))
+                .andExpect(jsonPath("$.content[0].replies", empty()));
     }
 
     @Test

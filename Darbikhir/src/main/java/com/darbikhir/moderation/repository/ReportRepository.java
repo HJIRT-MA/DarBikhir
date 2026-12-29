@@ -24,6 +24,24 @@ public interface ReportRepository extends JpaRepository<Report, UUID> {
             """)
     Page<Report> findOpen(Pageable pageable);
 
+    /** The same list for one community, without what is already hidden: an administrator decides about it. */
+    @Query(value = """
+            select r from Report r left join r.post p left join r.comment c left join c.post cp
+            where r.status = com.darbikhir.moderation.entity.ReportStatus.OPEN
+              and (p.community.slug = :slug or cp.community.slug = :slug)
+              and p.hiddenAt is null and c.hiddenAt is null and cp.hiddenAt is null and c.deletedAt is null
+            order by r.createdAt, r.id
+            """)
+    Page<Report> findOpenIn(@Param("slug") String slug, Pageable pageable);
+
+    @Query("""
+            select count(r.id) > 0 from Report r
+            where r.status = com.darbikhir.moderation.entity.ReportStatus.OPEN
+              and r.reason = com.darbikhir.moderation.entity.ReportReason.FRAUD
+              and coalesce(r.post.id, r.comment.id) = :targetId
+            """)
+    boolean isReportedAsFraud(@Param("targetId") UUID targetId);
+
     /** A member has at most one open report per post, so this counts members. Suspended ones do not count. */
     @Query("""
             select count(r.id) from Report r
