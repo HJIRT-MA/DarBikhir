@@ -14,6 +14,7 @@ import 'package:darbikhir_front/features/auth/data/auth_service.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/community/data/community_repository.dart';
 import 'package:darbikhir_front/features/community/models/community.dart';
+import 'package:darbikhir_front/features/community/models/post.dart';
 import 'package:darbikhir_front/features/deal/data/deal_repository.dart';
 import 'package:darbikhir_front/features/deal/models/deal.dart';
 import 'package:darbikhir_front/features/explore/data/explore_repository.dart';
@@ -88,6 +89,12 @@ Post testPost({
   String title = 'Quel quartier choisir ?',
   String body = 'Je cherche un quartier calme.',
   int commentCount = 0,
+  PostTag? tag,
+  String? linkUrl,
+  AttachedListing? listing,
+  bool isPinned = false,
+  bool isLocked = false,
+  bool canModerate = false,
   bool isHidden = false,
   String? hiddenReason,
 }) =>
@@ -102,6 +109,12 @@ Post testPost({
       votes: const VoteResult(score: 3, myVote: 0),
       commentCount: commentCount,
       createdAt: DateTime(2027, 1, 20),
+      tag: tag,
+      linkUrl: linkUrl,
+      listing: listing,
+      isPinned: isPinned,
+      isLocked: isLocked,
+      canModerate: canModerate,
       isHidden: isHidden,
       hiddenReason: hiddenReason,
     );
@@ -313,25 +326,65 @@ final Uint8List transparentPng = base64Decode(
 );
 
 /// Keeps one community in memory; the signed-in member is [testProfile].
+const testCommunity = Community(
+  slug: 'casablanca',
+  kind: CommunityKind.city,
+  name: 'Casablanca',
+  description: 'Vivre à Casablanca',
+  rules: 'Restez courtois\nPas de publicité',
+  memberCount: 12,
+);
+
+Community _changed(Community community, {bool? isJoined, String? description}) =>
+    Community(
+      slug: community.slug,
+      kind: community.kind,
+      name: community.name,
+      description: description ?? community.description,
+      rules: community.rules,
+      memberCount: community.memberCount,
+      isJoined: isJoined ?? community.isJoined,
+      canModerate: community.canModerate,
+      isBanned: community.isBanned,
+    );
+
 class FakeCommunityRepository implements CommunityRepository {
   FakeCommunityRepository({
     List<Post> posts = const [],
     List<Comment> comments = const [],
+    Community community = testCommunity,
   })  : posts = [...posts],
-        comments = [...comments];
+        comments = [...comments],
+        communities = [
+          community,
+          const Community(
+            slug: 'arnaques',
+            kind: CommunityKind.theme,
+            name: 'Arnaques',
+            description: 'Reconnaître les fausses annonces',
+          ),
+        ];
 
   final List<Post> posts;
   final List<Comment> comments;
-  final List<ContributionSort> postSorts = [];
+  final List<Community> communities;
+  final List<PostSort> postSorts = [];
+  final List<TopPeriod> periods = [];
+  final List<PostTag?> tags = [];
+  final List<String> searches = [];
   final List<String> votes = [];
-  AppException? nextError;
 
-  static const _casablanca = Community(
-    slug: 'casablanca',
-    kind: CommunityKind.city,
-    name: 'Casablanca',
-    description: 'Vivre à Casablanca',
-  );
+  /// What the moderators and the personal lists asked for.
+  final List<String> actions = [];
+  final List<CommunityMember> members = [
+    const CommunityMember(userId: 'm1', name: 'Youssef Alami', isModerator: false),
+  ];
+  final List<CommunityBan> bans = [];
+  final List<String> uploads = [];
+  PostDraft? lastDraft;
+  bool isBlocked = false;
+  AppException? nextError;
+  AppException? nextUploadError;
 
   void _failIfAsked() {
     final error = nextError;
@@ -346,32 +399,118 @@ class FakeCommunityRepository implements CommunityRepository {
         isLast: true,
       );
 
-  @override
-  Future<List<Community>> fetchCommunities() async {
+  ResultPage<Post> _posts(PostSort sort, TopPeriod period) {
     _failIfAsked();
-    return const [
-      _casablanca,
-      Community(
-        slug: 'arnaques',
-        kind: CommunityKind.theme,
-        name: 'Arnaques',
-        description: 'Reconnaître les fausses annonces',
-      ),
+    postSorts.add(sort);
+    periods.add(period);
+    return _page(posts);
+  }
+
+  void _act(String action) {
+    _failIfAsked();
+    actions.add(action);
+  }
+
+  @override
+  Future<List<Community>> fetchCommunities({String query = ''}) async {
+    _failIfAsked();
+    return [
+      for (final community in communities)
+        if (community.name.toLowerCase().contains(query.toLowerCase()))
+          community,
     ];
   }
 
   @override
-  Future<Community> fetchCommunity(String slug) async => _casablanca;
+  Future<Community> fetchCommunity(String slug) async =>
+      communities.firstWhere((community) => community.slug == slug);
+
+  @override
+  Future<Community> createCommunity({
+    required CommunityKind kind,
+    required String name,
+    required String description,
+    required String rules,
+  }) async {
+    _failIfAsked();
+    final community = Community(
+      slug: 'created',
+      kind: kind,
+      name: name,
+      description: description,
+      rules: rules,
+      memberCount: 1,
+      isJoined: true,
+      canModerate: true,
+    );
+    communities.add(community);
+    return community;
+  }
+
+  @override
+  Future<Community> updateCommunity(
+    String slug, {
+    required String description,
+    required String rules,
+  }) async {
+    _failIfAsked();
+    return _store(
+      _changed(await fetchCommunity(slug), description: description),
+    );
+  }
+
+  Community _store(Community updated) {
+    final position =
+        communities.indexWhere((community) => community.slug == updated.slug);
+    return communities[position] = updated;
+  }
+
+  @override
+  Future<Community> setMembership(String slug, {required bool joined}) async {
+    _act('$slug:${joined ? 'JOIN' : 'LEAVE'}');
+    return _store(_changed(await fetchCommunity(slug), isJoined: joined));
+  }
+
+  @override
+  Future<List<CommunityMember>> fetchModerators(String slug) async =>
+      members.where((member) => member.isModerator).toList();
 
   @override
   Future<ResultPage<Post>> fetchPosts(
     String slug, {
-    required ContributionSort sort,
+    required PostSort sort,
+    TopPeriod period = TopPeriod.all,
+    PostTag? tag,
     int page = 0,
   }) async {
-    postSorts.add(sort);
-    return _page(posts);
+    tags.add(tag);
+    return _posts(sort, period);
   }
+
+  @override
+  Future<ResultPage<Post>> searchPosts({
+    String query = '',
+    required PostSort sort,
+    TopPeriod period = TopPeriod.all,
+    int page = 0,
+  }) async {
+    searches.add(query);
+    return _posts(sort, period);
+  }
+
+  @override
+  Future<ResultPage<Post>> fetchHome({
+    required PostSort sort,
+    TopPeriod period = TopPeriod.all,
+    int page = 0,
+  }) async =>
+      _page(
+        communities.any((community) => community.isJoined) ? posts : const [],
+      );
+
+  @override
+  Future<ResultPage<Post>> fetchSaved({int page = 0}) async =>
+      _page(posts.where((post) => post.isSaved).toList());
 
   @override
   Future<Post> fetchPost(String id) async => posts.firstWhere(
@@ -380,25 +519,27 @@ class FakeCommunityRepository implements CommunityRepository {
       );
 
   @override
-  Future<Post> createPost(String slug, String title, String body) async {
+  Future<Post> createPost(String slug, PostDraft draft) async {
     _failIfAsked();
+    lastDraft = draft;
     final post = testPost(
       id: 'created',
       authorId: testProfile().id,
-      title: title,
-      body: body,
+      title: draft.title,
+      body: draft.body,
     );
     posts.add(post);
     return post;
   }
 
   @override
-  Future<Post> updatePost(String id, String title, String body) async {
+  Future<Post> updatePost(String id, PostDraft draft) async {
+    lastDraft = draft;
     final updated = testPost(
       id: id,
       authorId: testProfile().id,
-      title: title,
-      body: body,
+      title: draft.title,
+      body: draft.body,
     );
     posts[posts.indexWhere((post) => post.id == id)] = updated;
     return updated;
@@ -407,6 +548,29 @@ class FakeCommunityRepository implements CommunityRepository {
   @override
   Future<void> deletePost(String id) async =>
       posts.removeWhere((post) => post.id == id);
+
+  @override
+  Future<Post> addPhoto(String postId, Uint8List bytes, String name) async {
+    final error = nextUploadError;
+    nextUploadError = null;
+    if (error != null) throw error;
+    uploads.add('$postId:$name');
+    return fetchPost(postId);
+  }
+
+  @override
+  Future<Post> removePhoto(String postId, String imageId) =>
+      fetchPost(postId);
+
+  @override
+  String photoUrl(String path) => 'http://localhost$path';
+
+  @override
+  Future<void> setSaved(String id, {required bool saved}) async {
+    _failIfAsked();
+    final position = posts.indexWhere((post) => post.id == id);
+    posts[position] = posts[position].copyWith(isSaved: saved);
+  }
 
   @override
   Future<VoteResult> votePost(String id, int direction) async {
@@ -431,18 +595,24 @@ class FakeCommunityRepository implements CommunityRepository {
   }) async {
     _failIfAsked();
     final comment = Comment(
-      id: 'comment-${comments.length + 1}-new',
+      id: 'comment-${comments.length + 1}-$body',
       authorId: testProfile().id,
       authorName: testProfile().fullName,
       body: body,
       createdAt: DateTime(2027, 1, 21),
     );
-    final parent = comments.indexWhere((comment) => comment.id == parentId);
-    if (parent < 0) {
+    if (parentId == null) {
       comments.add(comment);
-    } else {
-      comments[parent] = comments[parent]
-          .copyWith(replies: [...comments[parent].replies, comment]);
+      return comment;
+    }
+    Comment answer(Comment other) => other.copyWith(
+          replies: [
+            ...other.replies.map(answer),
+            if (other.id == parentId) comment,
+          ],
+        );
+    for (final (position, other) in [...comments].indexed) {
+      comments[position] = answer(other);
     }
     return comment;
   }
@@ -469,6 +639,100 @@ class FakeCommunityRepository implements CommunityRepository {
     votes.add('$id:$direction');
     return VoteResult(score: direction, myVote: direction);
   }
+
+  @override
+  Future<MemberProfile> fetchMember(String id) async => MemberProfile(
+        id: id,
+        name: 'Salma Idrissi',
+        memberSince: DateTime(2026, 9, 3),
+        karma: 42,
+        postCount: posts.length,
+        isBlocked: isBlocked,
+      );
+
+  @override
+  Future<ResultPage<Post>> fetchMemberPosts(
+    String id, {
+    required PostSort sort,
+    int page = 0,
+  }) async =>
+      _page(posts);
+
+  @override
+  Future<ResultPage<MemberComment>> fetchMemberComments(
+    String id, {
+    int page = 0,
+  }) async =>
+      _page(const []);
+
+  @override
+  Future<ResultPage<BlockedMember>> fetchBlocked({int page = 0}) async => _page([
+        if (isBlocked)
+          const BlockedMember(id: 'someone-else', name: 'Salma Idrissi'),
+      ]);
+
+  @override
+  Future<void> setBlocked(String id, {required bool blocked}) async {
+    _act('$id:${blocked ? 'BLOCK' : 'UNBLOCK'}');
+    isBlocked = blocked;
+  }
+
+  @override
+  Future<void> setPinned(String postId, {required bool pinned}) async =>
+      _act('$postId:${pinned ? 'PIN' : 'UNPIN'}');
+
+  @override
+  Future<void> setLocked(String postId, {required bool locked}) async =>
+      _act('$postId:${locked ? 'LOCK' : 'UNLOCK'}');
+
+  @override
+  Future<void> hidePost(String postId, String reason) async {
+    _act('$postId:REMOVE:$reason');
+    posts.removeWhere((post) => post.id == postId);
+  }
+
+  @override
+  Future<void> hideComment(String commentId, String reason) async =>
+      _act('$commentId:REMOVE:$reason');
+
+  @override
+  Future<ResultPage<CommunityMember>> fetchMembers(
+    String slug, {
+    int page = 0,
+  }) async =>
+      _page(members);
+
+  @override
+  Future<void> setModerator(
+    String slug,
+    String userId, {
+    required bool moderator,
+  }) async =>
+      _act('$slug:$userId:${moderator ? 'PROMOTE' : 'DEMOTE'}');
+
+  @override
+  Future<ResultPage<CommunityBan>> fetchBans(String slug, {int page = 0}) async =>
+      _page(bans);
+
+  @override
+  Future<void> ban(String slug, String userId, String reason) async {
+    _act('$slug:$userId:BAN:$reason');
+    bans.add(
+      CommunityBan(
+        userId: userId,
+        name: 'Youssef Alami',
+        reason: reason,
+        createdAt: DateTime(2027, 1, 22),
+      ),
+    );
+    members.removeWhere((member) => member.userId == userId);
+  }
+
+  @override
+  Future<void> unban(String slug, String userId) async {
+    _act('$slug:$userId:UNBAN');
+    bans.removeWhere((ban) => ban.userId == userId);
+  }
 }
 
 class FakeModerationRepository implements ModerationRepository {
@@ -483,7 +747,16 @@ class FakeModerationRepository implements ModerationRepository {
   final List<Report> openReports;
   final List<String> sentReports = [];
   final List<String> decisions = [];
+
+  /// The communities whose moderators opened this queue.
+  final List<String> openedCommunities = [];
   AppException? nextError;
+
+  @override
+  ModerationRepository ofCommunity(String slug) {
+    openedCommunities.add(slug);
+    return this;
+  }
 
   void _failIfAsked() {
     final error = nextError;

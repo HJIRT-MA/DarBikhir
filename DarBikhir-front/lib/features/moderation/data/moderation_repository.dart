@@ -4,12 +4,26 @@ import '../models/hidden_content.dart';
 import '../models/report.dart';
 
 class ModerationRepository {
-  ModerationRepository({required this._apiClient});
+  /// For administrators: the contents of the whole platform.
+  ModerationRepository({required ApiClient apiClient})
+      : this._(
+          apiClient,
+          '/api/v1/admin/reports',
+          '/api/v1/admin/hidden-contents',
+        );
 
-  static const _queue = '/api/v1/admin/reports';
-  static const _hidden = '/api/v1/admin/hidden-contents';
+  ModerationRepository._(this._apiClient, this._queue, this._hidden);
 
   final ApiClient _apiClient;
+  final String _queue;
+  final String _hidden;
+
+  /// For the moderators of a community: only its contents.
+  ModerationRepository ofCommunity(String slug) => ModerationRepository._(
+        _apiClient,
+        '/api/v1/communities/$slug/reports',
+        '/api/v1/communities/$slug/removed',
+      );
 
   Future<void> report({
     required ReportTargetType targetType,

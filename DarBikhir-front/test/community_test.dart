@@ -7,7 +7,7 @@ import 'package:darbikhir_front/app/router.dart';
 import 'package:darbikhir_front/core/errors/app_exception.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart';
-import 'package:darbikhir_front/features/community/models/community.dart';
+import 'package:darbikhir_front/features/community/models/post.dart';
 import 'package:darbikhir_front/features/moderation/models/hidden_content.dart';
 import 'package:darbikhir_front/features/moderation/models/report.dart';
 
@@ -47,6 +47,7 @@ Future<void> _openApp(
 
 Future<void> _openCommunity(WidgetTester tester) async {
   await _tapVisible(tester, find.text('Communauté'));
+  await _tapVisible(tester, find.text('Communautés'));
   await _tapVisible(tester, find.text('Casablanca'));
 }
 
@@ -168,7 +169,11 @@ void main() {
     expect(find.text('Aucune publication pour le moment'), findsOneWidget);
 
     await _tapVisible(tester, find.text('Mieux notés'));
-    expect(community.postSorts.last, ContributionSort.top);
+    expect(community.postSorts.last, PostSort.top);
+    await _tapVisible(tester, find.text('Semaine'));
+    expect(community.periods.last, TopPeriod.week);
+    await _tapVisible(tester, find.widgetWithText(FilterChip, 'Alerte'));
+    expect(community.tags.last, PostTag.warning);
 
     await _tapVisible(tester, find.text('Publier'));
     await tester.enterText(find.widgetWithText(TextFormField, 'Titre'), 'Abc');
@@ -224,8 +229,14 @@ void main() {
     await _tapVisible(tester, find.byTooltip('Envoyer'));
     expect(community.comments.single.replies.single.body, 'Merci du conseil');
     expect(find.text('Réponse à Youssef Alami'), findsNothing);
-    // Only one level of replies.
-    expect(find.text('Répondre'), findsOneWidget);
+    // A reply can be answered too.
+    await _tapVisible(tester, find.text('Répondre').last);
+    await tester.enterText(find.byType(TextField), 'Encore merci');
+    await _tapVisible(tester, find.byTooltip('Envoyer'));
+    expect(
+      community.comments.single.replies.single.replies.single.body,
+      'Encore merci',
+    );
 
     await tester.enterText(find.byType(TextField), 'Autre question');
     await _tapVisible(tester, find.byTooltip('Envoyer'));

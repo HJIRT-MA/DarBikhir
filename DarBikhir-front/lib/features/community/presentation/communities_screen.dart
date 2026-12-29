@@ -2,119 +2,191 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
-import '../../../app/theme.dart';
-import '../../../core/errors/app_exception.dart';
-import '../../../shared/widgets/error_message.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../../auth/presentation/sign_in_prompt.dart';
 import '../data/community_repository.dart';
-import '../models/community.dart';
+import 'community_controllers.dart';
+import 'widgets/community_list_view.dart';
+import 'widgets/post_list_view.dart';
 
+/// The community tab: the feed of the member, the popular posts and the list of communities.
 class CommunitiesScreen extends StatefulWidget {
-  const CommunitiesScreen({super.key, required this.repository});
+  const CommunitiesScreen({
+    super.key,
+    required this.repository,
+    required this.authController,
+  });
 
   final CommunityRepository repository;
+  final AuthController authController;
 
   @override
   State<CommunitiesScreen> createState() => _CommunitiesScreenState();
 }
 
-class _CommunitiesScreenState extends State<CommunitiesScreen> {
-  List<Community>? _communities;
-  String? _errorMessage;
+class _CommunitiesScreenState extends State<CommunitiesScreen>
+    with SingleTickerProviderStateMixin {
+  static const _popular = 1;
+  static const _communities = 2;
+
+  late final bool _isMember = widget.authController.state.isAuthenticated;
+  late final _tabs = TabController(
+    length: 3,
+    initialIndex: _isMember ? 0 : _popular,
+    vsync: this,
+  );
+  late final _homePosts = PostListController(
+    repository: widget.repository,
+    source: (sort, period, _, page) =>
+        widget.repository.fetchHome(sort: sort, period: period, page: page),
+  );
+  late final _popularPosts = PostListController(
+    repository: widget.repository,
+    source: (sort, period, _, page) =>
+        widget.repository.searchPosts(sort: sort, period: period, page: page),
+  );
 
   @override
   void initState() {
     super.initState();
-    _load();
+    if (_isMember) {
+      _homePosts.refresh();
+    }
+    _popularPosts.refresh();
   }
 
-  Future<void> _load() async {
-    List<Community>? communities;
-    String? error;
-    try {
-      communities = await widget.repository.fetchCommunities();
-    } on AppException catch (e) {
-      error = e.message;
-    } catch (_) {
-      error = 'Impossible de charger les communautés.';
-    }
+  @override
+  void dispose() {
+    _tabs.dispose();
+    _homePosts.dispose();
+    _popularPosts.dispose();
+    super.dispose();
+  }
+
+  void _refreshFeeds() {
     if (!mounted) return;
-    setState(() {
-      _communities = communities ?? _communities;
-      _errorMessage = error;
-    });
+    if (_isMember) {
+      _homePosts.refresh();
+    }
+    _popularPosts.refresh();
+  }
+
+  Future<void> _write() async {
+    if (requireSignIn(
+      context,
+      widget.authController,
+      'Connectez-vous pour publier.',
+    )) {
+      await context.push(AppRoutes.newPostAnywhere);
+      _refreshFeeds();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final communities = _communities;
-    final errorMessage = _errorMessage;
-    final theme = Theme.of(context);
-
+    final userId = widget.authController.state.profile?.id;
     return Scaffold(
-      appBar: AppBar(title: const Text('Communauté')),
+      appBar: AppBar(
+        title: const Text('Communauté'),
+        actions: [
+          IconButton(
+            onPressed: () => context.push(AppRoutes.communitySearch),
+            tooltip: 'Rechercher',
+            icon: const Icon(Icons.search_rounded),
+          ),
+          if (userId != null)
+            PopupMenuButton<String>(
+              tooltip: 'Mon espace',
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (route) => context.push(route),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: AppRoutes.member(userId),
+                  child: const Text('Mon activité'),
+                ),
+                const PopupMenuItem(
+                  value: AppRoutes.savedPosts,
+                  child: Text('Publications enregistrées'),
+                ),
+                const PopupMenuItem(
+                  value: AppRoutes.blockedMembers,
+                  child: Text('Membres bloqués'),
+                ),
+              ],
+            ),
+        ],
+        bottom: TabBar(
+          controller: _tabs,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+          tabs: const [
+            Tab(text: 'Accueil'),
+            Tab(text: 'Populaire'),
+            Tab(text: 'Communautés'),
+          ],
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _write,
+        icon: const Icon(Icons.edit_rounded),
+        label: const Text('Publier'),
+      ),
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _load,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(20),
-                children: [
-                  if (errorMessage != null) ...[
-                    ErrorMessage(message: errorMessage),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: _load,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Réessayer'),
-                    ),
-                  ] else if (communities == null)
-                    const Padding(
-                      padding: EdgeInsets.all(40),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  if (communities != null)
-                    for (final kind in CommunityKind.values) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Text(
-                          kind.label,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: DarBikhirColors.darkGreen,
-                          ),
-                        ),
-                      ),
-                      for (final community in communities)
-                        if (community.kind == kind)
-                          Card(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            clipBehavior: Clip.antiAlias,
-                            child: ListTile(
-                              leading: Icon(
-                                kind == CommunityKind.city
-                                    ? Icons.location_city_rounded
-                                    : Icons.tag_rounded,
-                                color: DarBikhirColors.primaryGreen,
-                              ),
-                              title: Text(community.name),
-                              subtitle: Text(community.description),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                              onTap: () => context
-                                  .push(AppRoutes.communityPosts(community.slug)),
-                            ),
-                          ),
-                      const SizedBox(height: 14),
-                    ],
-                ],
+        child: TabBarView(
+          controller: _tabs,
+          children: [
+            _isMember ? _buildHome() : _buildSignIn(),
+            PostListView(
+              controller: _popularPosts,
+              repository: widget.repository,
+              authController: widget.authController,
+              emptyState: const EmptyState(
+                icon: Icons.forum_outlined,
+                title: 'Aucune publication pour le moment',
+                message:
+                    'Posez la première question ou partagez votre expérience.',
               ),
             ),
-          ),
+            CommunityListView(
+              repository: widget.repository,
+              authController: widget.authController,
+              onMembershipChanged: _refreshFeeds,
+            ),
+          ],
         ),
       ),
     );
   }
+
+  Widget _buildHome() => PostListView(
+        controller: _homePosts,
+        repository: widget.repository,
+        authController: widget.authController,
+        emptyState: EmptyState(
+          icon: Icons.diversity_3_rounded,
+          title: 'Votre fil est vide',
+          message:
+              'Rejoignez des communautés : leurs publications apparaîtront ici.',
+          action: FilledButton(
+            onPressed: () => _tabs.animateTo(_communities),
+            child: const Text('Voir les communautés'),
+          ),
+        ),
+      );
+
+  Widget _buildSignIn() => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          EmptyState(
+            icon: Icons.diversity_3_rounded,
+            title: 'Votre fil personnel',
+            message: 'Connectez-vous et rejoignez des communautés pour retrouver '
+                'leurs publications ici.',
+            action: FilledButton(
+              onPressed: () => context.go(AppRoutes.welcome),
+              child: const Text('Se connecter'),
+            ),
+          ),
+        ],
+      );
 }

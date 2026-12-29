@@ -127,6 +127,13 @@ Branch `feat/j6-ai-staging`, from `main`.
 - [ ] **[YOU]** Try it in a browser and on a phone, after the tests of J5 and DarAI on their own branches.
 - [ ] **DECIDE** Map images for the public version: the free OpenStreetMap server only accepts light use, and the dark CARTO images now need a key. The free route server (`routing.openstreetmap.de`) and the free place server (`photon.komoot.io`) have the same limit.
 
+**Communities** (branch `feat/communities`, on top of the map; rules in `docs/design/communities.md`)
+
+- [x] Communities by city, district and topic, with rules, members and creation by a member.
+- [x] Posts with photos, link, tag and attached listing; replies on several levels; saved posts, search, profiles with karma, blocked members, reply notifications.
+- [x] Moderators of each community: reports, removals, pinned and closed posts, bans.
+- [ ] **[YOU]** Try it with two accounts, on the phone or in the browser.
+
 **Security and quality**
 
 - [ ] CI: add a static analysis tool (Semgrep or CodeQL), a Trivy scan of the Docker image, and Dependabot.

@@ -12,6 +12,7 @@ class PagedListView<T> extends StatelessWidget {
     required this.emptyState,
     required this.moreLabel,
     this.header,
+    this.autoLoad = false,
   });
 
   static const double _maxContentWidth = 720;
@@ -21,6 +22,9 @@ class PagedListView<T> extends StatelessWidget {
   final Widget emptyState;
   final String moreLabel;
   final Widget? header;
+
+  /// Loads the next page as soon as the end of the list is reached.
+  final bool autoLoad;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +77,10 @@ class PagedListView<T> extends StatelessWidget {
                   final position = index - leading.length;
                   if (position < items.length) {
                     return itemBuilder(context, items[position]);
+                  }
+                  if (autoLoad) {
+                    WidgetsBinding.instance
+                        .addPostFrameCallback((_) => controller.loadMore());
                   }
                   return OutlinedButton(
                     onPressed:

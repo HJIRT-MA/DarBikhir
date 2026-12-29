@@ -1,10 +1,12 @@
 enum CommunityKind {
-  city('CITY', 'Villes'),
-  theme('THEME', 'Thèmes');
+  city('CITY', 'Villes', 'Ville'),
+  district('DISTRICT', 'Quartiers', 'Quartier'),
+  theme('THEME', 'Thèmes', 'Thème');
 
-  const CommunityKind(this.code, this.label);
+  const CommunityKind(this.code, this.label, this.singular);
   final String code;
   final String label;
+  final String singular;
 }
 
 class Community {
@@ -13,6 +15,11 @@ class Community {
     required this.kind,
     required this.name,
     required this.description,
+    this.rules = '',
+    this.memberCount = 0,
+    this.isJoined = false,
+    this.canModerate = false,
+    this.isBanned = false,
   });
 
   factory Community.fromJson(Map<String, dynamic> json) => Community(
@@ -21,163 +28,148 @@ class Community {
             .firstWhere((kind) => kind.code == json['kind']),
         name: json['name'].toString(),
         description: json['description'].toString(),
+        rules: json['rules']?.toString() ?? '',
+        memberCount: (json['memberCount'] as num?)?.toInt() ?? 0,
+        isJoined: json['joined'] == true,
+        canModerate: json['moderator'] == true,
+        isBanned: json['banned'] == true,
       );
 
   final String slug;
   final CommunityKind kind;
   final String name;
   final String description;
+
+  /// One rule per line; empty when there is none.
+  final String rules;
+  final int memberCount;
+  final bool isJoined;
+
+  /// True for a moderator of the community and for an administrator.
+  final bool canModerate;
+
+  /// The member can still read, but no longer take part.
+  final bool isBanned;
+
+  String get memberLabel =>
+      memberCount < 2 ? '$memberCount membre' : '$memberCount membres';
 }
 
-enum ContributionSort {
-  newest('NEWEST', 'Récents'),
-  top('TOP', 'Mieux notés');
-
-  const ContributionSort(this.code, this.label);
-  final String code;
-  final String label;
-}
-
-/// The score of a content, and the vote of the reader: 1, -1, or 0 without a vote.
-class VoteResult {
-  const VoteResult({required this.score, required this.myVote});
-
-  factory VoteResult.fromJson(Map<String, dynamic> json) => VoteResult(
-        score: (json['score'] as num).toInt(),
-        myVote: (json['myVote'] as num).toInt(),
-      );
-
-  final int score;
-  final int myVote;
-}
-
-class Post {
-  const Post({
-    required this.id,
-    required this.communitySlug,
-    required this.communityName,
-    required this.authorId,
-    required this.authorName,
-    required this.title,
-    required this.body,
-    required this.votes,
-    required this.commentCount,
-    required this.createdAt,
-    this.isEdited = false,
-    this.isHidden = false,
-    this.hiddenReason,
+class CommunityMember {
+  const CommunityMember({
+    required this.userId,
+    required this.name,
+    required this.isModerator,
   });
 
-  factory Post.fromJson(Map<String, dynamic> json) => Post(
+  factory CommunityMember.fromJson(Map<String, dynamic> json) =>
+      CommunityMember(
+        userId: json['userId'].toString(),
+        name: json['name'].toString(),
+        isModerator: json['role'] == 'MODERATOR',
+      );
+
+  final String userId;
+  final String name;
+  final bool isModerator;
+}
+
+class CommunityBan {
+  const CommunityBan({
+    required this.userId,
+    required this.name,
+    required this.reason,
+    required this.createdAt,
+  });
+
+  factory CommunityBan.fromJson(Map<String, dynamic> json) => CommunityBan(
+        userId: json['userId'].toString(),
+        name: json['name'].toString(),
+        reason: json['reason'].toString(),
+        createdAt: DateTime.parse(json['createdAt'].toString()).toLocal(),
+      );
+
+  final String userId;
+  final String name;
+  final String reason;
+  final DateTime createdAt;
+}
+
+/// What a member did in the communities.
+class MemberProfile {
+  const MemberProfile({
+    required this.id,
+    required this.name,
+    this.isVerifiedSemsar = false,
+    required this.memberSince,
+    this.karma = 0,
+    this.postCount = 0,
+    this.commentCount = 0,
+    this.isBlocked = false,
+  });
+
+  factory MemberProfile.fromJson(Map<String, dynamic> json) => MemberProfile(
         id: json['id'].toString(),
-        communitySlug: json['communitySlug'].toString(),
-        communityName: json['communityName'].toString(),
-        authorId: json['authorId'].toString(),
-        authorName: json['authorName']?.toString() ?? '',
-        title: json['title'].toString(),
-        body: json['body'].toString(),
-        votes: VoteResult.fromJson(json),
+        name: json['name'].toString(),
+        isVerifiedSemsar: json['verifiedSemsar'] == true,
+        memberSince: DateTime.parse(json['memberSince'].toString()).toLocal(),
+        karma: (json['karma'] as num).toInt(),
+        postCount: (json['postCount'] as num).toInt(),
         commentCount: (json['commentCount'] as num).toInt(),
-        createdAt: DateTime.parse(json['createdAt'].toString()).toLocal(),
-        isEdited: json['editedAt'] != null,
-        isHidden: json['hidden'] == true,
-        hiddenReason: json['hiddenReason']?.toString(),
+        isBlocked: json['blocked'] == true,
       );
 
   final String id;
-  final String communitySlug;
-  final String communityName;
-  final String authorId;
-  final String authorName;
-  final String title;
-  final String body;
-  final VoteResult votes;
+  final String name;
+  final bool isVerifiedSemsar;
+  final DateTime memberSince;
+
+  /// Votes received by the posts and the comments.
+  final int karma;
+  final int postCount;
   final int commentCount;
-  final DateTime createdAt;
-  final bool isEdited;
 
-  /// Hidden by a moderator; only the author still receives the post, with the reason.
-  final bool isHidden;
-  final String? hiddenReason;
-
-  Post withVotes(VoteResult value) => Post(
-        id: id,
-        communitySlug: communitySlug,
-        communityName: communityName,
-        authorId: authorId,
-        authorName: authorName,
-        title: title,
-        body: body,
-        votes: value,
-        commentCount: commentCount,
-        createdAt: createdAt,
-        isEdited: isEdited,
-        isHidden: isHidden,
-        hiddenReason: hiddenReason,
-      );
+  /// True when the reader blocked this member.
+  final bool isBlocked;
 }
 
-class Comment {
-  const Comment({
+/// A comment in the profile of its author.
+class MemberComment {
+  const MemberComment({
     required this.id,
-    this.authorId,
-    this.authorName = '',
-    this.body = '',
-    this.votes = const VoteResult(score: 0, myVote: 0),
+    required this.postId,
+    required this.postTitle,
+    required this.communityName,
+    required this.body,
+    required this.score,
     required this.createdAt,
-    this.isEdited = false,
-    this.isRemoved = false,
-    this.isHidden = false,
-    this.hiddenReason,
-    this.replies = const [],
   });
 
-  factory Comment.fromJson(Map<String, dynamic> json) => Comment(
+  factory MemberComment.fromJson(Map<String, dynamic> json) => MemberComment(
         id: json['id'].toString(),
-        authorId: json['authorId']?.toString(),
-        authorName: json['authorName']?.toString() ?? '',
-        body: json['body']?.toString() ?? '',
-        votes: VoteResult.fromJson(json),
+        postId: json['postId'].toString(),
+        postTitle: json['postTitle'].toString(),
+        communityName: json['communityName'].toString(),
+        body: json['body'].toString(),
+        score: (json['score'] as num).toInt(),
         createdAt: DateTime.parse(json['createdAt'].toString()).toLocal(),
-        isEdited: json['editedAt'] != null,
-        isRemoved: json['removed'] == true,
-        isHidden: json['hidden'] == true,
-        hiddenReason: json['hiddenReason']?.toString(),
-        replies: (json['replies'] as List? ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(Comment.fromJson)
-            .toList(growable: false),
       );
 
   final String id;
-
-  /// Null for a removed comment.
-  final String? authorId;
-  final String authorName;
+  final String postId;
+  final String postTitle;
+  final String communityName;
   final String body;
-  final VoteResult votes;
+  final int score;
   final DateTime createdAt;
-  final bool isEdited;
+}
 
-  /// Placeholder of a comment that is gone, kept because it has replies.
-  final bool isRemoved;
+class BlockedMember {
+  const BlockedMember({required this.id, required this.name});
 
-  /// Hidden by a moderator; only the author still receives the text, with the reason.
-  final bool isHidden;
-  final String? hiddenReason;
-  final List<Comment> replies;
+  factory BlockedMember.fromJson(Map<String, dynamic> json) =>
+      BlockedMember(id: json['id'].toString(), name: json['name'].toString());
 
-  Comment copyWith({VoteResult? votes, List<Comment>? replies}) => Comment(
-        id: id,
-        authorId: authorId,
-        authorName: authorName,
-        body: body,
-        votes: votes ?? this.votes,
-        createdAt: createdAt,
-        isEdited: isEdited,
-        isRemoved: isRemoved,
-        isHidden: isHidden,
-        hiddenReason: hiddenReason,
-        replies: replies ?? this.replies,
-      );
+  final String id;
+  final String name;
 }

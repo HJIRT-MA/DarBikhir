@@ -9,7 +9,7 @@ Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication, 
 - **Identity Provider**: Keycloak (`darbikhir` realm) handles user registration, login, password reset / account recovery, logout, and JWT issuance.
 - **Flutter Client**: Public OIDC client (`darbikhir-mobile`) authenticating via **Authorization Code Flow + PKCE (S256)** without storing any client secret.
 - **Spring Boot Resource Server**: Validates JWT signatures, issuer (`iss`), expiration (`exp`), not-before (`nbf`), and intended API audience (`aud = darbikhir-api`), maps Keycloak roles into Spring Security authorities, and stores/reconciles business profiles in PostgreSQL.
-- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`, `V6__automatic_hiding.sql`, `V7__conversations.sql`, `V8__offers_and_visits.sql`, `V9__notifications.sql`, `V10__semsar_applications.sql`, `V11__professional_profiles.sql`, `V12__prospects.sql`, `V13__listing_positions.sql`, `V14__listing_chosen_place.sql`) and Hibernate schema validation (`ddl-auto: validate`).
+- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`, `V6__automatic_hiding.sql`, `V7__conversations.sql`, `V8__offers_and_visits.sql`, `V9__notifications.sql`, `V10__semsar_applications.sql`, `V11__professional_profiles.sql`, `V12__prospects.sql`, `V13__listing_positions.sql`, `V14__listing_chosen_place.sql`, `V15__community_members.sql`, `V16__post_details.sql`, `V17__nested_comments.sql`) and Hibernate schema validation (`ddl-auto: validate`).
 
 ```mermaid
 flowchart LR
@@ -55,12 +55,12 @@ DarBikhir/
         │   │   ├── config/                 # AppProperties, OpenApiConfig
         │   │   ├── security/               # SecurityConfig, KeycloakJwtAuthenticationConverter, AudienceValidator, 401/403 handlers
         │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse, photo processing and storage, rate limits
-        │   │   ├── community/              # Communities, posts, comments and votes
+        │   │   ├── community/              # Communities, members, posts, comments and votes
         │   │   ├── crm/                    # Prospects and dashboard of a semsar
         │   │   ├── deal/                   # Conversations, contact blocking, offers and visits
         │   │   ├── explore/                # Map: offers of an area and known places
         │   │   ├── listing/                # Listings: search, owner space, photos, favorites
-        │   │   ├── moderation/             # Reports and decisions of the administrators
+        │   │   ├── moderation/             # Reports and decisions of the moderators
         │   │   ├── notification/           # Notifications shown in the app
         │   │   ├── place/                  # Search of real places (Photon, OpenStreetMap)
         │   │   ├── pro/                    # Professional profile and public page of a semsar
@@ -80,7 +80,12 @@ DarBikhir/
         │           ├── V9__notifications.sql
         │           ├── V10__semsar_applications.sql
         │           ├── V11__professional_profiles.sql
-        │           └── V12__prospects.sql
+        │           ├── V12__prospects.sql
+        │           ├── V13__listing_positions.sql
+        │           ├── V14__listing_chosen_place.sql
+        │           ├── V15__community_members.sql
+        │           ├── V16__post_details.sql
+        │           └── V17__nested_comments.sql
         └── test/
             ├── java/com/darbikhir/         # Security, account, listing, photo, community, moderation, negotiation, notification, verification and CRM tests
             └── resources/application-test.yml
@@ -303,22 +308,41 @@ The rules are described in [`docs/design/j2-listings.md`](docs/design/j2-listing
 
 | Method | Path | Access | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/communities`, `/api/v1/communities/{slug}` | Public | Fixed list of communities, by city and by theme |
-| `GET` | `/api/v1/communities/{slug}/posts` | Public | Posts: `sort` (`NEWEST` or `TOP`), `page`, `size` |
-| `POST` | `/api/v1/communities/{slug}/posts` | `ACTIVE` user | Writes a post |
+| `GET` | `/api/v1/communities`, `/api/v1/communities/{slug}` | Public | Communities, the largest first; `q` searches |
+| `GET` | `/api/v1/communities/joined` | `ACTIVE` user | Own communities |
+| `POST` | `/api/v1/communities` | `ACTIVE` user | Creates a community and becomes its moderator; `409` if the name is taken |
+| `PUT` | `/api/v1/communities/{slug}` | Moderator of the community | Edits the description and the rules |
+| `PUT` / `DELETE` | `/api/v1/communities/{slug}/membership` | `ACTIVE` user | Joins or leaves |
+| `GET` | `/api/v1/communities/{slug}/moderators` | Public | Moderators |
+| `GET` | `/api/v1/communities/{slug}/posts` | Public | Posts, the pinned ones first: `sort` (`HOT`, `NEWEST` or `TOP`), `period` (`DAY`, `WEEK`, `MONTH`, `ALL`), `tag`, `page`, `size` |
+| `POST` | `/api/v1/communities/{slug}/posts` | `ACTIVE` user | Writes a post, with an optional tag, link and listing |
+| `GET` | `/api/v1/posts` | Public | Posts of every community; `q` searches, same orders |
+| `GET` | `/api/v1/posts/home`, `/api/v1/posts/saved` | `ACTIVE` user | Posts of the joined communities, and saved posts |
 | `GET` | `/api/v1/posts/{id}` | Public | One post |
 | `PUT` / `DELETE` | `/api/v1/posts/{id}` | Author | Edits or deletes the post |
+| `POST` / `DELETE` | `/api/v1/posts/{id}/images[/{imageId}]` | Author | Adds (`multipart`, field `file`, 6 at most) or removes a photo |
+| `PUT` / `DELETE` | `/api/v1/posts/{id}/saved` | `ACTIVE` user | Saves the post, or not any more |
 | `GET` | `/api/v1/posts/{id}/comments` | Public | Comments with their replies: `sort`, `page`, `size` |
-| `POST` | `/api/v1/posts/{id}/comments` | `ACTIVE` user | Comments, or replies to a comment with `parentId` (one level) |
+| `POST` | `/api/v1/posts/{id}/comments` | `ACTIVE` user | Comments, or replies to a comment with `parentId` (ten levels) |
 | `PUT` / `DELETE` | `/api/v1/comments/{id}` | Author | Edits or deletes the comment |
 | `PUT` / `DELETE` | `/api/v1/posts/{id}/vote`, `/api/v1/comments/{id}/vote` | `ACTIVE` user, not the author | Votes (`UP` or `DOWN`) or cancels the vote |
+| `GET` | `/api/v1/members/{id}`, `/api/v1/members/{id}/posts`, `/api/v1/members/{id}/comments` | Public | Karma and activity of a member |
+| `GET` | `/api/v1/members/blocked` | `ACTIVE` user | Members that one blocked |
+| `PUT` / `DELETE` | `/api/v1/members/{id}/block` | `ACTIVE` user | Blocks or unblocks a member |
+| `PUT` / `DELETE` | `/api/v1/posts/{id}/pin`, `/api/v1/posts/{id}/lock` | Moderator of the community | Pins the post, closes its comments |
+| `PUT` | `/api/v1/posts/{id}/removal`, `/api/v1/comments/{id}/removal` | Moderator of the community | Removes the content, with a written reason |
+| `GET` / `POST` | `/api/v1/communities/{slug}/removed/{type}[/{id}/restore]` | Moderator of the community | Removed contents, and their return |
+| `GET` / `POST` | `/api/v1/communities/{slug}/reports[/{id}/decision]` | Moderator of the community | Reports of the community, without the name of the reporter |
+| `GET` | `/api/v1/communities/{slug}/members`, `/api/v1/communities/{slug}/bans` | Moderator of the community | Members and banned members |
+| `PUT` / `DELETE` | `/api/v1/communities/{slug}/bans/{userId}` | Moderator of the community | Bans a member, or not any more |
+| `PUT` / `DELETE` | `/api/v1/communities/{slug}/moderators/{userId}` | Moderator of the community | Names a moderator, or takes the role back (creator only) |
 | `POST` | `/api/v1/reports` | `ACTIVE` user, not the author | Reports a post, a comment or a listing; `409` if already reported |
 | `GET` | `/api/v1/admin/reports` | `ROLE_ADMIN` only | Queue of open reports |
 | `POST` | `/api/v1/admin/reports/{id}/decision` | `ROLE_ADMIN` only | `DISMISS` or `HIDE`, with a written reason; `409` if already settled |
 | `GET` | `/api/v1/admin/hidden-contents/{type}` | `ROLE_ADMIN` only | Hidden contents; `type` is `POST`, `COMMENT` or `LISTING` |
 | `POST` | `/api/v1/admin/hidden-contents/{type}/{id}/restore` | `ROLE_ADMIN` only | Makes the content visible again and dismisses its open reports; `409` if it is not hidden |
 
-Hidden content answers `404` to everyone except its author. A post with 50 open reports is hidden automatically until an administrator decides. Each member is limited per hour to 5 posts, 30 comments and 10 reports (`429`). The rules are described in [`docs/design/j3-community.md`](docs/design/j3-community.md).
+Hidden content answers `404` to everyone except its author. A post with 50 open reports is hidden automatically until an administrator decides. Each member is limited per hour to 5 posts, 30 comments, 10 reports, 40 photos, 300 votes and 3 new communities (`429`). The administrators of the platform are moderators everywhere. The rules are described in [`docs/design/j3-community.md`](docs/design/j3-community.md) and [`docs/design/communities.md`](docs/design/communities.md).
 
 ### Conversations, offers and visits
 
@@ -450,6 +474,10 @@ The app opens on a map of the offers. It needs no key.
 | `ROUTE_ATTRIBUTION` | `OSRM · FOSSGIS` | Credits, shown with each route |
 
 The OpenStreetMap server is run by volunteers and only accepts light use: choose another one before opening to the public. The places come from OpenStreetMap (ODbL). The app asks for the position of the phone while it is open; refusing it is fine.
+
+### Shared links
+
+A shared post is copied as a link to the web version of the app. Its address is `http://localhost:5000` by default; give the public one with `--dart-define=WEB_APP_URL=https://...`.
 
 ### Calling the Backend from Flutter
 

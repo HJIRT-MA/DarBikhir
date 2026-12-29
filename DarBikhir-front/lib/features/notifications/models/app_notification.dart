@@ -8,6 +8,8 @@ enum NotificationType {
   visitProposed('VISIT_PROPOSED'),
   visitConfirmed('VISIT_CONFIRMED'),
   visitCancelled('VISIT_CANCELLED'),
+  postReply('POST_REPLY'),
+  commentReply('COMMENT_REPLY'),
   postHidden('POST_HIDDEN'),
   commentHidden('COMMENT_HIDDEN'),
   listingHidden('LISTING_HIDDEN'),
@@ -79,6 +81,8 @@ class AppNotification {
       NotificationType.visitProposed => '$who vous propose une visite.',
       NotificationType.visitConfirmed => '$who a confirmé la visite.',
       NotificationType.visitCancelled => '$who a annulé la visite.',
+      NotificationType.postReply => '$who a commenté votre publication.',
+      NotificationType.commentReply => '$who a répondu à votre commentaire.',
       NotificationType.postHidden =>
         'Votre publication a été masquée par la modération.',
       NotificationType.commentHidden =>

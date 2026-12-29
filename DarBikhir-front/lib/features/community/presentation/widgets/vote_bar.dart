@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme.dart';
-import '../../models/community.dart';
+import '../../models/post.dart';
 
 class VoteBar extends StatelessWidget {
   const VoteBar({super.key, required this.votes, this.onVote});

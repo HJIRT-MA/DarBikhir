@@ -1,5 +1,7 @@
 # DarBikhir — Jalon 3 : DarCommunity et modération (BF05, BF06, BNF12)
 
+> Les communautés ont évolué depuis : créateurs, modérateurs, réponses sur plusieurs niveaux. Voir [`communities.md`](communities.md).
+
 ## Communautés
 
 La liste est fixe et créée par la migration `V4__communities.sql` : six villes (Casablanca, Rabat, Marrakech, Tanger, Fès, Agadir) et cinq thèmes (colocation, étudiants, droits et contrats, arnaques, déménagement et travaux). Une communauté s'ajoute par une nouvelle migration.

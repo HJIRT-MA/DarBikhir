@@ -12,10 +12,16 @@ import '../features/auth/presentation/public_profile_screen.dart';
 import '../features/auth/presentation/session_security_screen.dart';
 import '../features/auth/presentation/welcome_screen.dart';
 import '../features/community/data/community_repository.dart';
+import '../features/community/presentation/blocked_members_screen.dart';
 import '../features/community/presentation/communities_screen.dart';
+import '../features/community/presentation/community_form_screen.dart';
+import '../features/community/presentation/community_moderation_screen.dart';
 import '../features/community/presentation/community_posts_screen.dart';
+import '../features/community/presentation/community_search_screen.dart';
+import '../features/community/presentation/member_screen.dart';
 import '../features/community/presentation/post_detail_screen.dart';
 import '../features/community/presentation/post_form_screen.dart';
+import '../features/community/presentation/saved_posts_screen.dart';
 import '../features/deal/data/deal_repository.dart';
 import '../features/deal/presentation/chat_screen.dart';
 import '../features/deal/presentation/conversations_screen.dart';
@@ -56,6 +62,11 @@ class AppRoutes {
   static const listings = '/listings';
   static const aiSearch = '/ai-search';
   static const community = '/community';
+  static const communitySearch = '/community-search';
+  static const newCommunity = '/new-community';
+  static const newPostAnywhere = '/new-post';
+  static const savedPosts = '/saved-posts';
+  static const blockedMembers = '/blocked-members';
   static const favorites = '/favorites';
   static const myListings = '/my-listings';
   static const newListing = '/my-listings/new';
@@ -76,7 +87,17 @@ class AppRoutes {
 
   static String communityPosts(String slug) => '/community/$slug';
 
+  static String editCommunity(String slug) => '/community/$slug/edit';
+
+  static String moderateCommunity(String slug) =>
+      '/community/$slug/moderation';
+
   static String newPost(String slug) => '/community/$slug/new';
+
+  static String newPostAbout(String listingId) =>
+      '$newPostAnywhere?listing=$listingId';
+
+  static String member(String id) => '/members/$id';
 
   static String post(String id) => '/posts/$id';
 
@@ -97,9 +118,15 @@ bool _isProRoute(String location) =>
 bool _isAdminRoute(String location) =>
     location == AppRoutes.moderation || location == AppRoutes.verifications;
 
-bool _isPostFormRoute(String location) =>
+/// Writing, moderating and personal lists. The rest of the communities is public.
+bool _isCommunityMemberRoute(String location) =>
+    location == AppRoutes.newCommunity ||
+    location == AppRoutes.newPostAnywhere ||
+    location == AppRoutes.savedPosts ||
+    location == AppRoutes.blockedMembers ||
+    // Everything under a community, except the community itself.
     (location.startsWith('${AppRoutes.community}/') &&
-        location.endsWith('/new')) ||
+        location.split('/').length > 3) ||
     (location.startsWith('/posts/') && location.endsWith('/edit'));
 
 bool _isProtectedRoute(String location) =>
@@ -111,7 +138,7 @@ bool _isProtectedRoute(String location) =>
     location == AppRoutes.semsarApplication ||
     location == AppRoutes.messages ||
     location.startsWith('${AppRoutes.messages}/') ||
-    _isPostFormRoute(location) ||
+    _isCommunityMemberRoute(location) ||
     _isPublisherRoute(location) ||
     _isProRoute(location) ||
     _isAdminRoute(location);
@@ -152,6 +179,9 @@ GoRouter createAppRouter({
         ),
       );
 
+  // The page of a shared link, kept while the session is being read.
+  String? wantedLocation;
+
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: authController,
@@ -161,7 +191,19 @@ GoRouter createAppRouter({
 
       if (authState.status == AuthStatus.initial ||
           authState.status == AuthStatus.loading) {
+        if (!_isPublicAuthRoute(location)) {
+          wantedLocation = state.uri.toString();
+        }
         return location == AppRoutes.splash ? null : AppRoutes.splash;
+      }
+
+      final wanted = wantedLocation;
+      wantedLocation = null;
+      if (location == AppRoutes.splash &&
+          wanted != null &&
+          !(authState.profile?.isSuspended ?? false)) {
+        // The rules below are then applied to this page.
+        return wanted;
       }
 
       if (authState.isAuthenticated) {
@@ -236,8 +278,10 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.community,
-            builder: (context, state) =>
-                CommunitiesScreen(repository: communityRepository),
+            builder: (context, state) => CommunitiesScreen(
+              repository: communityRepository,
+              authController: authController,
+            ),
           ),
           GoRoute(
             path: AppRoutes.favorites,
@@ -312,6 +356,64 @@ GoRouter createAppRouter({
         builder: (context, state) => PostFormScreen.create(
           slug: state.pathParameters['slug']!,
           repository: communityRepository,
+          listingRepository: listingRepository,
+        ),
+      ),
+      GoRoute(
+        path: '${AppRoutes.community}/:slug/edit',
+        builder: (context, state) => CommunityFormScreen(
+          slug: state.pathParameters['slug']!,
+          repository: communityRepository,
+        ),
+      ),
+      GoRoute(
+        path: '${AppRoutes.community}/:slug/moderation',
+        builder: (context, state) => CommunityModerationScreen(
+          slug: state.pathParameters['slug']!,
+          repository: communityRepository,
+          moderationRepository: moderationRepository,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.newCommunity,
+        builder: (context, state) =>
+            CommunityFormScreen(repository: communityRepository),
+      ),
+      GoRoute(
+        path: AppRoutes.newPostAnywhere,
+        builder: (context, state) => PostFormScreen.create(
+          listingId: state.uri.queryParameters['listing'],
+          repository: communityRepository,
+          listingRepository: listingRepository,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.communitySearch,
+        builder: (context, state) => CommunitySearchScreen(
+          repository: communityRepository,
+          authController: authController,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.savedPosts,
+        builder: (context, state) => SavedPostsScreen(
+          repository: communityRepository,
+          authController: authController,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.blockedMembers,
+        builder: (context, state) =>
+            BlockedMembersScreen(repository: communityRepository),
+      ),
+      GoRoute(
+        path: '/members/:id',
+        builder: (context, state) => MemberScreen(
+          // Opening another member from this screen starts a new one.
+          key: ValueKey(state.pathParameters['id']),
+          memberId: state.pathParameters['id']!,
+          repository: communityRepository,
+          authController: authController,
         ),
       ),
       GoRoute(
@@ -328,6 +430,7 @@ GoRouter createAppRouter({
         builder: (context, state) => PostFormScreen.edit(
           postId: state.pathParameters['id']!,
           repository: communityRepository,
+          listingRepository: listingRepository,
         ),
       ),
       GoRoute(

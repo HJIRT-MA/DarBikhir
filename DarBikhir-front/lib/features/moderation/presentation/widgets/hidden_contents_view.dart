@@ -37,11 +37,16 @@ class HiddenContentController extends PagedListController<HiddenContent> {
   String get loadErrorMessage => 'Impossible de charger les contenus masqués.';
 }
 
-/// Hidden contents, which an administrator can make visible again.
+/// Hidden contents, which a moderator can make visible again.
 class HiddenContentsView extends StatefulWidget {
-  const HiddenContentsView({super.key, required this.repository});
+  const HiddenContentsView({
+    super.key,
+    required this.repository,
+    this.types = ReportTargetType.values,
+  });
 
   final ModerationRepository repository;
+  final List<ReportTargetType> types;
 
   @override
   State<HiddenContentsView> createState() => _HiddenContentsViewState();
@@ -106,7 +111,7 @@ class _HiddenContentsViewState extends State<HiddenContentsView> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final type in ReportTargetType.values)
+                for (final type in widget.types)
                   ChoiceChip(
                     label: Text('${type.label}s'),
                     selected: type == _controller.type,

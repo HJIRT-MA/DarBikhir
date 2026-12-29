@@ -18,9 +18,12 @@ import '../../moderation/data/moderation_repository.dart';
 import '../../moderation/models/report.dart';
 import '../../moderation/presentation/report_dialog.dart';
 import '../data/community_repository.dart';
-import '../models/community.dart';
+import '../models/post.dart';
+import 'community_actions.dart';
 import 'community_controllers.dart';
 import 'widgets/comment_tile.dart';
+import 'widgets/post_card.dart';
+import 'widgets/post_parts.dart';
 import 'widgets/sort_selector.dart';
 import 'widgets/vote_bar.dart';
 
@@ -91,22 +94,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   /// Runs a change and shows its error. Returns false when it failed.
-  Future<bool> _run(Future<void> Function() action) async {
-    String? error;
-    try {
-      await action();
-    } on AppException catch (e) {
-      error = e.message;
-    } catch (_) {
-      error = 'Une erreur inattendue est survenue.';
-    }
-    if (error != null && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error)));
-    }
-    return error == null && mounted;
-  }
+  Future<bool> _run(Future<void> Function() action, {String? done}) =>
+      runAction(context, action, done: done);
 
   bool _canVote() => requireSignIn(
         context,
@@ -119,7 +108,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     await _run(() async {
       final votes = await widget.repository.votePost(post.id, direction);
       if (mounted) {
-        setState(() => _post = _post?.withVotes(votes));
+        setState(() => _post = _post?.copyWith(votes: votes));
       }
     });
   }
@@ -223,6 +212,107 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     }
   }
 
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.community);
+    }
+  }
+
+  Future<void> _toggleSaved(Post post) async {
+    if (!requireSignIn(
+      context,
+      widget.authController,
+      'Connectez-vous pour enregistrer une publication.',
+    )) {
+      return;
+    }
+    await _run(() async {
+      await widget.repository.setSaved(post.id, saved: !post.isSaved);
+      if (mounted) {
+        setState(() => _post = _post?.copyWith(isSaved: !post.isSaved));
+      }
+    });
+  }
+
+  Future<bool> _block(String memberId, String name) => blockMember(
+        context,
+        authController: widget.authController,
+        repository: widget.repository,
+        memberId: memberId,
+        name: name,
+      );
+
+  Future<void> _blockCommentAuthor(Comment comment) async {
+    if (await _block(comment.authorId!, comment.authorName) && mounted) {
+      await _comments.refresh();
+    }
+  }
+
+  // --- Moderators of the community ---
+
+  Future<void> _togglePinned(Post post) async {
+    if (await _run(
+          () => widget.repository.setPinned(post.id, pinned: !post.isPinned),
+          done: post.isPinned ? 'Publication désépinglée.' : 'Publication épinglée.',
+        ) &&
+        mounted) {
+      await _load();
+    }
+  }
+
+  Future<void> _toggleLocked(Post post) async {
+    if (await _run(
+          () => widget.repository.setLocked(post.id, locked: !post.isLocked),
+          done: post.isLocked ? 'Commentaires ouverts.' : 'Commentaires fermés.',
+        ) &&
+        mounted) {
+      await _load();
+    }
+  }
+
+  Future<String?> _askRemovalReason(String title) => askForText(
+        context,
+        title: title,
+        message: 'Le contenu disparaîtra pour tout le monde. Son auteur verra '
+            'votre motif. Vous pourrez le rétablir.',
+        label: 'Motif du retrait',
+        action: 'Retirer',
+      );
+
+  Future<void> _hidePost(Post post) async {
+    final reason = await _askRemovalReason('Retirer cette publication ?');
+    if (reason == null || !mounted) return;
+    if (await _run(
+          () => widget.repository.hidePost(post.id, reason),
+          done: 'Publication retirée.',
+        ) &&
+        mounted) {
+      _leave();
+    }
+  }
+
+  Future<void> _hideComment(Comment comment) async {
+    final reason = await _askRemovalReason('Retirer ce commentaire ?');
+    if (reason == null || !mounted) return;
+    if (await _run(
+          () => widget.repository.hideComment(comment.id, reason),
+          done: 'Commentaire retiré.',
+        ) &&
+        mounted) {
+      await _load();
+    }
+  }
+
+  Future<void> _ban(String memberId, String name) => banMember(
+        context,
+        repository: widget.repository,
+        slug: _post!.communitySlug,
+        memberId: memberId,
+        name: name,
+      );
+
   Future<void> _report(ReportTargetType type, String id) => reportContent(
         context,
         authController: widget.authController,
@@ -264,7 +354,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
               tooltip: 'Signaler la publication',
               icon: const Icon(Icons.flag_outlined),
             ),
-          const SizedBox(width: 8),
+          if (post != null && (!isAuthor || post.canModerate))
+            _buildMenu(post, isAuthor: isAuthor),
         ],
       ),
       body: SafeArea(
@@ -289,25 +380,86 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       ),
                       itemBuilder: (context, comment) => CommentTile(
                         comment: comment,
-                        userId: _userId,
-                        onVote: _voteComment,
-                        onReply: post.isHidden ? null : _reply,
-                        onEdit: _editComment,
-                        onDelete: _deleteComment,
-                        onReport: (comment) =>
-                            _report(ReportTargetType.comment, comment.id),
+                        isCollapsed: _comments.isCollapsed,
+                        onToggle: _comments.toggleCollapsed,
+                        actions: _commentActions(post),
                       ),
                     ),
                   ),
-                  if (!post.isHidden) _buildComposer(),
+                  if (post.isLocked)
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        'Les modérateurs ont fermé les commentaires.',
+                      ),
+                    )
+                  else if (!post.isHidden)
+                    _buildComposer(),
                 ],
               ),
       ),
     );
   }
 
+  CommentActions _commentActions(Post post) => CommentActions(
+        userId: _userId,
+        onVote: _voteComment,
+        onReply: post.isHidden || post.isLocked ? null : _reply,
+        onEdit: _editComment,
+        onDelete: _deleteComment,
+        onReport: (comment) => _report(ReportTargetType.comment, comment.id),
+        onBlock: _blockCommentAuthor,
+        onOpenAuthor: (comment) =>
+            context.push(AppRoutes.member(comment.authorId!)),
+        onHide: post.canModerate ? _hideComment : null,
+        onBan: post.canModerate
+            ? (comment) => _ban(comment.authorId!, comment.authorName)
+            : null,
+      );
+
+  Widget _buildMenu(Post post, {required bool isAuthor}) {
+    PopupMenuItem<VoidCallback> item(VoidCallback action, String label) =>
+        PopupMenuItem(value: action, child: Text(label));
+
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'Plus d’actions',
+      icon: const Icon(Icons.more_vert_rounded),
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        if (!isAuthor)
+          item(
+            () async {
+              if (await _block(post.authorId, post.authorName) && mounted) {
+                _leave();
+              }
+            },
+            'Bloquer ce membre',
+          ),
+        if (post.canModerate) ...[
+          item(
+            () => _togglePinned(post),
+            post.isPinned ? 'Désépingler' : 'Épingler',
+          ),
+          item(
+            () => _toggleLocked(post),
+            post.isLocked ? 'Ouvrir les commentaires' : 'Fermer les commentaires',
+          ),
+          if (!isAuthor) ...[
+            item(() => _hidePost(post), 'Retirer (modération)'),
+            item(
+              () => _ban(post.authorId, post.authorName),
+              'Exclure de la communauté',
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+
   Widget _buildPost(Post post, {required bool isAuthor}) {
     final theme = Theme.of(context);
+    final link = post.linkUrl;
+    final listing = post.listing;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -318,20 +470,41 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          '${post.authorName} · ${formatDate(post.createdAt)}'
-          '${post.isEdited ? ' · modifié' : ''}',
-          style: theme.textTheme.bodySmall,
+        InkWell(
+          onTap: () => context.push(AppRoutes.member(post.authorId)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              '${post.authorName} · ${formatDate(post.createdAt)}'
+              '${post.isEdited ? ' · modifié' : ''}',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(decoration: TextDecoration.underline),
+            ),
+          ),
         ),
+        PostLabels(post: post),
         if (post.isHidden) HiddenNotice(reason: post.hiddenReason),
         const SizedBox(height: 14),
         Text(post.body, style: theme.textTheme.bodyLarge?.copyWith(height: 1.5)),
+        if (link != null) PostLink(link: link),
+        PostPhotos(post: post, repository: widget.repository),
+        if (listing != null)
+          AttachedListingCard(listing: listing, repository: widget.repository),
         const SizedBox(height: 10),
-        VoteBar(
-          votes: post.votes,
-          onVote:
-              isAuthor ? null : (direction) => _votePost(post, direction),
+        Row(
+          children: [
+            VoteBar(
+              votes: post.votes,
+              onVote:
+                  isAuthor ? null : (direction) => _votePost(post, direction),
+            ),
+            const Spacer(),
+            PostShareButtons(
+              isSaved: post.isSaved,
+              onSave: () => _toggleSaved(post),
+              onShare: () => sharePost(context, post.id),
+            ),
+          ],
         ),
         const Divider(height: 28),
         Text('Commentaires', style: theme.textTheme.titleMedium),
@@ -339,7 +512,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         ListenableBuilder(
           listenable: _comments,
           builder: (context, _) => SortSelector(
-            sort: _comments.sort,
+            options: ContributionSort.values,
+            selected: _comments.sort,
             onChanged: _comments.sortBy,
           ),
         ),

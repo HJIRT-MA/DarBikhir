@@ -145,6 +145,20 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                 icon: const Icon(Icons.home_outlined),
               ),
         actions: [
+          if (listing != null && listing.isPublished)
+            IconButton(
+              onPressed: () {
+                if (requireSignIn(
+                  context,
+                  widget.authController,
+                  'Connectez-vous pour publier.',
+                )) {
+                  context.push(AppRoutes.newPostAbout(listing.id));
+                }
+              },
+              tooltip: 'En parler dans la communauté',
+              icon: const Icon(Icons.forum_outlined),
+            ),
           if (isOwner)
             IconButton(
               onPressed: () => _edit(listing),

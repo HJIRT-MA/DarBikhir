@@ -145,9 +145,13 @@ class ApiClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> getJsonList(String path) async {
+  Future<List<Map<String, dynamic>>> getJsonList(
+    String path, {
+    Map<String, dynamic>? query,
+  }) async {
     try {
-      final response = await _dio.get<List<dynamic>>(path);
+      final response =
+          await _dio.get<List<dynamic>>(path, queryParameters: query);
       return (response.data ?? const [])
           .whereType<Map<String, dynamic>>()
           .toList(growable: false);

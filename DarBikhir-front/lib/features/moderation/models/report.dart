@@ -32,7 +32,7 @@ class Report {
     this.isTargetHidden = false,
     required this.reason,
     this.details,
-    required this.reporterName,
+    this.reporterName,
     required this.createdAt,
   });
 
@@ -48,7 +48,7 @@ class Report {
         reason: ReportReason.values
             .firstWhere((reason) => reason.code == json['reason']),
         details: json['details']?.toString(),
-        reporterName: json['reporterName'].toString(),
+        reporterName: json['reporterName']?.toString(),
         createdAt: DateTime.parse(json['createdAt'].toString()).toLocal(),
       );
 
@@ -65,6 +65,8 @@ class Report {
   final bool isTargetHidden;
   final ReportReason reason;
   final String? details;
-  final String reporterName;
+
+  /// Null for the moderators of a community, who do not learn who reported.
+  final String? reporterName;
   final DateTime createdAt;
 }
