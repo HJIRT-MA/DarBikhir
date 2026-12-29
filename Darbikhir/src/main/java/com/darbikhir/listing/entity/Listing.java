@@ -68,16 +68,19 @@ public class Listing {
     @Column(name = "address", length = 255)
     private String address;
 
-    /** Approximate position, taken from the city and the district; empty when they are unknown. */
+    /** Approximate position: the place chosen by the owner, or guessed from the city for the older listings. */
     @Column(name = "latitude")
     private Double latitude;
 
     @Column(name = "longitude")
     private Double longitude;
 
-    /** Key of the Place where the listing was put on the map. */
+    /** Key of the Place of the listing, or only its normalized city when the directory does not know it. */
     @Column(name = "zone_key", length = 160)
     private String zoneKey;
+
+    @Column(name = "place_chosen", nullable = false)
+    private boolean placeChosen;
 
     /** Normalized title, city and district, used by the free text search. */
     @Column(name = "search_text", nullable = false, length = 500)
@@ -170,16 +173,16 @@ public class Listing {
         this.searchText = SearchText.normalize(title + " " + city + " " + district);
     }
 
+    /** The place that the owner chose on the map. */
     public void placeAt(String zoneKey, GeoPoint position) {
         this.zoneKey = zoneKey;
         this.latitude = position.latitude();
         this.longitude = position.longitude();
+        this.placeChosen = true;
     }
 
-    public void removeFromMap() {
-        this.zoneKey = null;
-        this.latitude = null;
-        this.longitude = null;
+    public boolean isPlaceChosen() {
+        return placeChosen;
     }
 
     /** Null when the listing is not on the map. */

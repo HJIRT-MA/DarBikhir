@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../shared/widgets/error_message.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../explore/models/explore.dart';
+import '../../explore/presentation/place_picker_screen.dart';
 import '../data/listing_repository.dart';
 import '../data/photo_picker.dart';
 import '../models/listing.dart';
 import 'listing_list_controller.dart';
 import 'widgets/feature_selector.dart';
 import 'widgets/listing_photo.dart';
+import 'widgets/place_field.dart';
 
 /// Creates a listing, or edits the one identified by [listingId].
 class ListingFormScreen extends StatefulWidget {
@@ -20,6 +24,7 @@ class ListingFormScreen extends StatefulWidget {
     this.listingId,
     required this.repository,
     required this.exploreController,
+    required this.pickPlace,
     this.pickPhotos = pickPhotosFromGallery,
   });
 
@@ -28,6 +33,7 @@ class ListingFormScreen extends StatefulWidget {
   final String? listingId;
   final ListingRepository repository;
   final ExploreController exploreController;
+  final PlacePicker pickPlace;
   final PhotoPicker pickPhotos;
 
   @override
@@ -51,6 +57,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   bool _furnished = false;
   DateTime? _availableFrom;
   Set<ListingFeature> _features = const {};
+  LatLng? _place;
+  String _placeLabel = placeLabel(null);
 
   /// Null until the first save.
   Listing? _listing;
@@ -112,6 +120,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     _city.text = listing.city;
     _district.text = listing.district;
     _address.text = listing.address ?? '';
+    _place = listing.position;
     _price.text = listing.price == listing.price.roundToDouble()
         ? listing.price.toStringAsFixed(0)
         : listing.price.toStringAsFixed(2).replaceAll('.', ',');
@@ -131,6 +140,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
         city: _city.text,
         district: _district.text,
         address: _address.text,
+        position: _place!,
         price: _parsePrice(_price.text)!,
         propertyType: _propertyType,
         rentalType: _rentalType,
@@ -246,6 +256,29 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     widget.exploreController.markStale();
   }
 
+  Future<LatLng?> _pickPlace() async {
+    final chosen = await widget.pickPlace(
+      context,
+      current: _place,
+      city: _city.text,
+      district: _district.text,
+    );
+    if (chosen == null || !mounted) return null;
+    final zone = chosen.zone;
+    setState(() {
+      _place = chosen.position;
+      _placeLabel = placeLabel(zone);
+      // Only a help: what the owner typed is never replaced.
+      if (zone != null && _city.text.trim().isEmpty) {
+        _city.text = zone.city;
+        if (zone.kind == ZoneKind.district && _district.text.trim().isEmpty) {
+          _district.text = zone.name;
+        }
+      }
+    });
+    return chosen.position;
+  }
+
   Future<void> _pickAvailability() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -338,6 +371,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                   'Quartier',
                   maxLength: 120,
                   validator: (value) => _lengthError(value, min: 1),
+                ),
+                PlaceField(
+                  place: _place,
+                  label: _placeLabel,
+                  onPick: _pickPlace,
                 ),
                 _textField(
                   _address,

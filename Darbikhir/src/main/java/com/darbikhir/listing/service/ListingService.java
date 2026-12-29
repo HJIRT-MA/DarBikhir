@@ -2,6 +2,7 @@ package com.darbikhir.listing.service;
 
 import com.darbikhir.common.exception.BusinessRuleException;
 import com.darbikhir.common.exception.ResourceNotFoundException;
+import com.darbikhir.common.geo.GeoPoint;
 import com.darbikhir.common.response.PageResponse;
 import com.darbikhir.common.storage.FileStorageService;
 import com.darbikhir.common.storage.PhotoProcessor;
@@ -223,7 +224,7 @@ public class ListingService {
         listing.setDescription(request.description().trim());
         listing.setCity(request.city().trim());
         listing.setDistrict(request.district().trim());
-        positions.refresh(listing);
+        positions.choose(listing, new GeoPoint(request.latitude(), request.longitude()));
         listing.setAddress(StringUtils.hasText(request.address()) ? request.address().trim() : null);
         listing.setPrice(request.price());
         listing.setPropertyType(request.propertyType());

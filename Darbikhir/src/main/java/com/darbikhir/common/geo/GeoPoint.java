@@ -25,6 +25,11 @@ public record GeoPoint(double latitude, double longitude) {
                 Math.max(-180, longitude - longitudes), Math.min(180, longitude + longitudes));
     }
 
+    /** Keeps three decimals, about 100 m: enough to go there, without showing the exact building. */
+    public GeoPoint blurred() {
+        return new GeoPoint(Math.round(latitude * 1_000) / 1_000.0, Math.round(longitude * 1_000) / 1_000.0);
+    }
+
     /** A random point of the circle around this one, spread evenly. */
     public GeoPoint scattered(double radiusMeters, RandomGenerator random) {
         double distance = radiusMeters * Math.sqrt(random.nextDouble());

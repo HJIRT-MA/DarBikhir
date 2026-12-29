@@ -12,6 +12,8 @@ import '../../listings/models/listing_filter.dart';
 import '../data/explore_sources.dart';
 import '../data/location_source.dart';
 import '../models/explore.dart';
+import '../models/travel_route.dart';
+import 'route_controller.dart';
 
 /// Asks the screen to show the circle of [radiusKm] around [center]. A new object is a new request.
 class CameraTarget {
@@ -44,6 +46,11 @@ class ExploreMapController extends ChangeNotifier {
 
   /// Followed by the pin alone while the map moves, without rebuilding the screen.
   final anchor = ValueNotifier<LatLng>(casablancaCenter);
+
+  late final route = RouteController(
+    location: _sources.location,
+    source: _sources.routes,
+  );
 
   ZoneDirectory _directory = const ZoneDirectory(casablancaZones);
   List<String> _recentKeys = const [];
@@ -167,6 +174,7 @@ class ExploreMapController extends ChangeNotifier {
     _requestId++;
     _cancelToken?.cancel();
     _settleTimer?.cancel();
+    route.close();
     anchor.value = casablancaCenter;
     _cameraTarget = CameraTarget(casablancaCenter, defaultRadiusKm);
     _userPosition = null;
@@ -260,14 +268,8 @@ class ExploreMapController extends ChangeNotifier {
       _notify();
       return;
     }
-    // About 100 m: enough to search, without sending the exact position.
-    await _goTo(
-      LatLng(_rounded(position.latitude), _rounded(position.longitude)),
-    );
+    await _goTo(roundedPosition(position));
   }
-
-  static double _rounded(double degrees) =>
-      double.parse(degrees.toStringAsFixed(3));
 
   // --- Moves of the map ---
 
@@ -302,6 +304,7 @@ class ExploreMapController extends ChangeNotifier {
 
   Future<void> chooseZone(ExploreZone zone) {
     _hasActed = true;
+    route.close();
     _remember(zone);
     return _goTo(zone.center, zone: zone);
   }
@@ -349,6 +352,7 @@ class ExploreMapController extends ChangeNotifier {
     required double radiusKm,
   }) {
     _hasActed = true;
+    route.close();
     _filter = filter;
     _ignoredWords = const [];
     _chosenRadiusKm = radiusKm;
@@ -403,6 +407,7 @@ class ExploreMapController extends ChangeNotifier {
       final hasPrice = criteria.minPrice != null || criteria.maxPrice != null;
 
       _hasActed = true;
+      route.close();
       _ignoredWords = remaining.where(ignored.contains).toList();
       _filter = _withPlaceOnMap(
         criteria.toListingFilter(),
@@ -464,10 +469,36 @@ class ExploreMapController extends ChangeNotifier {
         features: filter.features,
       );
 
+  // --- Route ---
+
+  /// Only for a place that was chosen: not a whole screen, nor where the member already is.
+  bool get canShowRouteToZone =>
+      _hasActed &&
+      !isSearchingVisibleArea &&
+      (_userPosition == null || metersFromUser != null);
+
+  Future<void> showRouteToZone() => route.show(
+        RouteDestination(
+          name: _chosenZone?.name ?? _result.zoneName ?? 'ce point',
+          position: anchor.value,
+        ),
+      );
+
+  Future<void> showRouteToOffer(ExplorePin pin) => route.show(
+        RouteDestination(
+          name: pin.title,
+          position: pin.position,
+          isOnlyCity: !pin.isDistrictKnown,
+        ),
+      );
+
   // --- Pins ---
 
   void select(ExplorePin? pin) {
-    if (pin != null) _hasActed = true;
+    if (pin != null) {
+      _hasActed = true;
+      route.close();
+    }
     _selected = pin;
     _notify();
   }
@@ -567,6 +598,7 @@ class ExploreMapController extends ChangeNotifier {
     _isDisposed = true;
     _settleTimer?.cancel();
     _cancelToken?.cancel();
+    route.dispose();
     anchor.dispose();
     super.dispose();
   }

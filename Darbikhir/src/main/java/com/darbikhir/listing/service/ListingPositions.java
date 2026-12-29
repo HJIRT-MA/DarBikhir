@@ -3,6 +3,7 @@ package com.darbikhir.listing.service;
 import com.darbikhir.common.geo.GeoPoint;
 import com.darbikhir.common.geo.Place;
 import com.darbikhir.common.geo.PlaceDirectory;
+import com.darbikhir.common.text.SearchText;
 import com.darbikhir.listing.entity.Listing;
 import com.darbikhir.listing.repository.ListingRepository;
 import org.slf4j.Logger;
@@ -16,8 +17,9 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Puts the listings on the map from their city and district. The private address is never used, and the
- * listings of a district are scattered around its center: the position says nothing about the real street.
+ * Puts the listings on the map, at the place chosen by the owner but only to about 100 m: the exact building
+ * is not even stored. Listings written before this choice existed are scattered around the center of their
+ * district. The private address is never used.
  */
 @Component
 public class ListingPositions {
@@ -34,14 +36,11 @@ public class ListingPositions {
         this.listingRepository = listingRepository;
     }
 
-    /** The marker only moves when the place changes, not each time the owner edits the text. */
-    void refresh(Listing listing) {
-        Optional<Place> place = places.locate(listing.getCity(), listing.getDistrict());
-        if (place.isEmpty()) {
-            listing.removeFromMap();
-        } else if (!place.get().key().equals(listing.getZoneKey())) {
-            listing.placeAt(place.get().key(), scatter(place.get()));
-        }
+    void choose(Listing listing, GeoPoint chosen) {
+        String zoneKey = places.locate(listing.getCity(), listing.getDistrict())
+                .map(Place::key)
+                .orElseGet(() -> SearchText.normalize(listing.getCity()));
+        listing.placeAt(zoneKey, chosen.blurred());
     }
 
     /** Listings written before the map existed, or whose place was added to the directory since. */

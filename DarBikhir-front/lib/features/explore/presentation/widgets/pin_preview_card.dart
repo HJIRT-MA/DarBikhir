@@ -11,11 +11,13 @@ class PinPreviewCard extends StatefulWidget {
     super.key,
     required this.pin,
     required this.actions,
+    required this.onRoute,
     required this.onClose,
   });
 
   final ExplorePin pin;
   final ExploreActions actions;
+  final VoidCallback onRoute;
   final VoidCallback onClose;
 
   @override
@@ -163,8 +165,10 @@ class _PinPreviewCardState extends State<PinPreviewCard> {
                     child: const Text('Voir l’offre', maxLines: 1),
                   ),
                 ),
-                if (!pin.isMine) ...[
-                  const SizedBox(width: 8),
+                const SizedBox(width: 8),
+                if (pin.isMine)
+                  Expanded(child: _buildRouteButton())
+                else
                   Expanded(
                     child: FilledButton(
                       onPressed: _when(actions.proposePrice),
@@ -174,6 +178,13 @@ class _PinPreviewCardState extends State<PinPreviewCard> {
                       child: const FittedBox(child: Text('Proposer un prix')),
                     ),
                   ),
+              ],
+            ),
+            if (!pin.isMine) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: _buildRouteButton()),
                   const SizedBox(width: 4),
                   IconButton(
                     onPressed: _when(actions.proposeVisit),
@@ -186,8 +197,8 @@ class _PinPreviewCardState extends State<PinPreviewCard> {
                     icon: const Icon(Icons.chat_bubble_outline_rounded),
                   ),
                 ],
-              ],
-            ),
+              ),
+            ],
             if (pin.isMine)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
@@ -202,4 +213,10 @@ class _PinPreviewCardState extends State<PinPreviewCard> {
       ),
     );
   }
+
+  Widget _buildRouteButton() => OutlinedButton.icon(
+        onPressed: widget.onRoute,
+        icon: const Icon(Icons.directions_rounded, size: 20),
+        label: const Text('Itinéraire', maxLines: 1),
+      );
 }

@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../features/ai/data/ai_repository.dart';
 import '../features/ai/presentation/ai_search_screen.dart';
@@ -18,9 +19,12 @@ import '../features/community/presentation/post_form_screen.dart';
 import '../features/deal/data/deal_repository.dart';
 import '../features/deal/presentation/chat_screen.dart';
 import '../features/deal/presentation/conversations_screen.dart';
+import '../features/explore/data/explore_sources.dart';
+import '../features/explore/models/explore.dart';
 import '../features/explore/presentation/explore_actions.dart';
 import '../features/explore/presentation/explore_map_controller.dart';
 import '../features/explore/presentation/explore_map_screen.dart';
+import '../features/explore/presentation/place_picker_screen.dart';
 import '../features/listings/data/listing_repository.dart';
 import '../features/listings/presentation/explore_screen.dart';
 import '../features/listings/presentation/favorites_screen.dart';
@@ -128,8 +132,26 @@ GoRouter createAppRouter({
   required AiRepository aiRepository,
   required ExploreController exploreController,
   required ExploreMapController exploreMapController,
+  required ExploreSources exploreSources,
   required UnreadCountController unreadController,
 }) {
+  Future<ChosenPlace?> pickPlace(
+    BuildContext context, {
+    LatLng? current,
+    required String city,
+    required String district,
+  }) =>
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PlacePickerScreen(
+            sources: exploreSources,
+            current: current,
+            city: city,
+            district: district,
+          ),
+        ),
+      );
+
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: authController,
@@ -253,6 +275,7 @@ GoRouter createAppRouter({
         builder: (context, state) => ListingFormScreen(
           repository: listingRepository,
           exploreController: exploreController,
+          pickPlace: pickPlace,
         ),
       ),
       GoRoute(
@@ -261,6 +284,7 @@ GoRouter createAppRouter({
           listingId: state.pathParameters['id']!,
           repository: listingRepository,
           exploreController: exploreController,
+          pickPlace: pickPlace,
         ),
       ),
       GoRoute(

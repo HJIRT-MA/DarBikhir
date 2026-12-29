@@ -37,6 +37,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -216,6 +217,41 @@ class ListingIntegrationTests {
         unknownFeature.features = "\"SWIMMING_WITH_SHARKS\"";
         mockMvc.perform(as(owner, post(LISTINGS)).contentType(MediaType.APPLICATION_JSON).content(unknownFeature.json()))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void thePlaceOnTheMapIsRequired() throws Exception {
+        String complete = new Draft().json();
+        String withoutPlace = complete.replace("\"latitude\": 33.58361, \"longitude\": -7.63672, ", "");
+        String id = create(owner, new Draft());
+        for (String refused : List.of(
+                withoutPlace,
+                complete.replace("\"longitude\": -7.63672, ", ""),
+                complete.replace("33.58361", "91"),
+                complete.replace("-7.63672", "-181"))) {
+            assertThat(refused).isNotEqualTo(complete);
+            mockMvc.perform(as(owner, post(LISTINGS)).contentType(MediaType.APPLICATION_JSON).content(refused))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+            mockMvc.perform(as(owner, put(LISTINGS + "/" + id)).contentType(MediaType.APPLICATION_JSON).content(refused))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void onlyTheOwnerReadsThePlaceInTheListing() throws Exception {
+        String id = publish(owner, new Draft());
+
+        mockMvc.perform(as(owner, get(LISTINGS + "/" + id)))
+                .andExpect(jsonPath("$.latitude").value(33.584))
+                .andExpect(jsonPath("$.longitude").value(-7.637));
+        for (MockHttpServletRequestBuilder request : List.of(
+                get(LISTINGS + "/" + id), as(otherOwner, get(LISTINGS + "/" + id)))) {
+            mockMvc.perform(request)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.latitude").value(nullValue()))
+                    .andExpect(jsonPath("$.longitude").value(nullValue()));
+        }
     }
 
     @Test
@@ -411,7 +447,8 @@ class ListingIntegrationTests {
         String json() {
             return """
                     {"title": "%s", "description": "Proche du tramway et des commerces.", "city": "%s",
-                     "district": "%s", "address": "12 rue Al Massira", "price": %s, "propertyType": "%s",
+                     "district": "%s", "address": "12 rue Al Massira",
+                     "latitude": 33.58361, "longitude": -7.63672, "price": %s, "propertyType": "%s",
                      "rentalType": "%s", "bedrooms": %d, "bathrooms": 1, "area": 80, "furnished": %b,
                      "availableFrom": %s, "features": [%s]}
                     """.formatted(title, city, district, price, propertyType, rentalType, bedrooms, furnished,

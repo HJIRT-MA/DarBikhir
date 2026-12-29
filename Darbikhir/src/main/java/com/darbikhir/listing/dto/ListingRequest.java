@@ -3,6 +3,8 @@ package com.darbikhir.listing.dto;
 import com.darbikhir.listing.entity.ListingFeature;
 import com.darbikhir.listing.entity.PropertyType;
 import com.darbikhir.listing.entity.RentalType;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -35,6 +37,17 @@ public record ListingRequest(
 
         @Size(max = 255, message = "Address must not exceed 255 characters")
         String address,
+
+        @Schema(description = "Place chosen on the map by the owner; only kept to about 100 m")
+        @NotNull(message = "Choose the place on the map")
+        @DecimalMin(value = "-90", message = "Latitude must be between -90 and 90")
+        @DecimalMax(value = "90", message = "Latitude must be between -90 and 90")
+        Double latitude,
+
+        @NotNull(message = "Choose the place on the map")
+        @DecimalMin(value = "-180", message = "Longitude must be between -180 and 180")
+        @DecimalMax(value = "180", message = "Longitude must be between -180 and 180")
+        Double longitude,
 
         @NotNull(message = "Price is required")
         @DecimalMin(value = "1.00", message = "Price must be at least 1.00")

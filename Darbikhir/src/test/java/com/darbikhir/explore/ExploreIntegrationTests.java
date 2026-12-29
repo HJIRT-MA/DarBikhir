@@ -30,6 +30,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -281,43 +282,57 @@ class ExploreIntegrationTests extends ApiIntegrationTest {
     // --- Positions ---
 
     @Test
-    void theMarkerFollowsTheDistrictButNotTheOtherChanges() throws Exception {
-        String id = draftListing(owner);
-        Map<String, Object> first = position(id);
-        assertThat(first.get("zone_key")).isEqualTo("casablanca/maarif");
-        assertThat((Double) first.get("latitude")).isBetween(LAT - KM / 2, LAT + KM / 2);
+    void theOwnerChoosesThePlaceButOnlyItsSurroundingsAreKept() throws Exception {
+        String id = publishedListing(owner);
+        assertThat(position(id)).containsEntry("zone_key", "casablanca/maarif")
+                .containsEntry("latitude", 33.584).containsEntry("longitude", -7.637);
 
-        change(owner, "/listings/" + id, listingJson().replace("4500", "5000").replace("tramway", "marché"))
+        change(owner, "/listings/" + id, listingJson().replace("33.58361", "33.59049").replace("-7.63672", "-7.62951"))
                 .andExpect(status().isOk());
-        assertThat(position(id)).isEqualTo(first);
-
-        change(owner, "/listings/" + id, listingJson().replace("\"district\": \"Maârif\"", "\"district\": \"Anfa\""))
-                .andExpect(status().isOk());
-        assertThat(position(id).get("zone_key")).isEqualTo("casablanca/anfa");
-
-        change(owner, "/listings/" + id, listingJson().replace("\"district\": \"Maârif\"", "\"district\": \"Ailleurs\""))
-                .andExpect(status().isOk());
-        assertThat(position(id).get("zone_key")).isEqualTo("casablanca");
-
-        change(owner, "/listings/" + id, listingJson().replace("\"Casablanca\"", "\"Tiznit\""))
-                .andExpect(status().isOk());
-        assertThat(position(id)).containsEntry("zone_key", null).containsEntry("latitude", null);
+        assertThat(position(id)).containsEntry("latitude", 33.59).containsEntry("longitude", -7.63);
+        read(VISITOR, AROUND_MAARIF)
+                .andExpect(jsonPath("$.primaryOffers[0].lat").value(33.59))
+                .andExpect(jsonPath("$.primaryOffers[0].lng").value(-7.63))
+                .andExpect(content().string(not(containsString("33.59049"))));
     }
 
     @Test
-    void aListingOnlyPlacedInItsCitySaysSo() throws Exception {
+    void theZoneFollowsTheTextAndThePlaceStaysWhereTheOwnerPutIt() throws Exception {
         String id = publishedListing(owner);
-        change(owner, "/listings/" + id, listingJson().replace("\"district\": \"Maârif\"", "\"district\": \"Ailleurs\""))
-                .andExpect(status().isOk());
+        Map<String, String> zones = Map.of(
+                listingJson().replace("\"district\": \"Maârif\"", "\"district\": \"Anfa\""), "casablanca/anfa",
+                listingJson().replace("\"district\": \"Maârif\"", "\"district\": \"Ailleurs\""), "casablanca",
+                listingJson().replace("\"Casablanca\"", "\"Aït Inconnu\""), "ait inconnu");
+        for (Map.Entry<String, String> zone : zones.entrySet()) {
+            change(owner, "/listings/" + id, zone.getKey()).andExpect(status().isOk());
+            assertThat(position(id)).containsEntry("zone_key", zone.getValue()).containsEntry("latitude", 33.584);
+            // Even in a city that the directory does not know, the listing is on the map.
+            read(VISITOR, AROUND_MAARIF).andExpect(jsonPath("$.primaryOffers[0].isDistrictKnown").value(true));
+        }
+        read(VISITOR, "/listings/explore/zones").andExpect(status().isOk());
+
+        positions.placeMissing();
+        assertThat(position(id)).containsEntry("latitude", 33.584);
+    }
+
+    @Test
+    void anOlderListingOnlyPlacedInItsCitySaysSo() throws Exception {
+        UUID id = UUID.fromString(publishedListing(owner));
+        jdbc.update("UPDATE listings SET district = 'Ailleurs', latitude = NULL, longitude = NULL, zone_key = NULL, "
+                + "place_chosen = FALSE WHERE id = ?", id);
+        positions.placeMissing();
 
         read(VISITOR, "/listings/explore?lat=33.5731&lng=-7.5898&radiusKm=2")
                 .andExpect(jsonPath("$.primaryOffers[0].isDistrictKnown").value(false));
+        // The form of the owner must ask for the place: a guess is not a choice.
+        read(owner, "/listings/" + id).andExpect(jsonPath("$.latitude").value(nullValue()));
     }
 
     @Test
     void olderListingsArePlacedWithoutChangingTheirDate() throws Exception {
         UUID id = UUID.fromString(publishedListing(owner));
-        jdbc.update("UPDATE listings SET latitude = NULL, longitude = NULL, zone_key = NULL WHERE id = ?", id);
+        jdbc.update("UPDATE listings SET latitude = NULL, longitude = NULL, zone_key = NULL, "
+                + "place_chosen = FALSE WHERE id = ?", id);
         Timestamp edited = jdbc.queryForObject("SELECT updated_at FROM listings WHERE id = ?", Timestamp.class, id);
         read(VISITOR, AROUND_MAARIF).andExpect(jsonPath("$.totalInZone").value(0));
 

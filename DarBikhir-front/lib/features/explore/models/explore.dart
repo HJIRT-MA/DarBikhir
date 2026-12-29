@@ -2,7 +2,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../listings/models/listing.dart';
 
-/// Public preview of a listing on the map. Its position is approximate: the center of its district.
+/// Public preview of a listing on the map. Its position is approximate, to about 100 m.
 class ExplorePin {
   const ExplorePin({
     required this.id,
@@ -396,9 +396,68 @@ class ZoneDirectory {
     return closest;
   }
 
+  /// Same rule as `PlaceDirectory.nearest` on the server: a close district, otherwise the city.
+  ExploreZone? around(LatLng point) {
+    final district = closestTo(point);
+    if (district != null && _distance(district.center, point) <= 3000) {
+      return district;
+    }
+    ExploreZone? city;
+    var shortest = 40000.0;
+    for (final zone in zones.where((zone) => zone.kind == ZoneKind.city)) {
+      final distance = _distance(zone.center, point);
+      if (distance <= shortest) {
+        city = zone;
+        shortest = distance;
+      }
+    }
+    return city;
+  }
+
+  /// The district typed in a form, or its city when the district is unknown.
+  ExploreZone? locate(String city, String district) {
+    final cityName = normalize(city);
+    final districtName = normalize(district);
+    final cityZone = zones
+        .where(
+          (zone) => zone.kind == ZoneKind.city && zone.names.contains(cityName),
+        )
+        .firstOrNull;
+    return zones
+            .where(
+              (zone) =>
+                  zone.kind != ZoneKind.city &&
+                  zone.names.contains(districtName) &&
+                  (zone.city == cityZone?.city ||
+                      normalize(zone.city) == cityName),
+            )
+            .firstOrNull ??
+        cityZone;
+  }
+
   ExploreZone? byKey(String key) =>
       zones.where((zone) => zone.key == key).firstOrNull;
 }
+
+/// A place chosen on the map, with the known place around it.
+class ChosenPlace {
+  const ChosenPlace(this.position, [this.zone]);
+
+  final LatLng position;
+  final ExploreZone? zone;
+}
+
+String placeLabel(ExploreZone? zone) => switch (zone) {
+      null => 'Lieu choisi sur la carte',
+      ExploreZone(kind: ZoneKind.city) => 'Secteur : ${zone.name}',
+      _ => 'Secteur : ${zone.name}, ${zone.city}',
+    };
+
+/// Three decimals, about 100 m: enough to search or to start a route, without the exact position.
+LatLng roundedPosition(LatLng position) => LatLng(
+      double.parse(position.latitude.toStringAsFixed(3)),
+      double.parse(position.longitude.toStringAsFixed(3)),
+    );
 
 /// `450 m` or `3,2 km`.
 String formatDistance(num meters) {

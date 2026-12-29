@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
 import 'package:go_router/go_router.dart';
@@ -12,9 +13,11 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/sign_in_prompt.dart';
 import '../../notifications/presentation/notification_controllers.dart';
 import '../models/explore.dart';
+import '../models/travel_route.dart';
 import 'explore_actions.dart';
 import 'explore_map_controller.dart';
 import 'explore_theme.dart';
+import 'route_controller.dart';
 import 'widgets/anchor_pin.dart';
 import 'widgets/dar_ai_banner.dart';
 import 'widgets/explore_drawer.dart';
@@ -23,6 +26,7 @@ import 'widgets/explore_sheet.dart';
 import 'widgets/map_buttons.dart';
 import 'widgets/pin_preview_card.dart';
 import 'widgets/price_marker.dart';
+import 'widgets/route_panel.dart';
 
 /// First screen of the app: the offers on a map, with a sheet to search and compare.
 class ExploreMapScreen extends StatefulWidget {
@@ -54,7 +58,9 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
 
   /// The sheet stays readable on a computer.
   static const _maxPanelWidth = 560.0;
-  static const _previewHeight = 190.0;
+
+  /// Offer preview or route panel.
+  static const _previewHeight = 246.0;
 
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _mapController = MapController();
@@ -70,22 +76,28 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
   VoidCallback? _cameraStep;
   late CameraTarget _shownTarget = widget.controller.cameraTarget;
 
+  TravelRoute? _shownRoute;
+  bool _isRouteOpen = false;
+
   ExploreResult? _markersResult;
   String? _markersSelectedId;
   List<Marker> _markers = const [];
 
   ExploreMapController get _controller => widget.controller;
+  RouteController get _route => widget.controller.route;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onControllerChanged);
+    _route.addListener(_onRouteChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _controller.start());
   }
 
   @override
   void dispose() {
     _controller.removeListener(_onControllerChanged);
+    _route.removeListener(_onRouteChanged);
     _cameraAnimation.dispose();
     _mapController.dispose();
     _sheetController.dispose();
@@ -101,7 +113,42 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
     }
   }
 
+  void _onRouteChanged() {
+    if (_route.isActive != _isRouteOpen) {
+      _isRouteOpen = _route.isActive;
+      // The map needs the room; the preview behind the route does too.
+      _moveSheet(
+        _isRouteOpen || _controller.selected != null ? _peek : _half,
+      );
+    }
+    final route = _route.route;
+    if (!identical(route, _shownRoute)) {
+      _shownRoute = route;
+      if (route != null) _showRoute(route);
+    }
+  }
+
   // --- Camera ---
+
+  /// Shows the whole route between the top buttons and the panel.
+  void _showRoute(TravelRoute route) {
+    if (!_isMapReady || _mapSize.isEmpty || route.points.isEmpty) return;
+    final top = _mapSize.height * 0.14;
+    final bottom = math.min(
+      _mapSize.height * _peek + _previewHeight + 20,
+      _mapSize.height * 0.66,
+    );
+    final fitted = CameraFit.bounds(
+      bounds: LatLngBounds.fromPoints(route.points),
+      padding: EdgeInsets.fromLTRB(44, top, 44, bottom),
+      maxZoom: 16,
+    ).fit(_mapController.camera);
+    _moveCamera(
+      fitted.center,
+      fitted.zoom,
+      Offset(_mapSize.width / 2, _mapSize.height / 2),
+    );
+  }
 
   /// The pin stays in the part of the map that the sheet and the banner do not cover.
   Offset get _focus =>
@@ -290,7 +337,15 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
   // --- View ---
 
   @override
-  Widget build(BuildContext context) => Theme(
+  Widget build(BuildContext context) => AnnotatedRegion(
+        // Light clock and icons on the dark map.
+        value: SystemUiOverlayStyle.light.copyWith(
+          statusBarColor: Colors.transparent,
+        ),
+        child: _buildScreen(),
+      );
+
+  Widget _buildScreen() => Theme(
         data: exploreTheme(),
         child: Scaffold(
           key: _scaffoldKey,
@@ -353,16 +408,35 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
           },
           onMapEvent: _onMapEvent,
           onTap: (_, _) {
-            if (_controller.selected != null) _closePreview();
+            // A route is only closed by its button.
+            if (_controller.selected != null && !_route.isActive) {
+              _closePreview();
+            }
           },
         ),
         children: [
           Builder(builder: MapConfig.tileLayer),
           ListenableBuilder(
-            listenable: Listenable.merge([_controller, _controller.anchor]),
+            listenable: _route,
+            builder: (context, _) => PolylineLayer(
+              polylines: [
+                if (_route.route case final route?)
+                  Polyline(
+                    points: route.points,
+                    color: ExploreColors.accent,
+                    strokeWidth: 5,
+                    borderColor: ExploreColors.ink,
+                    borderStrokeWidth: 2,
+                  ),
+              ],
+            ),
+          ),
+          ListenableBuilder(
+            listenable:
+                Listenable.merge([_controller, _controller.anchor, _route]),
             builder: (context, _) => CircleLayer(
               circles: [
-                if (!_controller.isSearchingVisibleArea)
+                if (!_controller.isSearchingVisibleArea && !_route.isActive)
                   CircleMarker(
                     point: _controller.anchor.value,
                     radius: _controller.radiusKm * 1000,
@@ -375,32 +449,50 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
             ),
           ),
           ListenableBuilder(
-            listenable: Listenable.merge([_controller, _controller.anchor]),
+            listenable:
+                Listenable.merge([_controller, _controller.anchor, _route]),
             builder: (context, _) => MarkerLayer(
               markers: [
-                if (_controller.userPosition case final position?)
+                if (_route.origin ?? _controller.userPosition
+                    case final position?)
                   Marker(
                     point: position,
                     width: 20,
                     height: 20,
                     child: const _UserDot(),
                   ),
-                Marker(
-                  point: _controller.anchor.value,
-                  width: AnchorPin.width,
-                  height: AnchorPin.height,
-                  alignment: AnchorPin.alignment,
-                  child: AnchorPin(
-                    title: _controller.isMoving ? '…' : _controller.zoneName,
-                    subtitle: _controller.isMoving || !_controller.isLoaded
-                        ? 'Recherche des offres'
-                        : offersLabel(_controller.result.totalInZone),
-                    distance: formatDistance(
-                      _controller.metersFromUser ?? _controller.radiusKm * 1000,
+                if (_route.destination case final destination?) ...[
+                  // The price of a chosen offer already shows the place.
+                  if (_controller.selected == null)
+                    Marker(
+                      point: destination.position,
+                      width: 48,
+                      height: 48,
+                      alignment: Alignment.topCenter,
+                      child: const Icon(
+                        Icons.location_on,
+                        size: 48,
+                        color: ExploreColors.accent,
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                      ),
                     ),
-                    onTap: _openSearch,
+                ] else
+                  Marker(
+                    point: _controller.anchor.value,
+                    width: AnchorPin.width,
+                    height: AnchorPin.height,
+                    alignment: AnchorPin.alignment,
+                    child: AnchorPin(
+                      title: _controller.isMoving ? '…' : _controller.zoneName,
+                      subtitle: _controller.isMoving || !_controller.isLoaded
+                          ? 'Recherche des offres'
+                          : offersLabel(_controller.result.totalInZone),
+                      distance: formatDistance(
+                        _controller.metersFromUser ?? _controller.radiusKm * 1000,
+                      ),
+                      onTap: _openSearch,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -477,12 +569,14 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
 
   /// Position button, credits, then the banner or the preview, following the edge of the sheet.
   Widget _buildFloating(Size size) => ListenableBuilder(
-        listenable: Listenable.merge([_sheetExtent, _controller]),
+        listenable: Listenable.merge([_sheetExtent, _controller, _route]),
         builder: (context, child) {
           final extent = _sheetExtent.value;
           final isVisible = extent <= _floatingLimit;
           final selected = _controller.selected;
-          final hasBanner = selected == null && !_controller.isBannerDismissed;
+          final hasBanner = selected == null &&
+              !_route.isActive &&
+              !_controller.isBannerDismissed;
           return Positioned(
             left: 0,
             right: 0,
@@ -504,13 +598,29 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                         children: [
                           // A price under the credits can still be touched.
                           const Flexible(
-                            child: IgnorePointer(child: _Credits()),
+                            child: IgnorePointer(child: MapCredits()),
                           ),
-                          MapCircleButton(
-                            icon: Icons.my_location_rounded,
-                            tooltip: 'Revenir à ma position',
-                            isBusy: _controller.isLocating,
-                            onPressed: _controller.recenter,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (selected == null &&
+                                  !_route.isActive &&
+                                  _controller.canShowRouteToZone) ...[
+                                FilledButton.tonalIcon(
+                                  onPressed: _controller.showRouteToZone,
+                                  icon: const Icon(Icons.directions_rounded),
+                                  label: const Text('Itinéraire'),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
+                              MapCircleButton(
+                                icon: Icons.my_location_rounded,
+                                tooltip: 'Revenir à ma position',
+                                isBusy: _controller.isLocating,
+                                onPressed: _controller.recenter,
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -518,22 +628,32 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                     ConstrainedBox(
                       constraints:
                           const BoxConstraints(maxWidth: _maxPanelWidth),
-                      child: selected != null
+                      child: _route.isActive
                           ? Padding(
                               padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                              child: PinPreviewCard(
-                                key: ValueKey('preview-${selected.id}'),
-                                pin: selected,
-                                actions: widget.actions,
-                                onClose: _closePreview,
+                              child: RoutePanel(
+                                controller: _route,
+                                onClose: _route.close,
                               ),
                             )
-                          : hasBanner
-                              ? DarAiBanner(
-                                  onOpen: _openSearch,
-                                  onDismiss: _controller.dismissBanner,
+                          : selected != null
+                              ? Padding(
+                                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                                  child: PinPreviewCard(
+                                    key: ValueKey('preview-${selected.id}'),
+                                    pin: selected,
+                                    actions: widget.actions,
+                                    onRoute: () =>
+                                        _controller.showRouteToOffer(selected),
+                                    onClose: _closePreview,
+                                  ),
                                 )
-                              : const SizedBox.shrink(),
+                              : hasBanner
+                                  ? DarAiBanner(
+                                      onOpen: _openSearch,
+                                      onDismiss: _controller.dismissBanner,
+                                    )
+                                  : const SizedBox.shrink(),
                     ),
                   ],
                 ),
@@ -580,22 +700,6 @@ class _UserDot extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: Colors.white, width: 3),
             boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 6)],
-          ),
-        ),
-      );
-}
-
-class _Credits extends StatelessWidget {
-  const _Credits();
-
-  @override
-  Widget build(BuildContext context) => const DecoratedBox(
-        decoration: BoxDecoration(color: Color(0xB3121716)),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          child: Text(
-            MapConfig.attribution,
-            style: TextStyle(color: ExploreColors.mutedText, fontSize: 10),
           ),
         ),
       );

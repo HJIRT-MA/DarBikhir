@@ -19,6 +19,7 @@ stateDiagram-v2
 | Visibilité | Un brouillon ou une archive répond `404` à tout autre utilisateur, photos comprises |
 | Propriété | Agir sur l'annonce d'un autre répond aussi `404`, pour ne pas révéler son existence |
 | Adresse exacte | Renvoyée uniquement au propriétaire ; le public voit la ville et le quartier |
+| Lieu sur la carte | Obligatoire, choisi sur une carte et gardé à environ 100 m près (voir `explore-map.md`) |
 | Compte suspendu | Ses annonces disparaissent de la recherche et des favoris, puis reviennent à la réactivation |
 | Photos | JPEG ou PNG, 5 Mo et 8 photos au maximum ; une annonce publiée en garde au moins une |
 | Prix | En dirhams, par mois, ou par nuit pour la courte durée |

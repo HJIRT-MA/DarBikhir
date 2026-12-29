@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'package:darbikhir_front/app/app.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart';
+import 'package:darbikhir_front/features/explore/models/explore.dart';
 import 'package:darbikhir_front/features/listings/data/photo_picker.dart';
 import 'package:darbikhir_front/features/listings/models/listing.dart';
 import 'package:darbikhir_front/features/listings/models/listing_filter.dart';
@@ -278,6 +283,8 @@ void main() {
     final repository = FakeListingRepository();
     final explore = ExploreController(repository: repository);
     addTearDown(explore.dispose);
+    final askedPlaces = <String>[];
+    ChosenPlace? chosenPlace;
     final router = GoRouter(
       routes: [
         GoRoute(
@@ -285,6 +292,10 @@ void main() {
           builder: (_, _) => ListingFormScreen(
             repository: repository,
             exploreController: explore,
+            pickPlace: (_, {current, required city, required district}) async {
+              askedPlaces.add('$city/$district');
+              return chosenPlace;
+            },
             pickPhotos: () async =>
                 [PickedPhoto(name: 'salon.png', bytes: transparentPng)],
           ),
@@ -314,13 +325,67 @@ void main() {
     await fill('Surface m²', '35');
     await tester.pumpAndSettle();
 
+    // The place on the map is required, and going back without choosing changes nothing.
+    await _tapVisible(tester, find.text('Enregistrer le brouillon'));
+    expect(find.text('Choisissez l’emplacement sur la carte'), findsOneWidget);
+    await _tapVisible(tester, find.text('Choisir sur la carte'));
+    expect(askedPlaces, ['Rabat/Agdal']);
+    await _tapVisible(tester, find.text('Ajouter'));
+    expect(repository.listings, isEmpty);
+
+    chosenPlace = const ChosenPlace(LatLng(33.99891, -6.85364));
+    await _tapVisible(tester, find.text('Choisir sur la carte'));
+    expect(find.text('Choisissez l’emplacement sur la carte'), findsNothing);
+    expect(find.text('Lieu choisi sur la carte'), findsOneWidget);
+
     // Adding a photo first saves the draft.
     await _tapVisible(tester, find.text('Ajouter'));
     expect(repository.lastDraft!.price, 3200.5);
+    // Only to about 100 m.
+    expect(repository.lastDraft!.toJson()['latitude'], 33.999);
+    expect(repository.lastDraft!.toJson()['longitude'], -6.854);
     expect(repository.listings.single.images, hasLength(1));
     expect(repository.listings.single.status, ListingStatus.draft);
 
     await _tapVisible(tester, find.text('Publier l’annonce'));
     expect(repository.listings.single.status, ListingStatus.published);
+  });
+
+  testWidgets('An older listing asks for its place, a recent one shows it',
+      (WidgetTester tester) async {
+    final profile = testProfile(roles: ['USER', 'OWNER']);
+    final repository = FakeListingRepository([
+      testListing(id: 'old', ownerId: profile.id),
+      testListing(
+        id: 'recent',
+        ownerId: profile.id,
+        position: const LatLng(33.584, -7.637),
+      ),
+    ]);
+    await _openExplore(tester, repository, profile: profile);
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).last));
+
+    unawaited(router.push('/my-listings/old/edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choisir sur la carte'), findsOneWidget);
+    await _tapVisible(tester, find.text('Enregistrer les modifications'));
+    expect(repository.lastDraft, isNull);
+    expect(find.text('Choisissez l’emplacement sur la carte'), findsOneWidget);
+
+    // The real map opens at the district of the listing.
+    await _tapVisible(tester, find.text('Choisir sur la carte'));
+    expect(find.text('Emplacement du logement'), findsOneWidget);
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap).last));
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    await _tapVisible(tester, find.text('Choisir ce lieu'));
+    expect(find.text('Secteur : Maârif, Casablanca'), findsOneWidget);
+    await _tapVisible(tester, find.text('Enregistrer les modifications'));
+    expect(repository.lastDraft!.position.latitude, closeTo(33.5836, 0.001));
+    router.pop();
+    await tester.pumpAndSettle();
+
+    unawaited(router.push('/my-listings/recent/edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lieu choisi sur la carte'), findsOneWidget);
   });
 }

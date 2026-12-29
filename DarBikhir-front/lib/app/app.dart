@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,6 +16,7 @@ import '../features/explore/data/explore_repository.dart';
 import '../features/explore/data/explore_sources.dart';
 import '../features/explore/data/location_source.dart';
 import '../features/explore/data/recent_places.dart';
+import '../features/explore/data/route_source.dart';
 import '../features/explore/presentation/explore_map_controller.dart';
 import '../features/listings/data/listing_repository.dart';
 import '../features/listings/presentation/listing_list_controller.dart';
@@ -116,6 +118,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       aiRepository: _aiRepository,
       exploreController: _exploreController,
       exploreMapController: _exploreMapController,
+      exploreSources: _exploreSources,
       unreadController: _unreadController,
     );
     _authController.addListener(_onAuthChanged);
@@ -152,6 +155,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       repository: ExploreRepository(apiClient: apiClient),
       location: const DeviceLocationSource(),
       recentPlaces: StoredRecentPlaces(),
+      routes: OsrmRouteSource(),
     );
   }
 
@@ -189,6 +193,13 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       supportedLocales: const [Locale('fr')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
+      // Dark clock and icons, except on the screens that ask for light ones.
+      builder: (context, child) => AnnotatedRegion(
+        value: SystemUiOverlayStyle.dark.copyWith(
+          statusBarColor: Colors.transparent,
+        ),
+        child: child!,
+      ),
     );
   }
 }

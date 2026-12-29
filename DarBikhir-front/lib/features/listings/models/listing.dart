@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import '../../../shared/paging/result_page.dart';
 
 enum PropertyType {
@@ -78,6 +80,7 @@ class Listing {
     required this.city,
     required this.district,
     this.address,
+    this.position,
     required this.price,
     required this.propertyType,
     required this.rentalType,
@@ -106,6 +109,12 @@ class Listing {
       city: json['city'].toString(),
       district: json['district'].toString(),
       address: json['address']?.toString(),
+      position: json['latitude'] == null || json['longitude'] == null
+          ? null
+          : LatLng(
+              (json['latitude'] as num).toDouble(),
+              (json['longitude'] as num).toDouble(),
+            ),
       price: (json['price'] as num).toDouble(),
       propertyType: PropertyType.values
           .firstWhere((type) => type.code == json['propertyType']),
@@ -144,6 +153,9 @@ class Listing {
 
   /// Only sent by the server to the owner of the listing.
   final String? address;
+
+  /// Chosen on the map by the owner, and only sent to them; null for an older listing.
+  final LatLng? position;
   final double price;
   final PropertyType propertyType;
   final RentalType rentalType;
@@ -185,6 +197,7 @@ class Listing {
         city: city,
         district: district,
         address: address,
+        position: position,
         price: price,
         propertyType: propertyType,
         rentalType: rentalType,
@@ -231,6 +244,7 @@ class ListingDraft {
     required this.city,
     required this.district,
     required this.address,
+    required this.position,
     required this.price,
     required this.propertyType,
     required this.rentalType,
@@ -247,6 +261,7 @@ class ListingDraft {
   final String city;
   final String district;
   final String address;
+  final LatLng position;
   final double price;
   final PropertyType propertyType;
   final RentalType rentalType;
@@ -263,6 +278,9 @@ class ListingDraft {
         'city': city.trim(),
         'district': district.trim(),
         'address': address.trim(),
+        // The exact building does not even leave the phone.
+        'latitude': double.parse(position.latitude.toStringAsFixed(3)),
+        'longitude': double.parse(position.longitude.toStringAsFixed(3)),
         'price': price,
         'propertyType': propertyType.code,
         'rentalType': rentalType.code,

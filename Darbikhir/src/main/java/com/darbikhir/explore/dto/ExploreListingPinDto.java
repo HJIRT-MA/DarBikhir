@@ -15,7 +15,7 @@ import java.util.UUID;
  * public page: no name, contact detail, address, document or moderation note.
  *
  * @param lat              approximate, see ListingPositions
- * @param isDistrictKnown  false when the listing could only be placed in its city
+ * @param isDistrictKnown  false when the position was only guessed from the city
  * @param semsarPublicId   null when the owner is not a verified semsar
  * @param isFavorited      null for a visitor
  */

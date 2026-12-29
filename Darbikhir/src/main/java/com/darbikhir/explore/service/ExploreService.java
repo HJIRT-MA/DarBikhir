@@ -110,7 +110,7 @@ public class ExploreService {
             Listing listing, boolean primary, GeoPoint anchor, Set<String> cityKeys, UUID viewerId, Jwt jwt,
             Set<UUID> favorites) {
         return ExploreListingPinDto.from(
-                listing, anchor, !cityKeys.contains(listing.getZoneKey()), primary, viewerId,
+                listing, anchor, listing.isPlaceChosen() || !cityKeys.contains(listing.getZoneKey()), primary, viewerId,
                 jwt == null ? null : favorites.contains(listing.getId()));
     }
 

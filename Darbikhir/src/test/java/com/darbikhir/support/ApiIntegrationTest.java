@@ -132,7 +132,8 @@ public abstract class ApiIntegrationTest {
     protected static String listingJson() {
         return """
                 {"title": "Appartement à Maârif", "description": "Proche du tramway et des commerces.",
-                 "city": "Casablanca", "district": "Maârif", "price": 4500, "propertyType": "APARTMENT",
+                 "city": "Casablanca", "district": "Maârif", "latitude": 33.58361, "longitude": -7.63672,
+                 "price": 4500, "propertyType": "APARTMENT",
                  "rentalType": "LONG_TERM", "bedrooms": 2, "bathrooms": 1, "area": 80, "furnished": false}
                 """;
     }

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -19,9 +20,12 @@ import 'package:darbikhir_front/features/deal/models/deal.dart';
 import 'package:darbikhir_front/features/explore/data/explore_repository.dart';
 import 'package:darbikhir_front/features/explore/data/location_source.dart';
 import 'package:darbikhir_front/features/explore/models/explore.dart';
+import 'package:darbikhir_front/features/explore/models/travel_route.dart';
 import 'package:darbikhir_front/features/explore/presentation/explore_map_controller.dart';
 import 'package:darbikhir_front/features/explore/presentation/explore_theme.dart';
+import 'package:darbikhir_front/features/explore/presentation/widgets/pin_preview_card.dart';
 import 'package:darbikhir_front/features/explore/presentation/widgets/price_marker.dart';
+import 'package:darbikhir_front/features/explore/presentation/widgets/route_panel.dart';
 import 'package:darbikhir_front/features/listings/models/listing.dart';
 import 'package:darbikhir_front/features/listings/models/listing_filter.dart';
 import 'package:darbikhir_front/features/notifications/models/app_notification.dart';
@@ -107,14 +111,17 @@ class _App {
     FakeAiRepository? ai,
     FakeNotificationRepository? notifications,
     FakeLocationSource? location,
+    FakeRouteSource? routes,
   })  : explore = explore ??
             FakeExploreRepository(primary: [testPin()], zones: _zones),
         deals = deals ?? FakeDealRepository(isStarted: false),
         listings = listings ?? FakeListingRepository([testListing()]),
         ai = ai ?? FakeAiRepository(),
         notifications = notifications ?? FakeNotificationRepository(),
-        location = location ?? FakeLocationSource();
+        location = location ?? FakeLocationSource(),
+        routes = routes ?? FakeRouteSource();
 
+  final FakeRouteSource routes;
   final FakeExploreRepository explore;
   final FakeDealRepository deals;
   final FakeListingRepository listings;
@@ -148,6 +155,7 @@ class _App {
           repository: explore,
           location: location,
           recentPlaces: recent,
+          routes: routes,
         ),
       ),
     );
@@ -157,6 +165,13 @@ class _App {
     }
   }
 }
+
+Finder _routeButton(Finder place) =>
+    find.descendant(of: place, matching: find.text('Itinéraire'));
+
+List<Polyline> _routeLines(WidgetTester tester) => tester
+    .widget<PolylineLayer>(find.byWidgetPredicate((w) => w is PolylineLayer))
+    .polylines;
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
@@ -735,6 +750,116 @@ void main() {
 
       await _tap(tester, find.byTooltip('Fermer l’aperçu'));
       expect(find.text('Voir l’offre'), findsNothing);
+    });
+
+    testWidgets('the route to an offer opens from its preview',
+        (tester) async {
+      final app = _App(location: FakeLocationSource(const LatLng(33.57312, -7.58984)));
+      await app.open(tester, profile: testProfile());
+      await _tap(tester, _pill());
+      await _tap(tester, _routeButton(find.byType(PinPreviewCard)));
+
+      expect(app.routes.requests.single.to, testPin().position);
+      // The exact position of the member is not sent.
+      expect(app.routes.requests.single.from, const LatLng(33.573, -7.59));
+      expect(find.text('Vers ${testPin().title}'), findsOneWidget);
+      expect(find.text('9\u00A0min · 6,1\u00A0km'), findsOneWidget);
+      expect(_routeLines(tester), hasLength(1));
+      expect(find.text('Voir l’offre'), findsNothing);
+
+      // Both ends are visible, above the panel and under the buttons.
+      final panel = tester.getTopLeft(find.byType(RoutePanel)).dy;
+      final camera = MapCamera.of(tester.element(find.byType(MarkerLayer).first));
+      for (final end in [const LatLng(33.573, -7.59), testPin().position]) {
+        final place = camera.latLngToScreenOffset(end);
+        expect(place.dx, inInclusiveRange(0, 360));
+        expect(place.dy, inInclusiveRange(60, panel));
+      }
+
+      await _tap(tester, find.text('À pied'));
+      expect(app.routes.requests.last.mode, TravelMode.foot);
+      expect(find.text('1\u00A0h\u00A014 · 6,1\u00A0km'), findsOneWidget);
+
+      // Closing the route goes back to the offer.
+      await _tap(tester, find.byTooltip('Fermer l’itinéraire'));
+      expect(_routeLines(tester), isEmpty);
+      expect(find.text('Voir l’offre'), findsOneWidget);
+    });
+
+    testWidgets('the route to an offer without known district says so',
+        (tester) async {
+      final app = _App(
+        location: FakeLocationSource(casablancaCenter),
+        explore: FakeExploreRepository(
+          primary: [testPin(isDistrictKnown: false)],
+          zones: _zones,
+        ),
+      );
+      await app.open(tester, profile: testProfile());
+      await _tap(tester, _pill());
+      await _tap(tester, _routeButton(find.byType(PinPreviewCard)));
+      expect(
+        find.textContaining('mène seulement vers la ville'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a visitor sees the route to the chosen zone', (tester) async {
+      final app = _App();
+      await app.open(tester);
+      // Nothing is chosen yet.
+      expect(find.text('Itinéraire'), findsNothing);
+      app.location.position = casablancaCenter;
+      await _tap(tester, find.text('Où et pour combien ?'));
+      await tester.enterText(find.byType(TextField).first, 'Anfa');
+      await _tap(tester, find.text('Voir les offres'));
+      await _tap(tester, find.text('Itinéraire'));
+
+      expect(find.text('Vers Anfa'), findsOneWidget);
+      expect(
+        app.routes.requests.single.to,
+        casablancaZones.firstWhere((zone) => zone.name == 'Anfa').center,
+      );
+      expect(_routeLines(tester), hasLength(1));
+
+      // An offer touched on the map replaces the route.
+      await _tap(tester, _pill());
+      expect(find.text('Vers Anfa'), findsNothing);
+      expect(find.text('Voir l’offre'), findsOneWidget);
+    });
+
+    testWidgets('a route without position or without service can be retried',
+        (tester) async {
+      final app = _App();
+      await app.open(tester, profile: testProfile());
+      await _tap(tester, _pill());
+      await _tap(tester, _routeButton(find.byType(PinPreviewCard)));
+      expect(find.textContaining('Autorisez l’accès'), findsOneWidget);
+      expect(app.routes.requests, isEmpty);
+
+      app.location.position = casablancaCenter;
+      app.routes.error = AppException.network();
+      await _tap(tester, find.text('Réessayer'));
+      expect(find.textContaining('Vérifiez votre connexion'), findsOneWidget);
+
+      app.routes.error = null;
+      await _tap(tester, find.text('Réessayer'));
+      expect(_routeLines(tester), hasLength(1));
+    });
+
+    testWidgets('the clock of the phone is light on the map, dark elsewhere',
+        (tester) async {
+      final app = _App();
+      await app.open(tester, profile: testProfile());
+      expect(
+        SystemChrome.latestStyle?.statusBarIconBrightness,
+        Brightness.light,
+      );
+      await _tap(tester, find.byTooltip('Voir en liste'));
+      expect(
+        SystemChrome.latestStyle?.statusBarIconBrightness,
+        Brightness.dark,
+      );
     });
 
     testWidgets('a price is proposed from the map', (tester) async {

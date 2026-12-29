@@ -20,7 +20,9 @@ import 'package:darbikhir_front/features/explore/data/explore_repository.dart';
 import 'package:darbikhir_front/features/explore/data/explore_sources.dart';
 import 'package:darbikhir_front/features/explore/data/location_source.dart';
 import 'package:darbikhir_front/features/explore/data/recent_places.dart';
+import 'package:darbikhir_front/features/explore/data/route_source.dart';
 import 'package:darbikhir_front/features/explore/models/explore.dart';
+import 'package:darbikhir_front/features/explore/models/travel_route.dart';
 import 'package:darbikhir_front/features/listings/data/listing_repository.dart';
 import 'package:darbikhir_front/features/listings/models/listing.dart';
 import 'package:darbikhir_front/features/listings/models/listing_filter.dart';
@@ -45,6 +47,7 @@ UserProfile testProfile({List<String> roles = const ['USER']}) => UserProfile(
     );
 
 Listing testListing({
+  LatLng? position,
   String id = 'listing-1',
   String ownerId = 'someone-else',
   String title = 'Appartement à Maârif',
@@ -63,6 +66,7 @@ Listing testListing({
       description: 'Proche du tramway et des commerces.',
       city: 'Casablanca',
       district: 'Maârif',
+      position: position,
       price: 4500,
       propertyType: PropertyType.apartment,
       rentalType: RentalType.longTerm,
@@ -1163,11 +1167,13 @@ ExplorePin testPin({
   String? semsarId,
   bool isPrimary = true,
   bool isMine = false,
+  bool isDistrictKnown = true,
 }) =>
     ExplorePin(
       id: id,
       title: title,
       position: position,
+      isDistrictKnown: isDistrictKnown,
       city: 'Casablanca',
       district: 'Maârif',
       price: price,
@@ -1279,13 +1285,45 @@ class FakeRecentPlaces implements RecentPlaces {
   Future<void> write(List<String> zoneKeys) async => keys = zoneKeys;
 }
 
+class FakeRouteSource implements RouteSource {
+  FakeRouteSource({this.error});
+
+  AppException? error;
+
+  /// Replaces the answer, for example to answer late.
+  Future<TravelRoute> Function()? answer;
+  final List<({LatLng from, LatLng to, TravelMode mode, CancelToken? token})>
+      requests = [];
+
+  @override
+  Future<TravelRoute> fetch({
+    required LatLng from,
+    required LatLng to,
+    required TravelMode mode,
+    CancelToken? cancelToken,
+  }) async {
+    requests.add((from: from, to: to, mode: mode, token: cancelToken));
+    final error = this.error;
+    if (error != null) throw error;
+    final answer = this.answer;
+    if (answer != null) return answer();
+    return TravelRoute(
+      points: [from, to],
+      distanceMeters: 6100,
+      duration: Duration(minutes: mode == TravelMode.car ? 9 : 74),
+    );
+  }
+}
+
 ExploreSources fakeExploreSources({
   FakeExploreRepository? repository,
   LocationSource? location,
   FakeRecentPlaces? recentPlaces,
+  RouteSource? routes,
 }) =>
     ExploreSources(
       repository: repository ?? FakeExploreRepository(),
       location: location ?? FakeLocationSource(),
       recentPlaces: recentPlaces ?? FakeRecentPlaces(),
+      routes: routes ?? FakeRouteSource(),
     );

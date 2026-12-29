@@ -9,7 +9,7 @@ Academic MVP of **DarBikhir**, a Moroccan real estate platform (authentication, 
 - **Identity Provider**: Keycloak (`darbikhir` realm) handles user registration, login, password reset / account recovery, logout, and JWT issuance.
 - **Flutter Client**: Public OIDC client (`darbikhir-mobile`) authenticating via **Authorization Code Flow + PKCE (S256)** without storing any client secret.
 - **Spring Boot Resource Server**: Validates JWT signatures, issuer (`iss`), expiration (`exp`), not-before (`nbf`), and intended API audience (`aud = darbikhir-api`), maps Keycloak roles into Spring Security authorities, and stores/reconciles business profiles in PostgreSQL.
-- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`, `V6__automatic_hiding.sql`, `V7__conversations.sql`, `V8__offers_and_visits.sql`, `V9__notifications.sql`, `V10__semsar_applications.sql`, `V11__professional_profiles.sql`, `V12__prospects.sql`, `V13__listing_positions.sql`) and Hibernate schema validation (`ddl-auto: validate`).
+- **Database**: PostgreSQL with **Flyway** migrations (`V1__init_users.sql`, `V2__user_granted_roles.sql`, `V3__listings.sql`, `V4__communities.sql`, `V5__reports.sql`, `V6__automatic_hiding.sql`, `V7__conversations.sql`, `V8__offers_and_visits.sql`, `V9__notifications.sql`, `V10__semsar_applications.sql`, `V11__professional_profiles.sql`, `V12__prospects.sql`, `V13__listing_positions.sql`, `V14__listing_chosen_place.sql`) and Hibernate schema validation (`ddl-auto: validate`).
 
 ```mermaid
 flowchart LR
@@ -245,11 +245,11 @@ Click **Authorize** in Swagger UI and paste `Bearer <ACCESS_TOKEN>` (or just `<A
 | `GET` | `/api/v1/listings` | Public | Search: `q`, `city`, `minPrice`, `maxPrice`, `propertyType`, `rentalType`, `minBedrooms`, `furnished`, `availableOn`, `features`, `sort`, `page`, `size` |
 | `GET` | `/api/v1/listings/explore` | Public | Map: offers in a circle (`lat`, `lng`, `radiusKm`) or a rectangle (`minLat`, `maxLat`, `minLng`, `maxLng`), then the closest ones around; same criteria as the search |
 | `GET` | `/api/v1/listings/explore/zones` | Public | Known cities, districts and landmarks, with their offers |
-| `GET` | `/api/v1/listings/{id}` | Public if published, otherwise its owner | Details; the exact `address` is only returned to the owner |
+| `GET` | `/api/v1/listings/{id}` | Public if published, otherwise its owner | Details; the exact `address` and the chosen place (`latitude`, `longitude`) are only returned to the owner |
 | `GET` | `/api/v1/listings/{id}/images/{imageId}` | Same as the listing | Photo (JPEG) |
 | `GET` | `/api/v1/listings/mine` | `OWNER` or `SEMSAR` | Own listings, whatever their status |
-| `POST` | `/api/v1/listings` | `OWNER` or `SEMSAR` | Creates a draft |
-| `PUT` | `/api/v1/listings/{id}` | Owner of the listing | Updates the content |
+| `POST` | `/api/v1/listings` | `OWNER` or `SEMSAR` | Creates a draft; the place on the map (`latitude`, `longitude`) is required and kept to about 100 m |
+| `PUT` | `/api/v1/listings/{id}` | Owner of the listing | Updates the content; same required fields as the creation |
 | `POST` | `/api/v1/listings/{id}/publish` | Owner of the listing | Publishes; at least one photo is required |
 | `POST` | `/api/v1/listings/{id}/archive` | Owner of the listing | Removes it from the search |
 | `POST` / `DELETE` | `/api/v1/listings/{id}/images[/{imageId}]` | Owner of the listing | Adds (`multipart`, field `file`) or removes a photo |
@@ -405,6 +405,8 @@ The app opens on a map of the offers. It needs no key.
 | `MAP_TILE_URL` | `tile.openstreetmap.org` | Address of the map images, with `{z}`, `{x}`, `{y}` and optionally `{s}` and `{r}` |
 | `MAP_TILE_DARKEN` | `true` | Darkens light images; set it to `false` for a server that is already dark |
 | `MAP_ATTRIBUTION` | `© Contributeurs OpenStreetMap` | Credits, always visible on the map |
+| `ROUTE_URL` | `routing.openstreetmap.de` | Address of an OSRM route server, where `{mode}` becomes `car` or `foot` |
+| `ROUTE_ATTRIBUTION` | `OSRM · FOSSGIS` | Credits, shown with each route |
 
 The OpenStreetMap server is run by volunteers and only accepts light use: choose another one before opening to the public. The places come from OpenStreetMap (ODbL). The app asks for the position of the phone while it is open; refusing it is fine.
 

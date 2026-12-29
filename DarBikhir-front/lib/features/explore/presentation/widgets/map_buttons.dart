@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/map_config.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../../../notifications/presentation/notification_controllers.dart';
 import '../explore_theme.dart';
@@ -31,6 +32,23 @@ class MapCircleButton extends StatelessWidget {
           icon: isBusy
               ? const Icon(Icons.more_horiz_rounded)
               : Icon(icon),
+        ),
+      );
+}
+
+/// Credits of the map images: they must stay visible.
+class MapCredits extends StatelessWidget {
+  const MapCredits({super.key});
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+        decoration: BoxDecoration(color: Color(0xB3121716)),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          child: Text(
+            MapConfig.attribution,
+            style: TextStyle(color: ExploreColors.mutedText, fontSize: 10),
+          ),
         ),
       );
 }
