@@ -28,5 +28,8 @@ app:
     enforce-audience: true
   storage:
     local-root: ./target/test-storage
+  places:
+    # No test may call the public server.
+    photon-url: ""
   ai:
     provider: rule-based

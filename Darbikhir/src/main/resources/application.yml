@@ -71,6 +71,9 @@ app:
     offer-validity: ${OFFER_VALIDITY:3d}
   verification:
     document-retention: ${DOCUMENT_RETENTION:30d}
+  places:
+    photon-url: ${PLACE_SEARCH_URL:https://photon.komoot.io/api/}
+    timeout: ${PLACE_SEARCH_TIMEOUT:5s}
   ai:
     provider: ${AI_PROVIDER:rule-based}
     llm-endpoint: ${AI_LLM_ENDPOINT:}

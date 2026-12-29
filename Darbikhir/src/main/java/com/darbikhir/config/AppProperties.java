@@ -15,6 +15,7 @@ public class AppProperties {
     private final Limits limits = new Limits();
     private final Deal deal = new Deal();
     private final Verification verification = new Verification();
+    private final Places places = new Places();
 
     public Cors getCors() {
         return cors;
@@ -42,6 +43,10 @@ public class AppProperties {
 
     public Verification getVerification() {
         return verification;
+    }
+
+    public Places getPlaces() {
+        return places;
     }
 
     public static class Cors {
@@ -108,6 +113,7 @@ public class AppProperties {
         private int proposalsPerHour = 20;
         private int documentsPerHour = 20;
         private int aiSearchesPerHour = 30;
+        private int placeSearchesPerHour = 300;
         private int reportsBeforeHiding = 50;
 
         public int getPostsPerHour() {
@@ -174,6 +180,14 @@ public class AppProperties {
             this.aiSearchesPerHour = aiSearchesPerHour;
         }
 
+        public int getPlaceSearchesPerHour() {
+            return placeSearchesPerHour;
+        }
+
+        public void setPlaceSearchesPerHour(int placeSearchesPerHour) {
+            this.placeSearchesPerHour = placeSearchesPerHour;
+        }
+
         public int getReportsBeforeHiding() {
             return reportsBeforeHiding;
         }
@@ -206,6 +220,28 @@ public class AppProperties {
 
         public void setDocumentRetention(Duration documentRetention) {
             this.documentRetention = documentRetention;
+        }
+    }
+
+    public static class Places {
+        /** Search address of a Photon server; empty to search only the known cities and districts. */
+        private String photonUrl = "";
+        private Duration timeout = Duration.ofSeconds(5);
+
+        public String getPhotonUrl() {
+            return photonUrl;
+        }
+
+        public void setPhotonUrl(String photonUrl) {
+            this.photonUrl = photonUrl;
+        }
+
+        public Duration getTimeout() {
+            return timeout;
+        }
+
+        public void setTimeout(Duration timeout) {
+            this.timeout = timeout;
         }
     }
 

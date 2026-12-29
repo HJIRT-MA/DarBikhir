@@ -52,6 +52,31 @@ class PlaceDirectoryTests {
         assertThat(places.nearest(new GeoPoint(48.85, 2.35))).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "hay hassani, casablanca/hay hassani",
+            "hay hasani, casablanca/hay hassani",
+            "HAY HASSNAI, casablanca/hay hassani",
+            "الحي الحسني, casablanca/hay hassani",
+            "maar, casablanca/maarif",
+            "casablnca, casablanca",
+            // The same name in several cities: the closest one first.
+            "agdal, rabat/agdal",
+    })
+    void searchesAPlaceDespiteAMistake(String text, String expectedKey) {
+        assertThat(places.search(text, new GeoPoint(33.99, -6.85), 3)).first()
+                .extracting(Place::key).isEqualTo(expectedKey);
+    }
+
+    @Test
+    void aShortOrUnknownTextFindsNoPlace() {
+        GeoPoint near = new GeoPoint(33.57, -7.59);
+        assertThat(places.search("a", near, 3)).isEmpty();
+        assertThat(places.search("emsi", near, 3)).isEmpty();
+        assertThat(places.search("emsi orangers", near, 3)).isEmpty();
+        assertThat(places.search("agdal", near, 1)).hasSize(1);
+    }
+
     @Test
     void everyPlaceIsInMoroccoWithItsOwnNames() {
         Set<String> keys = new HashSet<>();

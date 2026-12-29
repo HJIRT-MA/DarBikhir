@@ -20,6 +20,7 @@ public class PlaceDirectory {
     private static final String FILE = "geo/places.txt";
     private static final double NEAREST_DISTRICT_METERS = 3_000;
     private static final double NEAREST_CITY_METERS = 40_000;
+    private static final int NOT_FOUND = Integer.MAX_VALUE;
 
     private final List<Place> places;
 
@@ -48,6 +49,63 @@ public class PlaceDirectory {
     public Optional<Place> nearest(GeoPoint point) {
         return closest(places.stream().filter(place -> place.kind() != Place.Kind.CITY), point, NEAREST_DISTRICT_METERS)
                 .or(() -> closest(ofKind(Place.Kind.CITY), point, NEAREST_CITY_METERS));
+    }
+
+    /**
+     * Places whose name starts with the text, or is close to it despite a typing mistake.
+     * The closest name comes first, then the closest place.
+     */
+    public List<Place> search(String text, GeoPoint near, int limit) {
+        String wanted = SearchText.normalize(text);
+        if (wanted.length() < 2) {
+            return List.of();
+        }
+        record Found(Place place, int mistakes) {
+        }
+        return places.stream()
+                .map(place -> new Found(place, place.names().stream()
+                        .mapToInt(name -> mistakes(wanted, name)).min().orElse(NOT_FOUND)))
+                .filter(found -> found.mistakes() < NOT_FOUND)
+                .sorted(Comparator.comparingInt(Found::mistakes)
+                        .thenComparingDouble(found -> found.place().center().distanceTo(near)))
+                .limit(limit)
+                .map(Found::place)
+                .toList();
+    }
+
+    /** 0 for the same name, 1 for its start, more for each wrong letter. A short text must be exact. */
+    private static int mistakes(String wanted, String name) {
+        if (name.equals(wanted)) {
+            return 0;
+        }
+        if (name.startsWith(wanted)) {
+            return 1;
+        }
+        int allowed = wanted.length() < 5 ? 0 : wanted.length() < 9 ? 1 : 2;
+        if (allowed == 0) {
+            return NOT_FOUND;
+        }
+        int wrong = editDistance(wanted, name);
+        return wrong <= allowed ? 1 + wrong : NOT_FOUND;
+    }
+
+    /** Letters to add, remove, replace or swap with the next one to go from one word to the other. */
+    private static int editDistance(String a, String b) {
+        int[][] cost = new int[a.length() + 1][b.length() + 1];
+        for (int i = 0; i <= a.length(); i++) {
+            for (int j = 0; j <= b.length(); j++) {
+                if (i == 0 || j == 0) {
+                    cost[i][j] = i + j;
+                    continue;
+                }
+                int replaced = cost[i - 1][j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1);
+                cost[i][j] = Math.min(replaced, 1 + Math.min(cost[i - 1][j], cost[i][j - 1]));
+                if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
+                    cost[i][j] = Math.min(cost[i][j], cost[i - 2][j - 2] + 1);
+                }
+            }
+        }
+        return cost[a.length()][b.length()];
     }
 
     /** The same name first, then the longest name found in a text such as "Maârif, près du marché". */
