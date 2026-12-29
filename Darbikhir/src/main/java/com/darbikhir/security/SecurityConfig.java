@@ -10,6 +10,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationManagers;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -22,6 +23,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.util.StringUtils;
@@ -40,6 +42,7 @@ public class SecurityConfig {
     private final AppProperties appProperties;
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
     private final RestAccessDeniedHandler accessDeniedHandler;
+    private final BearerFailureHandler bearerFailureHandler;
     private final ActiveAccountAuthorizationManager activeAccount;
     private final UserRepository userRepository;
 
@@ -47,11 +50,13 @@ public class SecurityConfig {
             AppProperties appProperties,
             RestAuthenticationEntryPoint authenticationEntryPoint,
             RestAccessDeniedHandler accessDeniedHandler,
+            BearerFailureHandler bearerFailureHandler,
             ActiveAccountAuthorizationManager activeAccount,
             UserRepository userRepository) {
         this.appProperties = appProperties;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
+        this.bearerFailureHandler = bearerFailureHandler;
         this.activeAccount = activeAccount;
         this.userRepository = userRepository;
     }
@@ -107,6 +112,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
                         .anyRequest().access(activeAccount))
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .withObjectPostProcessor(new ObjectPostProcessor<BearerTokenAuthenticationFilter>() {
+                            @Override
+                            public <O extends BearerTokenAuthenticationFilter> O postProcess(O filter) {
+                                filter.setAuthenticationFailureHandler(bearerFailureHandler);
+                                return filter;
+                            }
+                        })
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter)));
@@ -136,7 +148,9 @@ public class SecurityConfig {
                     "Either spring.security.oauth2.resourceserver.jwt.jwk-set-uri or issuer-uri must be configured");
         }
 
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder
+                .withJwkSource(KeycloakKeySource.create(jwkSetUri, appProperties.getSecurity().getKeys()))
+                .build();
         List<OAuth2TokenValidator<Jwt>> validators = new ArrayList<>();
         if (StringUtils.hasText(issuerUri)) {
             validators.add(JwtValidators.createDefaultWithIssuer(issuerUri));

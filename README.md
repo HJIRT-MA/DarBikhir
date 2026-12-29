@@ -33,7 +33,10 @@ DarBikhir/
 ├── .env.example                            # Environment variable template (do not commit .env)
 ├── docker/
 │   └── keycloak/
-│       └── darbikhir-realm.json            # Realm import: roles, darbikhir-mobile (PKCE), darbikhir-api
+│       ├── darbikhir-realm.json            # Realm import: roles, darbikhir-mobile (PKCE), darbikhir-api
+│       └── init-db.sh                      # Creates the database of Keycloak in PostgreSQL
+├── start.cmd                               # Starts the whole project in the right order
+├── scripts/                                # Start, phone tunnel, move of Keycloak to PostgreSQL
 ├── infra/README.md                         # Infrastructure index
 ├── docs/
 │   ├── ROADMAP.md                          # Work to do, in order
@@ -110,6 +113,12 @@ Key variables (all configurable via environment variables; never commit `.env`):
 | `DB_PASSWORD` | `darbikhir_dev` | PostgreSQL password |
 | `KEYCLOAK_ISSUER_URI` | `http://localhost:8080/realms/darbikhir` | Expected `iss` claim |
 | `KEYCLOAK_JWK_SET_URI` | `http://localhost:8080/realms/darbikhir/protocol/openid-connect/certs` | JWKS endpoint |
+| `KEYCLOAK_DB_NAME`, `KEYCLOAK_DB_USERNAME` | `keycloak` | Database and user of Keycloak in PostgreSQL |
+| `KEYCLOAK_DB_PASSWORD` | `keycloak_dev` | Password of this user |
+| `KEYCLOAK_PUBLIC_URL` | `http://localhost:8080` | Address of Keycloak seen by the app, written in the tokens (`iss`) |
+| `KEYCLOAK_KEYS_CACHE` | `5m` | How often the backend refreshes the public keys of Keycloak |
+| `KEYCLOAK_KEYS_OUTAGE_TOLERANCE` | `1h` | How long the last known keys stay usable when Keycloak does not answer |
+| `KEYCLOAK_TIMEOUT` | `2s` | Time to wait for an answer of Keycloak, tried twice |
 | `KEYCLOAK_API_AUDIENCE` | `darbikhir-api` | Required `aud` claim |
 | `KEYCLOAK_RESOURCE_CLIENT_ID` | `darbikhir-api` | Client ID for `resource_access` role mapping |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:8081` | Allowed dev origins |
@@ -127,33 +136,61 @@ Key variables (all configurable via environment variables; never commit `.env`):
 
 ---
 
-## 5. Starting PostgreSQL and Keycloak (Docker Compose)
+## 5. Starting the Project
 
-From the root `DarBikhir/` directory:
+On Windows, one command starts everything in the right order, from the root `DarBikhir/` directory:
 
-```bash
-docker compose up -d
+```powershell
+.\start.cmd
 ```
 
-Check container status and logs:
+It opens Docker Desktop if needed, starts PostgreSQL, waits for Keycloak, starts the backend, then runs the app on the phone plugged in with a cable, or in Chrome when there is none. What is already running is kept. `-App web` forces Chrome and `-App none` starts the servers only.
+
+On another system, or without the app:
 
 ```bash
-docker compose ps
-docker compose logs -f keycloak postgres
+docker compose up -d --wait
 ```
 
-- **PostgreSQL** runs on `localhost:5432` (database `darbikhir`).
-- **Keycloak** runs on `http://localhost:8080` and automatically imports `docker/keycloak/darbikhir-realm.json`:
+> **Keycloak used before 29 December 2026?** Its accounts were in an embedded database. `start.cmd` moves them to PostgreSQL by itself (or run `scripts/keycloak-to-postgres.ps1`): same ids, passwords and roles; everyone signs in once more. The old volume `darbikhir_darbikhir_kc_data` is only read and is kept, and a backup is written to `backups/` (never commit it: it holds password hashes and signing keys).
+
+- **PostgreSQL** runs on `localhost:5432` with two separate databases: `darbikhir` for the application and `keycloak` for the accounts. Both are in the Docker volume `darbikhir_pg_data`.
+- **Keycloak** runs on `http://localhost:8080`. On an empty database it imports `docker/keycloak/darbikhir-realm.json`, which holds the settings of the realm, without any user or secret:
   - Realm: `darbikhir`
   - Registration enabled (`registrationAllowed: true`)
   - Password reset / account recovery enabled (`resetPasswordAllowed: true`)
   - Realm roles: `USER`, `OWNER`, `SEMSAR`, `ADMIN` (default role for self-registration: `USER`)
   - Client `darbikhir-mobile`: Public client, **PKCE `S256`**, includes an `oidc-audience-mapper` adding `darbikhir-api` to the access token `aud` claim
   - Client `darbikhir-api`: Bearer-only API audience identifier
-
+  - An existing realm is never imported again: change it in the Admin Console, and in this file for the next installation.
 - **Mailpit** runs on `http://localhost:8025` and receives the password reset e-mails sent by Keycloak. Nothing is delivered to real mailboxes.
+- **After a crash or a reboot**, Docker restarts these containers by itself, as soon as Docker Desktop runs. Tick **Settings -> General -> Start Docker Desktop when you sign in**.
 
-> **Already have a Keycloak volume?** An existing realm is not imported again, so the SMTP settings must be added once by hand: Admin Console -> realm **darbikhir** -> **Realm settings** -> **Email** -> From `no-reply@darbikhir.local`, Host `mailpit`, Port `1025`, no encryption, no authentication -> **Save**.
+### Keycloak troubleshooting
+
+The app writes the technical cause of each sign-in problem in its log, on a line that starts with `SIGN_IN`. The backend writes `Keycloak does not answer` or `event=AUTH_SERVICE_UNAVAILABLE`.
+
+| Message in the app | Meaning | What to do |
+|---|---|---|
+| « Impossible de joindre DarBikhir. Vérifiez votre connexion internet. » | Neither Keycloak nor the backend answers | On a phone with a cable, the tunnel is closed: use `start.cmd`, or run `scripts/phone-tunnel.ps1` when the app is started from an IDE. The cable alone is not enough, and unplugging it closes the tunnel |
+| « Le service de connexion est momentanément indisponible… » | The backend answers but Keycloak does not | `docker compose ps`, then `docker compose logs keycloak` |
+| « Votre session a expiré… » | Keycloak refused to renew the session | Normal after 30 minutes without use: sign in again |
+| « La connexion est mal configurée… » | Wrong realm, client or address | Compare `KEYCLOAK_ISSUER` in the app with `KEYCLOAK_PUBLIC_URL` and the realm |
+| « …Vérifiez la date et l’heure du téléphone… » | The clock of the phone is wrong | Set it to automatic |
+| `Invalid username or password.` | Shown by the page of Keycloak itself | Wrong password; after several failures Keycloak blocks the account for a short time |
+
+Useful checks:
+
+```powershell
+docker compose ps                                  # keycloak and postgres must be "healthy"
+curl.exe http://localhost:8080/realms/darbikhir    # must answer from the computer
+adb reverse --list                                 # must show 8080 and 8081 with a phone
+```
+
+- **Port 8080 or 5432 already used**: another project is running. Find it with `docker ps`, stop it, and start again.
+- **Keycloak starts again and again**: `docker compose logs keycloak postgres`. Keycloak stops when PostgreSQL does not answer, and Docker tries again.
+- **During an outage**, members who are signed in keep working while their token is valid (15 minutes): the backend keeps the last known public keys for one hour and still checks every token. The app then tries again by itself; no restart is needed.
+- **Back up the accounts**: `docker exec darbikhir-postgres pg_dump -U darbikhir -Fc -f /tmp/keycloak.dump keycloak`, then `docker cp darbikhir-postgres:/tmp/keycloak.dump backups/`.
 
 To also run the Spring Boot backend inside Docker:
 
@@ -198,7 +235,7 @@ docker exec -it darbikhir-keycloak /opt/keycloak/bin/kcadm.sh add-roles -r darbi
 
 Ensure PostgreSQL and Keycloak are running (`docker compose up -d`), then:
 
-- **IntelliJ IDEA**: Run `com.darbikhir.DarbikhirApplication` (working directory `Darbikhir/`).
+- **IntelliJ IDEA**: Run `com.darbikhir.DarbikhirApplication`. The photos are in the `storage/` folder of the working directory; `start.cmd` uses the one at the root of the repository.
 - **Maven**:
 
 ```bash
@@ -395,9 +432,9 @@ Flutter must authenticate directly with Keycloak using **Authorization Code Flow
 
 | Environment | Backend Base URL | Keycloak Base URL | Notes |
 |---|---|---|---|
-| **Local Desktop / Web** | `http://localhost:8081` | `http://localhost:8080` | Works directly with `KC_HOSTNAME=localhost` |
+| **Local Desktop / Web** | `http://localhost:8081` | `http://localhost:8080` | Works directly |
 | **Android Emulator** | `http://10.0.2.2:8081` | `http://10.0.2.2:8080` | Add `10.0.2.2` port-forwarding (`adb reverse tcp:8080 tcp:8080` & `adb reverse tcp:8081 tcp:8081`) so the emulator can use `http://localhost:8080` and match Keycloak's `iss=http://localhost:8080/realms/darbikhir` |
-| **Physical Android Device** | `http://<LAN_IP>:8081` | `http://<LAN_IP>:8080` | Set `KC_HOSTNAME=<LAN_IP>` and `KEYCLOAK_ISSUER_URI=http://<LAN_IP>:8080/realms/darbikhir` (or use `adb reverse` over USB) |
+| **Physical Android Device** | `http://<LAN_IP>:8081` | `http://<LAN_IP>:8080` | Set `KEYCLOAK_PUBLIC_URL=http://<LAN_IP>:8080` and `KEYCLOAK_ISSUER_URI=http://<LAN_IP>:8080/realms/darbikhir` (or use a cable: `start.cmd` opens the `adb reverse` tunnel) |
 | **Docker Network** | `http://backend:8081` | `http://keycloak:8080` | Backend keeps `KEYCLOAK_ISSUER_URI=http://localhost:8080/realms/darbikhir` and uses `KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/darbikhir/protocol/openid-connect/certs` |
 
 ### Map
@@ -460,5 +497,5 @@ The repository keeps local development ergonomic while isolating debug-only sett
 - **Keycloak realm hardening before production** (`docker/keycloak/darbikhir-realm.json`):
   - Set `directAccessGrantsEnabled: false` on `darbikhir-mobile` (disable dev password grant; keep only Authorization Code + PKCE).
   - Remove wildcard/local redirect URIs (`com.darbikhir.app://*`, `http://localhost:*`, `http://127.0.0.1:*`) and keep only exact app scheme URIs (`com.darbikhir.app://login-callback` and `com.darbikhir.app://logout-callback`).
-  - Set `sslRequired: "all"` and configure a production `KC_HOSTNAME` over HTTPS.
+  - Set `sslRequired: "all"` and set `KEYCLOAK_PUBLIC_URL` to the production address over HTTPS.
 - **CORS**: Set `CORS_ALLOWED_ORIGINS` to explicit trusted origins only.

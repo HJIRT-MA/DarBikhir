@@ -17,6 +17,7 @@ class AppException implements Exception {
   const AppException({
     required this.type,
     required this.message,
+    this.cause,
   });
 
   factory AppException.cancelled() => const AppException(
@@ -26,8 +27,13 @@ class AppException implements Exception {
 
   factory AppException.unauthorized([
     String message = 'Votre session a expiré. Veuillez vous reconnecter.',
+    String? cause,
   ]) =>
-      AppException(type: AppErrorType.unauthorized, message: message);
+      AppException(
+        type: AppErrorType.unauthorized,
+        message: message,
+        cause: cause,
+      );
 
   factory AppException.forbidden([
     String message =
@@ -54,19 +60,32 @@ class AppException implements Exception {
   factory AppException.network([
     String message =
         'Impossible de se connecter au réseau. Vérifiez votre connexion.',
+    String? cause,
   ]) =>
-      AppException(type: AppErrorType.network, message: message);
+      AppException(
+        type: AppErrorType.network,
+        message: message,
+        cause: cause,
+      );
 
   factory AppException.timeout() => const AppException(
         type: AppErrorType.timeout,
         message: 'Le serveur met trop de temps à répondre. Veuillez réessayer.',
       );
 
-  factory AppException.keycloakUnavailable([
-    String message =
-        'Le service d’authentification Keycloak est actuellement indisponible.',
-  ]) =>
-      AppException(type: AppErrorType.keycloakUnavailable, message: message);
+  /// Only when Keycloak itself does not work, not for a network problem of the device.
+  factory AppException.keycloakUnavailable({String? cause}) => AppException(
+        type: AppErrorType.keycloakUnavailable,
+        message:
+            'Le service de connexion est momentanément indisponible. Réessayez dans un instant.',
+        cause: cause,
+      );
+
+  factory AppException.signInFailed(String cause) => AppException(
+        type: AppErrorType.unknown,
+        message: 'La connexion n’a pas abouti. Veuillez réessayer.',
+        cause: cause,
+      );
 
   factory AppException.backendUnavailable([
     String message =
@@ -76,8 +95,13 @@ class AppException implements Exception {
 
   factory AppException.configuration([
     String message = 'Configuration OAuth2/API invalide.',
+    String? cause,
   ]) =>
-      AppException(type: AppErrorType.configuration, message: message);
+      AppException(
+        type: AppErrorType.configuration,
+        message: message,
+        cause: cause,
+      );
 
   factory AppException.unknown([
     String message = 'Une erreur inattendue est survenue.',
@@ -86,6 +110,19 @@ class AppException implements Exception {
 
   final AppErrorType type;
   final String message;
+
+  /// Technical reason, for the logs only.
+  final String? cause;
+
+  /// The same action can work later without any change from the member.
+  bool get isTemporary => switch (type) {
+        AppErrorType.network ||
+        AppErrorType.timeout ||
+        AppErrorType.keycloakUnavailable ||
+        AppErrorType.backendUnavailable =>
+          true,
+        _ => false,
+      };
 
   bool get isCancelled => type == AppErrorType.cancelled;
 

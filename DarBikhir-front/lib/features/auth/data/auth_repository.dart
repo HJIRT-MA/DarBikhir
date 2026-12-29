@@ -20,15 +20,9 @@ class AuthRepository {
   Completer<String?>? _refreshCompleter;
 
   Future<UserProfile?> restoreSession() async {
-    final callbackTokens = await _authService.completePendingAuth();
+    final callbackTokens = await _completePendingAuth();
     if (callbackTokens != null) {
-      await _tokenStorage.saveTokens(callbackTokens);
-      try {
-        return await fetchCurrentUser();
-      } catch (e) {
-        await _tokenStorage.clearTokens();
-        rethrow;
-      }
+      return _openSession(callbackTokens);
     }
 
     final stored = await _tokenStorage.readTokens();
@@ -55,26 +49,42 @@ class AuthRepository {
   }
 
   Future<UserProfile> login() async {
-    final tokens = await _authService.login();
-    await _tokenStorage.saveTokens(tokens);
+    return _openSession(await _authService.login());
+  }
+
+  Future<UserProfile> register() async {
+    return _openSession(await _authService.register());
+  }
+
+  /// On the web, the address can still hold a code that was already used, after
+  /// a reload or an automatic retry: the stored session is then the good one.
+  Future<TokenBundle?> _completePendingAuth() async {
     try {
-      return await fetchCurrentUser();
-    } catch (e) {
-      await _tokenStorage.clearTokens();
+      return await _authService.completePendingAuth();
+    } on AppException catch (e) {
+      if (e.type == AppErrorType.unauthorized && await hasStoredSession()) {
+        return null;
+      }
       rethrow;
     }
   }
 
-  Future<UserProfile> register() async {
-    final tokens = await _authService.register();
+  Future<UserProfile> _openSession(TokenBundle tokens) async {
     await _tokenStorage.saveTokens(tokens);
     try {
       return await fetchCurrentUser();
     } catch (e) {
-      await _tokenStorage.clearTokens();
+      // After a short outage the same session can still be opened.
+      if (e is! AppException || !e.isTemporary) {
+        await _tokenStorage.clearTokens();
+      }
       rethrow;
     }
   }
+
+  /// True when a member signed in before and the session can still be renewed.
+  Future<bool> hasStoredSession() async =>
+      await _tokenStorage.readTokens() != null;
 
   Future<String?> refreshSession() {
     final existing = _refreshCompleter;

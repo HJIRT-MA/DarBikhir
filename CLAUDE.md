@@ -12,7 +12,8 @@ Academic MVP (EMSI) of a Moroccan rental platform: listings, community, negotiat
 ## Commands (Windows)
 
 ```powershell
-docker compose up -d                 # PostgreSQL :5432, Keycloak :8080, Mailpit :8025
+.\start.cmd                          # everything in order, with the phone tunnel (-App none: servers only)
+docker compose up -d --wait          # PostgreSQL :5432, Keycloak :8080, Mailpit :8025
 cd Darbikhir; .\mvnw.cmd test        # backend tests, no Docker needed (H2)
 cd Darbikhir; .\mvnw.cmd spring-boot:run   # API and Swagger UI on :8081
 cd DarBikhir-front; flutter pub get; flutter analyze; flutter test

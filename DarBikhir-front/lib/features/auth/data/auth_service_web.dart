@@ -9,24 +9,15 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/storage/secure_token_storage.dart';
 import 'auth_service.dart';
 import 'pkce_utils.dart';
-
-class _OidcEndpoints {
-  const _OidcEndpoints({
-    required this.authorizationEndpoint,
-    required this.tokenEndpoint,
-    this.endSessionEndpoint,
-  });
-
-  final String authorizationEndpoint;
-  final String tokenEndpoint;
-  final String? endSessionEndpoint;
-}
+import 'sign_in_gateway.dart';
 
 class WebAuthService implements AuthService {
   WebAuthService({
     required this._config,
     Dio? dio,
-  }) : _dio = dio ??
+    SignInGateway? gateway,
+  })  : _gateway = gateway ?? SignInGateway(config: _config),
+        _dio = dio ??
             Dio(
               BaseOptions(
                 connectTimeout: const Duration(seconds: 10),
@@ -46,7 +37,8 @@ class WebAuthService implements AuthService {
 
   final AppConfig _config;
   final Dio _dio;
-  _OidcEndpoints? _cachedEndpoints;
+  final SignInGateway _gateway;
+  OidcEndpoints? _cachedEndpoints;
 
   @override
   Future<TokenBundle?> completePendingAuth() async {
@@ -67,9 +59,15 @@ class WebAuthService implements AuthService {
       if (oauthError == 'access_denied') {
         throw AppException.cancelled();
       }
-      throw AppException.keycloakUnavailable(
-        'Erreur d’authentification Keycloak ($oauthError).',
-      );
+      final cause = 'Keycloak answered $oauthError';
+      final problem = switch (oauthError) {
+        'server_error' ||
+        'temporarily_unavailable' =>
+          AppException.keycloakUnavailable(cause: cause),
+        _ => AppException.signInFailed(cause),
+      };
+      logSignInProblem(problem.type.name, cause);
+      throw problem;
     }
 
     final code = params['code'];
@@ -144,8 +142,8 @@ class WebAuthService implements AuthService {
         'state': state,
         'codeVerifier': pkce.codeVerifier,
         'redirectUri': _config.keycloakRedirectUri,
-        'tokenEndpoint': endpoints.tokenEndpoint,
-        'endSessionEndpoint': endpoints.endSessionEndpoint,
+        'tokenEndpoint': endpoints.token,
+        'endSessionEndpoint': endpoints.endSession,
       }),
     );
 
@@ -160,7 +158,7 @@ class WebAuthService implements AuthService {
       'prompt': ?prompt,
     };
 
-    final authUri = Uri.parse(endpoints.authorizationEndpoint)
+    final authUri = Uri.parse(endpoints.authorization)
         .replace(queryParameters: queryParams);
 
     web.window.location.assign(authUri.toString());
@@ -174,7 +172,7 @@ class WebAuthService implements AuthService {
     final endpoints = await _loadDiscovery();
     try {
       final response = await _dio.post<Map<String, dynamic>>(
-        endpoints.tokenEndpoint,
+        endpoints.token,
         data: {
           'grant_type': 'refresh_token',
           'client_id': _config.keycloakClientId,
@@ -187,7 +185,7 @@ class WebAuthService implements AuthService {
         fallbackRefreshToken: refreshToken,
       );
     } on DioException catch (e) {
-      throw _mapTokenDioException(e);
+      throw await _mapTokenDioException(e);
     }
   }
 
@@ -199,7 +197,7 @@ class WebAuthService implements AuthService {
     }
     try {
       final endpoints = await _loadDiscovery();
-      final endSessionEndpoint = endpoints.endSessionEndpoint;
+      final endSessionEndpoint = endpoints.endSession;
       if (endSessionEndpoint == null || endSessionEndpoint.isEmpty) {
         return;
       }
@@ -236,47 +234,12 @@ class WebAuthService implements AuthService {
       );
       return _parseTokenResponse(response.data);
     } on DioException catch (e) {
-      throw _mapTokenDioException(e);
+      throw await _mapTokenDioException(e);
     }
   }
 
-  Future<_OidcEndpoints> _loadDiscovery() async {
-    final cached = _cachedEndpoints;
-    if (cached != null) {
-      return cached;
-    }
-    try {
-      final response =
-          await _dio.get<Map<String, dynamic>>(_config.discoveryUrl);
-      final data = response.data;
-      final authEndpoint = data?['authorization_endpoint'] as String?;
-      final tokenEndpoint = data?['token_endpoint'] as String?;
-      final endSessionEndpoint = data?['end_session_endpoint'] as String?;
-
-      if (authEndpoint == null ||
-          authEndpoint.isEmpty ||
-          tokenEndpoint == null ||
-          tokenEndpoint.isEmpty) {
-        throw AppException.configuration(
-          'Métadonnées OpenID Connect incomplètes depuis Keycloak.',
-        );
-      }
-      final resolved = _OidcEndpoints(
-        authorizationEndpoint: authEndpoint,
-        tokenEndpoint: tokenEndpoint,
-        endSessionEndpoint: endSessionEndpoint,
-      );
-      _cachedEndpoints = resolved;
-      return resolved;
-    } on DioException catch (e) {
-      if (e.type == DioExceptionType.connectionTimeout ||
-          e.type == DioExceptionType.receiveTimeout ||
-          e.type == DioExceptionType.sendTimeout) {
-        throw AppException.timeout();
-      }
-      throw AppException.keycloakUnavailable();
-    }
-  }
+  Future<OidcEndpoints> _loadDiscovery() async =>
+      _cachedEndpoints ??= await _gateway.load();
 
   TokenBundle _parseTokenResponse(
     Map<String, dynamic>? data, {
@@ -284,9 +247,7 @@ class WebAuthService implements AuthService {
   }) {
     final accessToken = data?['access_token'] as String?;
     if (accessToken == null || accessToken.isEmpty) {
-      throw AppException.keycloakUnavailable(
-        'Aucun jeton d’accès valide n’a été reçu depuis Keycloak.',
-      );
+      throw AppException.signInFailed('the answer has no access token');
     }
     final expiresIn = data?['expires_in'];
     DateTime? expiration;
@@ -302,27 +263,23 @@ class WebAuthService implements AuthService {
     );
   }
 
-  AppException _mapTokenDioException(DioException e) {
+  Future<AppException> _mapTokenDioException(DioException e) async {
     final status = e.response?.statusCode;
     final data = e.response?.data;
     final oauthError = data is Map ? data['error']?.toString() : null;
 
-    if (status == 401 || oauthError == 'invalid_grant') {
-      return AppException.unauthorized(
-        'Votre session a expiré. Veuillez vous reconnecter.',
-      );
-    }
     if (oauthError == 'invalid_client' || oauthError == 'unauthorized_client') {
+      logSignInProblem('configuration', oauthError);
       return AppException.configuration(
-        'La configuration du client Keycloak ou de l’URI de redirection est invalide.',
+        'La connexion est mal configurée. Contactez l’équipe DarBikhir.',
+        oauthError,
       );
     }
-    if (e.type == DioExceptionType.connectionTimeout ||
-        e.type == DioExceptionType.receiveTimeout ||
-        e.type == DioExceptionType.sendTimeout) {
-      return AppException.timeout();
+    if (status == 401 || oauthError == 'invalid_grant') {
+      logSignInProblem('unauthorized', oauthError ?? 'HTTP $status');
+      return AppException.unauthorized();
     }
-    return AppException.keycloakUnavailable();
+    return _gateway.explain(e);
   }
 
   void _stripOAuthParamsFromBrowserUrl(Uri uri) {

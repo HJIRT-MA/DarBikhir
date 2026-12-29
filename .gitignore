@@ -8,3 +8,6 @@ target/
 *.log
 /storage/
 /Darbikhir/storage/
+
+# Local backups: they hold password hashes and signing keys
+/backups/

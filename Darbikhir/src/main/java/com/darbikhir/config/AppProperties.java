@@ -65,6 +65,11 @@ public class AppProperties {
         private String audience = "darbikhir-api";
         private String resourceClientId = "darbikhir-api";
         private boolean enforceAudience = true;
+        private final Keys keys = new Keys();
+
+        public Keys getKeys() {
+            return keys;
+        }
 
         public String getAudience() {
             return audience;
@@ -88,6 +93,39 @@ public class AppProperties {
 
         public void setEnforceAudience(boolean enforceAudience) {
             this.enforceAudience = enforceAudience;
+        }
+    }
+
+    /** Public keys of Keycloak. */
+    public static class Keys {
+        /** Time before the keys are asked again. */
+        private Duration cache = Duration.ofMinutes(5);
+        /** Time the last known keys stay usable when Keycloak does not answer; longer than a token lives. */
+        private Duration outageTolerance = Duration.ofHours(1);
+        private Duration timeout = Duration.ofSeconds(2);
+
+        public Duration getCache() {
+            return cache;
+        }
+
+        public void setCache(Duration cache) {
+            this.cache = cache;
+        }
+
+        public Duration getOutageTolerance() {
+            return outageTolerance;
+        }
+
+        public void setOutageTolerance(Duration outageTolerance) {
+            this.outageTolerance = outageTolerance;
+        }
+
+        public Duration getTimeout() {
+            return timeout;
+        }
+
+        public void setTimeout(Duration timeout) {
+            this.timeout = timeout;
         }
     }
 

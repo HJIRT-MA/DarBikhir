@@ -93,6 +93,16 @@ class WelcomeScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 16),
                             ],
+                            if (state.isReconnecting) ...[
+                              Text(
+                                'Votre session est conservée : reconnexion automatique…',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
                             PrimaryButton(
                               label: 'Se connecter',
                               icon: Icons.login_rounded,

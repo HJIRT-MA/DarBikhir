@@ -1,9 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_appauth/flutter_appauth.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/storage/secure_token_storage.dart';
+import 'sign_in_gateway.dart';
 
 abstract interface class AuthService {
   Future<TokenBundle?> completePendingAuth();
@@ -17,10 +19,20 @@ class AppAuthService implements AuthService {
   AppAuthService({
     required this._config,
     FlutterAppAuth? appAuth,
-  }) : _appAuth = appAuth ?? const FlutterAppAuth();
+    SignInGateway? gateway,
+    Dio? dio,
+  })  : _appAuth = appAuth ?? const FlutterAppAuth(),
+        _gateway = gateway ?? SignInGateway(config: _config, dio: dio);
 
   final AppConfig _config;
   final FlutterAppAuth _appAuth;
+  final SignInGateway _gateway;
+
+  /// Words of Android and iOS when the server gives no answer.
+  static final _noAnswer = RegExp(
+    'network error|failed to connect|connectexception|connection|'
+    'timeout|timed out|unknownhost|unable to resolve',
+  );
 
   @override
   Future<TokenBundle?> completePendingAuth() async => null;
@@ -35,23 +47,54 @@ class AppAuthService implements AuthService {
 
   Future<TokenBundle> _authorizeAndExchange({
     List<String>? promptValues,
-  }) async {
-    try {
-      final response = await _appAuth.authorizeAndExchangeCode(
-        AuthorizationTokenRequest(
-          _config.keycloakClientId,
-          _config.keycloakRedirectUri,
-          discoveryUrl: _config.discoveryUrl,
-          scopes: _config.scopes,
-          promptValues: promptValues,
-          allowInsecureConnections: _config.allowInsecureConnections,
+  }) =>
+      _run(
+        () async => _toTokenBundle(
+          await _appAuth.authorizeAndExchangeCode(
+            AuthorizationTokenRequest(
+              _config.keycloakClientId,
+              _config.keycloakRedirectUri,
+              discoveryUrl: _config.discoveryUrl,
+              scopes: _config.scopes,
+              promptValues: promptValues,
+              allowInsecureConnections: _config.allowInsecureConnections,
+            ),
+          ),
         ),
       );
-      return _toTokenBundle(response);
+
+  @override
+  Future<TokenBundle> refresh(String refreshToken) => _run(
+        () async => _toTokenBundle(
+          await _appAuth.token(
+            TokenRequest(
+              _config.keycloakClientId,
+              _config.keycloakRedirectUri,
+              discoveryUrl: _config.discoveryUrl,
+              refreshToken: refreshToken,
+              scopes: _config.scopes,
+              allowInsecureConnections: _config.allowInsecureConnections,
+            ),
+          ),
+          fallbackRefreshToken: refreshToken,
+        ),
+      );
+
+  Future<TokenBundle> _run(Future<TokenBundle> Function() call) async {
+    // Tries again and explains the problem before the browser opens.
+    await _gateway.load();
+    try {
+      return await call();
     } on FlutterAppAuthUserCancelledException {
       throw AppException.cancelled();
     } on FlutterAppAuthPlatformException catch (e) {
-      throw _mapPlatformError(e);
+      final details = e.platformErrorDetails;
+      throw await _explain(
+        code: e.code,
+        error: details.error,
+        description: details.errorDescription,
+        rootCause: details.rootCauseDebugDescription,
+      );
     } on MissingPluginException {
       throw _unsupportedPlatformError();
     } on UnimplementedError {
@@ -59,28 +102,7 @@ class AppAuthService implements AuthService {
     } on UnsupportedError {
       throw _unsupportedPlatformError();
     } on PlatformException catch (e) {
-      throw _mapGenericPlatformException(e);
-    }
-  }
-
-  @override
-  Future<TokenBundle> refresh(String refreshToken) async {
-    try {
-      final response = await _appAuth.token(
-        TokenRequest(
-          _config.keycloakClientId,
-          _config.keycloakRedirectUri,
-          discoveryUrl: _config.discoveryUrl,
-          refreshToken: refreshToken,
-          scopes: _config.scopes,
-          allowInsecureConnections: _config.allowInsecureConnections,
-        ),
-      );
-      return _toTokenBundle(response, fallbackRefreshToken: refreshToken);
-    } on FlutterAppAuthPlatformException catch (e) {
-      throw _mapPlatformError(e);
-    } on PlatformException catch (e) {
-      throw _mapGenericPlatformException(e);
+      throw await _explain(code: e.code, description: e.message);
     }
   }
 
@@ -122,9 +144,7 @@ class AppAuthService implements AuthService {
   }) {
     final accessToken = response.accessToken;
     if (accessToken == null || accessToken.isEmpty) {
-      throw AppException.keycloakUnavailable(
-        'Aucun jeton d’accès valide n’a été reçu depuis Keycloak.',
-      );
+      throw _logged(AppException.signInFailed('the answer has no access token'));
     }
     return TokenBundle(
       accessToken: accessToken,
@@ -134,49 +154,56 @@ class AppAuthService implements AuthService {
     );
   }
 
-  AppException _mapPlatformError(FlutterAppAuthPlatformException e) {
-    final code = e.code.toLowerCase();
-    final oauthError = e.platformErrorDetails.error?.toLowerCase() ?? '';
-    final description =
-        (e.platformErrorDetails.errorDescription ?? e.message ?? '').toLowerCase();
+  Future<AppException> _explain({
+    required String code,
+    String? error,
+    String? description,
+    String? rootCause,
+  }) async {
+    final text = '$code ${description ?? ''} ${rootCause ?? ''}'.toLowerCase();
+    final cause = [code, error, description, rootCause].nonNulls.join(' | ');
 
-    if (code.contains('cancel') || description.contains('cancel')) {
+    if (text.contains('cancel')) {
       return AppException.cancelled();
     }
-    if (oauthError == FlutterAppAuthOAuthError.invalidGrant) {
-      return AppException.unauthorized(
-        'Votre session a expiré. Veuillez vous reconnecter.',
-      );
+    switch (error?.toLowerCase()) {
+      case 'invalid_grant':
+        return _logged(AppException.unauthorized(
+          'Votre session a expiré. Veuillez vous reconnecter.',
+          cause,
+        ));
+      case 'invalid_client' ||
+            'unauthorized_client' ||
+            'invalid_scope' ||
+            'invalid_request' ||
+            'unsupported_grant_type':
+        return _logged(AppException.configuration(
+          'La connexion est mal configurée. Contactez l’équipe DarBikhir.',
+          cause,
+        ));
+      case 'server_error' || 'temporarily_unavailable':
+        return _logged(AppException.keycloakUnavailable(cause: cause));
     }
-    if (oauthError == FlutterAppAuthOAuthError.invalidClient ||
-        oauthError == FlutterAppAuthOAuthError.unauthorizedClient ||
-        description.contains('redirect')) {
-      return AppException.configuration(
-        'La configuration du client Keycloak ou de l’URI de redirection est invalide.',
-      );
+    if (code == 'no_browser_available') {
+      return _logged(AppException.configuration(
+        'Aucun navigateur n’est disponible pour la connexion. Activez-en un, puis réessayez.',
+        cause,
+      ));
     }
-    if (description.contains('network') ||
-        description.contains('connect') ||
-        description.contains('discovery') ||
-        description.contains('unable to resolve host') ||
-        description.contains('failed to connect')) {
-      return AppException.keycloakUnavailable();
+    if (text.contains('id token') || text.contains('issued at time')) {
+      return _logged(AppException.configuration(
+        'La connexion a été refusée. Vérifiez la date et l’heure du téléphone, puis réessayez.',
+        cause,
+      ));
     }
-    return AppException.keycloakUnavailable(
-      'Erreur lors de l’authentification avec Keycloak.',
-    );
+    if (_noAnswer.hasMatch(text)) {
+      return _gateway.unreachable(cause);
+    }
+    return _logged(AppException.signInFailed(cause));
   }
 
-  AppException _mapGenericPlatformException(PlatformException e) {
-    final message = (e.message ?? '').toLowerCase();
-    if (e.code.toLowerCase().contains('cancel') || message.contains('cancel')) {
-      return AppException.cancelled();
-    }
-    if (message.contains('network') || message.contains('connect')) {
-      return AppException.keycloakUnavailable();
-    }
-    return AppException.keycloakUnavailable(
-      'Impossible de finaliser la connexion avec Keycloak.',
-    );
+  AppException _logged(AppException problem) {
+    logSignInProblem(problem.type.name, problem.cause);
+    return problem;
   }
 }

@@ -288,6 +288,14 @@ class ApiClient {
         serverMessage ?? 'Les données saisies sont invalides.',
       );
     }
+    if (status == 503) {
+      final data = e.response?.data;
+      if (data is Map && data['error'] == 'AUTH_SERVICE_UNAVAILABLE') {
+        return AppException.keycloakUnavailable(
+          cause: 'the backend cannot reach the keys of Keycloak',
+        );
+      }
+    }
     if (status != null && status >= 500) {
       return AppException.backendUnavailable();
     }

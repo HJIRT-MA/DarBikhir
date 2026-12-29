@@ -63,6 +63,10 @@ app:
     audience: ${KEYCLOAK_API_AUDIENCE:darbikhir-api}
     resource-client-id: ${KEYCLOAK_RESOURCE_CLIENT_ID:darbikhir-api}
     enforce-audience: ${KEYCLOAK_ENFORCE_AUDIENCE:true}
+    keys:
+      cache: ${KEYCLOAK_KEYS_CACHE:5m}
+      outage-tolerance: ${KEYCLOAK_KEYS_OUTAGE_TOLERANCE:1h}
+      timeout: ${KEYCLOAK_TIMEOUT:2s}
   storage:
     local-root: ${STORAGE_ROOT:./storage}
   limits:

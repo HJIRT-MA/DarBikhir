@@ -130,7 +130,9 @@ Branch `feat/j6-ai-staging`, from `main`.
 **Security and quality**
 
 - [ ] CI: add a static analysis tool (Semgrep or CodeQL), a Trivy scan of the Docker image, and Dependabot.
-- [ ] Prepare a Keycloak realm for staging: `directAccessGrantsEnabled` off for `darbikhir-mobile`, exact `webOrigins` and redirect addresses instead of `*`, `verifyEmail` on, a real mail server, a real database instead of `dev-file`. Replace `KC_HOSTNAME_PORT` and `KC_HOSTNAME_STRICT_HTTPS`, which recent Keycloak versions no longer support.
+- [ ] Prepare a Keycloak realm for staging: `directAccessGrantsEnabled` off for `darbikhir-mobile`, exact `webOrigins` and redirect addresses instead of `*`, `verifyEmail` on, a real mail server.
+- [x] Keycloak in production mode on PostgreSQL instead of `dev-file`, without the old hostname settings; accounts moved with `scripts/keycloak-to-postgres.ps1` (branch `fix/keycloak-reliability`).
+- [x] Sign-in that survives an outage of Keycloak: public keys kept by the backend, retries and automatic return in the app, one message per cause, `start.cmd` with the phone tunnel.
 - [ ] Android: sign the release with a real key kept outside the repository; it uses the debug key today.
 - [ ] Measure the search with about 10,000 listings and note the result; the target is p95 under 2 s.
 - [ ] Back up PostgreSQL and the photos, restore them on an empty environment, and write down the steps.

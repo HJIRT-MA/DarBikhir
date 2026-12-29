@@ -14,6 +14,7 @@ class AuthState {
     this.errorMessage,
     this.isBusy = false,
     this.isForbidden = false,
+    this.isReconnecting = false,
   });
 
   const AuthState.initial()
@@ -21,13 +22,17 @@ class AuthState {
         profile = null,
         errorMessage = null,
         isBusy = true,
-        isForbidden = false;
+        isForbidden = false,
+        isReconnecting = false;
 
   final AuthStatus status;
   final UserProfile? profile;
   final String? errorMessage;
   final bool isBusy;
   final bool isForbidden;
+
+  /// The session is kept and the app tries to open it again by itself.
+  final bool isReconnecting;
 
   bool get isAuthenticated =>
       status == AuthStatus.authenticated && profile != null;
@@ -40,6 +45,7 @@ class AuthState {
     bool clearError = false,
     bool? isBusy,
     bool? isForbidden,
+    bool? isReconnecting,
   }) {
     return AuthState(
       status: status ?? this.status,
@@ -47,6 +53,7 @@ class AuthState {
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       isBusy: isBusy ?? this.isBusy,
       isForbidden: isForbidden ?? this.isForbidden,
+      isReconnecting: isReconnecting ?? this.isReconnecting,
     );
   }
 }
