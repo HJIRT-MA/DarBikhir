@@ -123,8 +123,9 @@ Branch `feat/j6-ai-staging`, from `main`.
 - [x] Map as the first screen after signing in, with the search sheet, DarAI, offers, visits and messages.
 - [x] Place of a listing chosen on the map by its owner, required, and kept to about 100 m.
 - [x] Route to an offer or a zone, by car or on foot.
+- [x] Search of any real place (OpenStreetMap, branch `feat/map-search`), its pin, an adjustable radius, "Rechercher dans cette zone", a lighter map and a side panel on a computer.
 - [ ] **[YOU]** Try it in a browser and on a phone, after the tests of J5 and DarAI on their own branches.
-- [ ] **DECIDE** Map images for the public version: the free OpenStreetMap server only accepts light use, and the dark CARTO images now need a key. The free route server (`routing.openstreetmap.de`) has the same limit.
+- [ ] **DECIDE** Map images for the public version: the free OpenStreetMap server only accepts light use, and the dark CARTO images now need a key. The free route server (`routing.openstreetmap.de`) and the free place server (`photon.komoot.io`) have the same limit.
 
 **Security and quality**
 

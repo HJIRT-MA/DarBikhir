@@ -18,6 +18,8 @@ class ExploreColors {
 
   /// `Colors.teal.shade800`: pins of the zone, under white text.
   static const accentStrong = Color(0xFF00695C);
+  /// Pin of a place found by the search, different from the prices and from the zone.
+  static const place = Color(0xFFC2410C);
   static const alert = Color(0xFFFF7A6B);
 }
 

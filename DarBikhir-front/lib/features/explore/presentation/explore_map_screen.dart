@@ -12,6 +12,7 @@ import '../../../core/config/map_config.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/sign_in_prompt.dart';
 import '../../notifications/presentation/notification_controllers.dart';
+import '../data/place_repository.dart';
 import '../models/explore.dart';
 import '../models/travel_route.dart';
 import 'explore_actions.dart';
@@ -25,6 +26,7 @@ import 'widgets/explore_search_sheet.dart';
 import 'widgets/explore_sheet.dart';
 import 'widgets/map_buttons.dart';
 import 'widgets/pin_preview_card.dart';
+import 'widgets/place_suggestions.dart' show placeIcon;
 import 'widgets/price_marker.dart';
 import 'widgets/route_panel.dart';
 
@@ -34,12 +36,14 @@ class ExploreMapScreen extends StatefulWidget {
     super.key,
     required this.controller,
     required this.actions,
+    required this.places,
     required this.authController,
     required this.unreadController,
   });
 
   final ExploreMapController controller;
   final ExploreActions actions;
+  final PlaceRepository places;
   final AuthController authController;
   final UnreadCountController unreadController;
 
@@ -59,6 +63,10 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
   /// The sheet stays readable on a computer.
   static const _maxPanelWidth = 560.0;
 
+  /// From this width, the sheet becomes a panel on the left of the map.
+  static const _wideLayout = 900.0;
+  static const _sidePanelWidth = 400.0;
+
   /// Offer preview or route panel.
   static const _previewHeight = 246.0;
 
@@ -66,12 +74,16 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
   final _mapController = MapController();
   final _sheetController = DraggableScrollableController();
   final _sheetExtent = ValueNotifier<double>(_half);
+  final _panelScroll = ScrollController();
   late final _cameraAnimation = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 500),
   );
 
+  /// Without the side panel.
   Size _mapSize = Size.zero;
+  bool _isWide = false;
+  bool _isMenuOpen = false;
   bool _isMapReady = false;
   VoidCallback? _cameraStep;
   late CameraTarget _shownTarget = widget.controller.cameraTarget;
@@ -102,6 +114,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
     _mapController.dispose();
     _sheetController.dispose();
     _sheetExtent.dispose();
+    _panelScroll.dispose();
     super.dispose();
   }
 
@@ -134,10 +147,12 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
   void _showRoute(TravelRoute route) {
     if (!_isMapReady || _mapSize.isEmpty || route.points.isEmpty) return;
     final top = _mapSize.height * 0.14;
-    final bottom = math.min(
-      _mapSize.height * _peek + _previewHeight + 20,
-      _mapSize.height * 0.66,
-    );
+    final bottom = _isWide
+        ? 60.0
+        : math.min(
+            _mapSize.height * _peek + _previewHeight + 20,
+            _mapSize.height * 0.66,
+          );
     final fitted = CameraFit.bounds(
       bounds: LatLngBounds.fromPoints(route.points),
       padding: EdgeInsets.fromLTRB(44, top, 44, bottom),
@@ -151,11 +166,13 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
   }
 
   /// The pin stays in the part of the map that the sheet and the banner do not cover.
-  Offset get _focus =>
-      Offset(_mapSize.width / 2, _mapSize.height * (1 - _half) * 0.55);
+  Offset get _focus => Offset(_mapSize.width / 2, _freeHeight * 0.55);
+
+  /// Height of the map that nothing covers.
+  double get _freeHeight => _mapSize.height * (_isWide ? 1 : 1 - _half);
 
   double _zoomFor(CameraTarget target) {
-    final pixels = math.min(_mapSize.width, _mapSize.height * (1 - _half));
+    final pixels = math.min(_mapSize.width, _freeHeight);
     if (pixels <= 0) return 13;
     final metersPerPixel = 2.2 * target.radiusKm * 1000 / pixels;
     final zoom = math.log(
@@ -164,7 +181,11 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
               metersPerPixel,
         ) /
         math.ln2;
-    return zoom.clamp(MapConfig.minZoom, 16).toDouble();
+    // The images are only sharp at a whole zoom; the edge of the circle may be cut a little.
+    return (zoom + 0.35)
+        .floorToDouble()
+        .clamp(MapConfig.minZoom, 16)
+        .toDouble();
   }
 
   void _showTarget(CameraTarget target, {bool isAnimated = true}) =>
@@ -221,37 +242,16 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
             MapEventSource.custom:
         // Moved by the app itself, not by the member.
         return;
-      case MapEventSource.onDrag ||
-            MapEventSource.onMultiFinger ||
-            MapEventSource.flingAnimationController:
-        _stopCamera();
-        _controller.dragAnchor(event.camera.screenOffsetToLatLng(_focus));
       case _:
-        // Wheel, double touch, keyboard: a zoom keeps the zone, unless it leaves the screen.
         _stopCamera();
-        if (!_visibleArea(event.camera).contains(_controller.anchor.value)) {
-          _controller.dragAnchor(event.camera.screenOffsetToLatLng(_focus));
-        }
+        _controller.onMapMoved(_visibleArea(event.camera));
     }
-    _settle(event.camera);
-  }
-
-  void _settle(MapCamera camera) {
-    final area = _visibleArea(camera);
-    final width = const Distance()
-        .as(LengthUnit.Meter, area.northWest, area.northEast);
-    final height = const Distance()
-        .as(LengthUnit.Meter, area.northWest, area.southWest);
-    _controller.onMapSettled(
-      visibleArea: area,
-      visibleRadiusKm: math.min(width, height) / 2000,
-    );
   }
 
   LatLngBounds _visibleArea(MapCamera camera) => LatLngBounds(
         camera.screenOffsetToLatLng(Offset.zero),
         camera.screenOffsetToLatLng(
-          Offset(_mapSize.width, _mapSize.height * (1 - _half)),
+          Offset(_mapSize.width, _freeHeight),
         ),
       );
 
@@ -284,7 +284,9 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
     _moveSheet(_peek);
     // The preview must not hide the price that was touched.
     final place = _mapController.camera.latLngToScreenOffset(pin.position);
-    final bottom = _mapSize.height * (1 - _peek) - _previewHeight - 40;
+    final bottom = _isWide
+        ? _mapSize.height - 60
+        : _mapSize.height * (1 - _peek) - _previewHeight - 40;
     final isHidden = place.dx < 40 ||
         place.dx > _mapSize.width - 40 ||
         place.dy < 100 ||
@@ -293,7 +295,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
       _moveCamera(
         pin.position,
         math.max(_mapController.camera.zoom, 13),
-        Offset(_mapSize.width / 2, _mapSize.height * 0.32),
+        Offset(_mapSize.width / 2, _mapSize.height * (_isWide ? 0.5 : 0.32)),
       );
     }
   }
@@ -315,6 +317,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
         data: exploreTheme(),
         child: ExploreSearchSheet(
           controller: _controller,
+          places: widget.places,
           isSignedIn: widget.authController.state.isAuthenticated,
         ),
       ),
@@ -338,10 +341,11 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion(
-        // Light clock and icons on the dark map.
-        value: SystemUiOverlayStyle.light.copyWith(
-          statusBarColor: Colors.transparent,
-        ),
+        // The clock of the phone is above the light map, or above the dark menu.
+        value: (_isMenuOpen
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent),
         child: _buildScreen(),
       );
 
@@ -355,29 +359,53 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
             unreadController: widget.unreadController,
             onOpenDarAi: _openSearch,
           ),
+          onDrawerChanged: (isOpen) => setState(() => _isMenuOpen = isOpen),
           // A swipe from the edge moves the map.
           drawerEnableOpenDragGesture: false,
           body: LayoutBuilder(
             builder: (context, constraints) {
-              final size = constraints.biggest;
+              final isWide = constraints.maxWidth >= _wideLayout;
+              final size = Size(
+                constraints.maxWidth - (isWide ? _sidePanelWidth : 0),
+                constraints.maxHeight,
+              );
+              if (_isWide != isWide) {
+                _isWide = isWide;
+                // The panel hides nothing, and the sheet comes back at half height.
+                _sheetExtent.value = isWide ? 0 : _half;
+              }
               final hasChanged = _mapSize != size;
               _mapSize = size;
               if (hasChanged && _isMapReady) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) _showTarget(_shownTarget, isAnimated: false);
+                  if (mounted) {
+                    _showTarget(_controller.lastTarget, isAnimated: false);
+                  }
                 });
               }
-              return Stack(
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Positioned.fill(child: _buildMap()),
-                  _buildTopButtons(),
-                  _buildFloating(size),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: ConstrainedBox(
-                      constraints:
-                          const BoxConstraints(maxWidth: _maxPanelWidth),
-                      child: _buildSheet(),
+                  if (isWide)
+                    SizedBox(width: _sidePanelWidth, child: _buildSidePanel()),
+                  Expanded(
+                    // The same map before and after the window is resized.
+                    key: const ValueKey('map'),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(child: _buildMap()),
+                        _buildTopButtons(),
+                        _buildFloating(size),
+                        if (!isWide)
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: ConstrainedBox(
+                              constraints:
+                                  const BoxConstraints(maxWidth: _maxPanelWidth),
+                              child: _buildSheet(),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ],
@@ -394,7 +422,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
           initialZoom: _zoomFor(_shownTarget),
           minZoom: MapConfig.minZoom,
           maxZoom: MapConfig.maxZoom,
-          backgroundColor: ExploreColors.background,
+          backgroundColor: MapConfig.background,
           interactionOptions: const InteractionOptions(
             flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
           ),
@@ -402,11 +430,12 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
             _isMapReady = true;
             // Coming back, the map shows the zone that was left.
             _showTarget(
-              CameraTarget(_controller.anchor.value, _controller.radiusKm),
+              _controller.lastTarget,
               isAnimated: false,
             );
           },
           onMapEvent: _onMapEvent,
+          onLongPress: (_, point) => _controller.choosePoint(point),
           onTap: (_, _) {
             // A route is only closed by its button.
             if (_controller.selected != null && !_route.isActive) {
@@ -423,9 +452,9 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                 if (_route.route case final route?)
                   Polyline(
                     points: route.points,
-                    color: ExploreColors.accent,
+                    color: ExploreColors.accentStrong,
                     strokeWidth: 5,
-                    borderColor: ExploreColors.ink,
+                    borderColor: Colors.white,
                     borderStrokeWidth: 2,
                   ),
               ],
@@ -436,14 +465,15 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                 Listenable.merge([_controller, _controller.anchor, _route]),
             builder: (context, _) => CircleLayer(
               circles: [
-                if (!_controller.isSearchingVisibleArea && !_route.isActive)
+                if (!_controller.isSearchingArea && !_route.isActive)
                   CircleMarker(
                     point: _controller.anchor.value,
                     radius: _controller.radiusKm * 1000,
                     useRadiusInMeter: true,
-                    color: ExploreColors.accent.withValues(alpha: 0.06),
-                    borderColor: ExploreColors.accent.withValues(alpha: 0.4),
-                    borderStrokeWidth: 1,
+                    color: ExploreColors.accentStrong.withValues(alpha: 0.08),
+                    borderColor:
+                        ExploreColors.accentStrong.withValues(alpha: 0.6),
+                    borderStrokeWidth: 1.5,
                   ),
               ],
             ),
@@ -472,19 +502,23 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                       child: const Icon(
                         Icons.location_on,
                         size: 48,
-                        color: ExploreColors.accent,
-                        shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                        color: ExploreColors.accentStrong,
+                        shadows: [Shadow(color: Colors.black38, blurRadius: 8)],
                       ),
                     ),
-                ] else
+                ] else if (_controller.isAnchorShown)
                   Marker(
                     point: _controller.anchor.value,
                     width: AnchorPin.width,
                     height: AnchorPin.height,
                     alignment: AnchorPin.alignment,
                     child: AnchorPin(
-                      title: _controller.isMoving ? '…' : _controller.zoneName,
-                      subtitle: _controller.isMoving || !_controller.isLoaded
+                      title: _controller.chosenZone?.name ?? _controller.zoneName,
+                      placeIcon: switch (_controller.chosenZone) {
+                        final zone? when zone.isExactPlace => placeIcon(zone),
+                        _ => null,
+                      },
+                      subtitle: _controller.isLoading || !_controller.isLoaded
                           ? 'Recherche des offres'
                           : offersLabel(_controller.result.totalInZone),
                       distance: formatDistance(
@@ -528,7 +562,12 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
             disableClusteringAtZoom: 17,
             maxZoom: 16,
             // Opens a group above the sheet and the banner.
-            padding: EdgeInsets.fromLTRB(50, 80, 50, _mapSize.height * 0.63),
+            padding: EdgeInsets.fromLTRB(
+              50,
+              80,
+              50,
+              _isWide ? 80 : _mapSize.height * 0.63,
+            ),
             showPolygon: false,
             centerMarkerOnClick: false,
             markerChildBehavior: false,
@@ -557,6 +596,9 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                 unreadController: widget.unreadController,
                 onPressed: () => _scaffoldKey.currentState?.openDrawer(),
               ),
+              Expanded(
+                child: Align(heightFactor: 1, child: _buildAreaButton()),
+              ),
               MapCircleButton(
                 icon: Icons.view_list_rounded,
                 tooltip: 'Voir en liste',
@@ -566,6 +608,86 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
           ),
         ),
       );
+
+  /// The member decides when the offers change: moving the map only looks around.
+  Widget _buildAreaButton() => ListenableBuilder(
+        listenable: Listenable.merge([_controller, _route]),
+        builder: (context, _) {
+          final isSearching =
+              _controller.isSearchingArea && _controller.isLoading;
+          if (_route.isActive ||
+              !(_controller.canSearchShownArea || isSearching)) {
+            return const SizedBox(height: 48);
+          }
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: FilledButton.icon(
+                onPressed: isSearching ? null : _controller.searchShownArea,
+                style: FilledButton.styleFrom(
+                  shape: const StadiumBorder(),
+                  elevation: 4,
+                  disabledBackgroundColor: ExploreColors.surface,
+                  disabledForegroundColor: ExploreColors.text,
+                ),
+                icon: const Icon(Icons.search_rounded, size: 20),
+                label: Text(
+                  isSearching ? 'Recherche…' : 'Rechercher dans cette zone',
+                ),
+              ),
+            ),
+          );
+        },
+      );
+
+  Widget _buildSidePanel() => ColoredBox(
+        color: ExploreColors.background,
+        child: SafeArea(
+          right: false,
+          child: Column(
+            children: [
+              ListenableBuilder(
+                listenable: Listenable.merge([_controller, _route]),
+                builder: (context, _) =>
+                    _buildDetails() ?? const SizedBox.shrink(),
+              ),
+              Expanded(
+                child: ExploreSheet(
+                  controller: _controller,
+                  scrollController: _panelScroll,
+                  actions: widget.actions,
+                  onSearch: _openSearch,
+                  onHandleTap: null,
+                  onSelect: _select,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  /// The route or the chosen offer: above the sheet of a phone, at the top of the panel of a computer.
+  Widget? _buildDetails() {
+    final selected = _controller.selected;
+    if (_route.isActive) {
+      return Padding(
+        padding: const EdgeInsets.all(10),
+        child: RoutePanel(controller: _route, onClose: _route.close),
+      );
+    }
+    if (selected == null) return null;
+    return Padding(
+      padding: const EdgeInsets.all(10),
+      child: PinPreviewCard(
+        key: ValueKey('preview-${selected.id}'),
+        pin: selected,
+        actions: widget.actions,
+        onRoute: () => _controller.showRouteToOffer(selected),
+        onClose: _closePreview,
+      ),
+    );
+  }
 
   /// Position button, credits, then the banner or the preview, following the edge of the sheet.
   Widget _buildFloating(Size size) => ListenableBuilder(
@@ -581,7 +703,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
             left: 0,
             right: 0,
             bottom: math.min(extent, _floatingLimit) * size.height -
-                (hasBanner ? DarAiBanner.overlap : 0),
+                (hasBanner && !_isWide ? DarAiBanner.overlap : 0),
             child: IgnorePointer(
               ignoring: !isVisible,
               child: AnimatedOpacity(
@@ -628,32 +750,13 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                     ConstrainedBox(
                       constraints:
                           const BoxConstraints(maxWidth: _maxPanelWidth),
-                      child: _route.isActive
-                          ? Padding(
-                              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                              child: RoutePanel(
-                                controller: _route,
-                                onClose: _route.close,
-                              ),
-                            )
-                          : selected != null
-                              ? Padding(
-                                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                                  child: PinPreviewCard(
-                                    key: ValueKey('preview-${selected.id}'),
-                                    pin: selected,
-                                    actions: widget.actions,
-                                    onRoute: () =>
-                                        _controller.showRouteToOffer(selected),
-                                    onClose: _closePreview,
-                                  ),
+                      child: (_isWide ? null : _buildDetails()) ??
+                          (hasBanner
+                              ? DarAiBanner(
+                                  onOpen: _openSearch,
+                                  onDismiss: _controller.dismissBanner,
                                 )
-                              : hasBanner
-                                  ? DarAiBanner(
-                                      onOpen: _openSearch,
-                                      onDismiss: _controller.dismissBanner,
-                                    )
-                                  : const SizedBox.shrink(),
+                              : const SizedBox.shrink()),
                     ),
                   ],
                 ),
@@ -696,7 +799,7 @@ class _UserDot extends StatelessWidget {
         label: 'Votre position',
         child: Container(
           decoration: BoxDecoration(
-            color: ExploreColors.accent,
+            color: ExploreColors.accentStrong,
             shape: BoxShape.circle,
             border: Border.all(color: Colors.white, width: 3),
             boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 6)],

@@ -7,8 +7,9 @@ import '../data/explore_sources.dart';
 import '../data/location_source.dart';
 import '../models/explore.dart';
 import 'explore_theme.dart';
-import 'widgets/explore_sheet.dart' show ZoneTile;
+import 'place_search_controller.dart';
 import 'widgets/map_buttons.dart';
+import 'widgets/place_suggestions.dart';
 
 /// Lets an owner choose a place. Returns null when they go back without choosing.
 typedef PlacePicker = Future<ChosenPlace?> Function(
@@ -51,6 +52,11 @@ class _PlacePickerScreenState extends State<PlacePickerScreen> {
   ZoneDirectory _directory = const ZoneDirectory(casablancaZones);
   late final ValueNotifier<LatLng> _center;
   late double _initialZoom;
+  late final _places = PlaceSearchController(
+    repository: widget.sources.places,
+    directory: () => _directory,
+    near: () => _center.value,
+  );
 
   /// The place shown at first is only a suggestion: the owner must choose.
   late bool _hasChosen = widget.current != null;
@@ -70,6 +76,7 @@ class _PlacePickerScreenState extends State<PlacePickerScreen> {
   @override
   void dispose() {
     _mapController.dispose();
+    _places.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     _center.dispose();
@@ -85,7 +92,11 @@ class _PlacePickerScreenState extends State<PlacePickerScreen> {
   }
 
   static double _zoomFor(ExploreZone zone) =>
-      zone.kind == ZoneKind.city ? 13 : 15;
+      zone.type == PlaceType.city
+          ? 13
+          : zone.type == PlaceType.district
+              ? 15
+              : _streetZoom;
 
   Future<void> _loadPlaces() async {
     try {
@@ -117,6 +128,7 @@ class _PlacePickerScreenState extends State<PlacePickerScreen> {
 
   void _chooseZone(ExploreZone zone) {
     _searchController.clear();
+    _places.change('');
     _searchFocus.unfocus();
     _choose(zone.center, _zoomFor(zone));
   }
@@ -163,12 +175,13 @@ class _PlacePickerScreenState extends State<PlacePickerScreen> {
                       controller: _searchController,
                       focusNode: _searchFocus,
                       textInputAction: TextInputAction.search,
-                      onSubmitted: (text) {
-                        final zone = _directory.matching(text).firstOrNull;
+                      onChanged: _places.change,
+                      onSubmitted: (_) {
+                        final zone = _places.suggestions.firstOrNull;
                         if (zone != null) _chooseZone(zone);
                       },
                       decoration: const InputDecoration(
-                        hintText: 'Chercher un quartier ou une ville',
+                        hintText: 'Chercher un quartier, une rue, une école…',
                         prefixIcon: Icon(Icons.search_rounded),
                       ),
                     ),
@@ -200,7 +213,7 @@ class _PlacePickerScreenState extends State<PlacePickerScreen> {
               initialZoom: _initialZoom,
               minZoom: MapConfig.minZoom,
               maxZoom: MapConfig.maxZoom,
-              backgroundColor: ExploreColors.background,
+              backgroundColor: MapConfig.background,
               interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
               ),
@@ -223,8 +236,8 @@ class _PlacePickerScreenState extends State<PlacePickerScreen> {
                 child: const Icon(
                   Icons.location_on,
                   size: _pinSize,
-                  color: ExploreColors.accent,
-                  shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                  color: ExploreColors.accentStrong,
+                  shadows: [Shadow(color: Colors.black38, blurRadius: 8)],
                 ),
               ),
             ),
@@ -243,23 +256,12 @@ class _PlacePickerScreenState extends State<PlacePickerScreen> {
         ],
       );
 
-  Widget _buildSuggestions() {
-    final zones = _directory.matching(_searchController.text);
-    return Material(
-      color: ExploreColors.background,
-      child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        children: [
-          if (zones.isEmpty)
-            const ListTile(
-              title: Text('Lieu inconnu : déplacez la carte jusqu’au logement.'),
-            ),
-          for (final zone in zones)
-            ZoneTile(zone: zone, onTap: () => _chooseZone(zone)),
-        ],
-      ),
-    );
-  }
+  Widget _buildSuggestions() => Material(
+        color: ExploreColors.background,
+        child: SingleChildScrollView(
+          child: PlaceSuggestions(controller: _places, onChoose: _chooseZone),
+        ),
+      );
 
   Widget _buildConfirmation() => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),

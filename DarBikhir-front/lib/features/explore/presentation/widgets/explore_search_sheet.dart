@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../listings/models/listing_filter.dart';
+import '../../data/place_repository.dart';
 import '../../models/explore.dart';
 import '../explore_map_controller.dart';
 import '../explore_theme.dart';
-import 'explore_sheet.dart' show ZoneTile;
+import '../place_search_controller.dart';
+import 'place_suggestions.dart';
 
 enum ExploreSearchOutcome { done, signInNeeded }
 
@@ -14,12 +16,14 @@ class ExploreSearchSheet extends StatefulWidget {
   const ExploreSearchSheet({
     super.key,
     required this.controller,
+    required this.places,
     required this.isSignedIn,
   });
 
   final ExploreMapController controller;
+  final PlaceRepository places;
 
-  /// DarAI is for members.
+  /// DarAI and the search of every place are for members.
   final bool isSignedIn;
 
   @override
@@ -27,7 +31,7 @@ class ExploreSearchSheet extends StatefulWidget {
 }
 
 class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
-  static const _radiusChoices = [1.0, 2.0, 3.0, 5.0, 10.0, 20.0, 50.0];
+  static const _radiusChoices = ExploreMapController.radiusChoices;
   static const _examples = [
     'studio Maârif 4000 DH',
     'chi appartement f Lissasfa b 3500 dh',
@@ -35,6 +39,12 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
   ];
 
   final _textController = TextEditingController();
+  late final _places = PlaceSearchController(
+    repository: widget.places,
+    directory: () => widget.controller.directory,
+    near: () => widget.controller.shownCenter,
+    isSignedIn: widget.isSignedIn,
+  );
   late final _minController =
       TextEditingController(text: _amount(widget.controller.filter.minPrice));
   late final _maxController =
@@ -42,6 +52,7 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
   late int _radiusIndex = _closestRadius(widget.controller.radiusKm);
   String? _error;
   bool _isBusy = false;
+  bool _isThinking = false;
 
   static String _amount(int? value) => value == null ? '' : '$value';
 
@@ -62,6 +73,7 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
 
   @override
   void dispose() {
+    _places.dispose();
     _textController.dispose();
     _minController.dispose();
     _maxController.dispose();
@@ -81,17 +93,17 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
   }
 
   /// A known place is a place; anything else is a sentence for DarAI.
-  void _submit() {
-    final typed = ZoneDirectory.normalize(_text);
-    if (typed.isEmpty) {
+  Future<void> _submit() async {
+    if (_isBusy || !_isBudgetValid()) return;
+    if (_text.isEmpty) {
       _show(null);
       return;
     }
-    final zone = widget.controller.directory
-        .matching(_text)
-        .where((zone) => zone.names.contains(typed))
-        .firstOrNull;
-    zone == null ? _askDarAi(_text) : _show(zone);
+    setState(() => _isBusy = true);
+    final zone = await _places.exactMatch();
+    if (!mounted) return;
+    setState(() => _isBusy = false);
+    zone == null ? await _askDarAi(_text) : _show(zone);
   }
 
   void _show(ExploreZone? zone) {
@@ -123,6 +135,7 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
     _textController.text = sentence;
     setState(() {
       _isBusy = true;
+      _isThinking = true;
       _error = null;
     });
     final error = await widget.controller.askDarAi(
@@ -136,6 +149,7 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
     } else {
       setState(() {
         _isBusy = false;
+        _isThinking = false;
         _error = error;
       });
     }
@@ -143,74 +157,99 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final error = _error;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              const Expanded(
+          Flexible(child: _buildForm()),
+          // Always visible, above the keyboard and the suggestions.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _isBusy ? null : _submit,
                 child: Text(
-                  'Où et pour combien ?',
-                  style: TextStyle(
-                    color: ExploreColors.text,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  _isThinking
+                      ? 'DarAI réfléchit…'
+                      : _isBusy
+                          ? 'Recherche du lieu…'
+                          : 'Voir les offres',
                 ),
               ),
-              IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                tooltip: 'Fermer la recherche',
-                icon: const Icon(Icons.close_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _textController,
-            autofocus: true,
-            enabled: !_isBusy,
-            maxLength: 300,
-            textInputAction: TextInputAction.search,
-            onChanged: (_) => setState(() => _error = null),
-            onSubmitted: (_) => _submit(),
-            decoration: const InputDecoration(
-              hintText: 'Quartier, ville, ou une phrase',
-              helperText: 'Français, darija ou anglais',
-              counterText: '',
-              prefixIcon: Icon(Icons.search_rounded),
             ),
           ),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                error,
-                style: const TextStyle(color: ExploreColors.alert),
-              ),
-            ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _buildAmount(_minController, 'Budget min')),
-              const SizedBox(width: 10),
-              Expanded(child: _buildAmount(_maxController, 'Budget max')),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _buildRadius(),
-          FilledButton(
-            onPressed: _isBusy ? null : _submit,
-            child: Text(_isBusy ? 'DarAI réfléchit…' : 'Voir les offres'),
-          ),
-          const SizedBox(height: 8),
-          ..._buildSuggestions(),
         ],
       ),
+    );
+  }
+
+  Widget _buildForm() {
+    final error = _error;
+    return ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Où et pour combien ?',
+                style: TextStyle(
+                  color: ExploreColors.text,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: () => Navigator.of(context).pop(),
+              tooltip: 'Fermer la recherche',
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _textController,
+          autofocus: true,
+          enabled: !_isBusy,
+          maxLength: 300,
+          textInputAction: TextInputAction.search,
+          onChanged: (text) {
+            setState(() => _error = null);
+            _places.change(text);
+          },
+          onSubmitted: (_) => _submit(),
+          decoration: const InputDecoration(
+            hintText: 'Quartier, école, adresse, ou une phrase',
+            helperText: 'Français, darija ou anglais',
+            counterText: '',
+            prefixIcon: Icon(Icons.search_rounded),
+          ),
+        ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              error,
+              style: const TextStyle(color: ExploreColors.alert),
+            ),
+          ),
+        if (_text.isNotEmpty) ..._buildAnswers(),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: _buildAmount(_minController, 'Budget min')),
+            const SizedBox(width: 10),
+            Expanded(child: _buildAmount(_maxController, 'Budget max')),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _buildRadius(),
+        if (_text.isEmpty) ..._buildIdeas(),
+      ],
     );
   }
 
@@ -253,9 +292,23 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
     );
   }
 
-  List<Widget> _buildSuggestions() {
-    if (_text.isEmpty) {
-      return [
+  /// What the typed text may be: a place, or a sentence.
+  List<Widget> _buildAnswers() => [
+        PlaceSuggestions(controller: _places, onChoose: _show),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+          enabled: !_isBusy,
+          leading: const Icon(
+            Icons.auto_awesome_rounded,
+            color: ExploreColors.accent,
+          ),
+          title: const Text('Demander à DarAI'),
+          subtitle: Text('« $_text »', maxLines: 2),
+          onTap: () => _askDarAi(_text),
+        ),
+      ];
+
+  List<Widget> _buildIdeas() => [
         const _SuggestionTitle('Ou décrivez votre logement à DarAI'),
         for (final example in _examples)
           ListTile(
@@ -269,30 +322,13 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
             title: Text(example, style: const TextStyle(fontSize: 15)),
             onTap: () => _askDarAi(example),
           ),
-        const _SuggestionTitle('Quartiers'),
+        const _SuggestionTitle('Lieux récents et proposés'),
         for (final zone in {
           ...widget.controller.recentZones,
           ...widget.controller.suggestedZones,
         }.take(6))
           ZoneTile(zone: zone, onTap: () => _show(zone)),
       ];
-    }
-    return [
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        enabled: !_isBusy,
-        leading: const Icon(
-          Icons.auto_awesome_rounded,
-          color: ExploreColors.accent,
-        ),
-        title: const Text('Demander à DarAI'),
-        subtitle: Text('« $_text »', maxLines: 2),
-        onTap: () => _askDarAi(_text),
-      ),
-      for (final zone in widget.controller.directory.matching(_text))
-        ZoneTile(zone: zone, onTap: () => _show(zone)),
-    ];
-  }
 }
 
 class _SuggestionTitle extends StatelessWidget {

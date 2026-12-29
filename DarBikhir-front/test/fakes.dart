@@ -19,6 +19,7 @@ import 'package:darbikhir_front/features/deal/models/deal.dart';
 import 'package:darbikhir_front/features/explore/data/explore_repository.dart';
 import 'package:darbikhir_front/features/explore/data/explore_sources.dart';
 import 'package:darbikhir_front/features/explore/data/location_source.dart';
+import 'package:darbikhir_front/features/explore/data/place_repository.dart';
 import 'package:darbikhir_front/features/explore/data/recent_places.dart';
 import 'package:darbikhir_front/features/explore/data/route_source.dart';
 import 'package:darbikhir_front/features/explore/models/explore.dart';
@@ -1315,15 +1316,40 @@ class FakeRouteSource implements RouteSource {
   }
 }
 
+class FakePlaceRepository implements PlaceRepository {
+  FakePlaceRepository([this.result = const PlaceSearchResult()]);
+
+  PlaceSearchResult result;
+  AppException? error;
+
+  /// Replaces the answer, for example to answer late.
+  Future<PlaceSearchResult> Function(String text)? answer;
+  final List<({String text, LatLng near, CancelToken? token})> requests = [];
+
+  @override
+  Future<PlaceSearchResult> search(
+    String text, {
+    required LatLng near,
+    CancelToken? cancelToken,
+  }) async {
+    requests.add((text: text, near: near, token: cancelToken));
+    final error = this.error;
+    if (error != null) throw error;
+    return answer?.call(text) ?? result;
+  }
+}
+
 ExploreSources fakeExploreSources({
   FakeExploreRepository? repository,
   LocationSource? location,
   FakeRecentPlaces? recentPlaces,
   RouteSource? routes,
+  PlaceRepository? places,
 }) =>
     ExploreSources(
       repository: repository ?? FakeExploreRepository(),
       location: location ?? FakeLocationSource(),
+      places: places ?? FakePlaceRepository(),
       recentPlaces: recentPlaces ?? FakeRecentPlaces(),
       routes: routes ?? FakeRouteSource(),
     );

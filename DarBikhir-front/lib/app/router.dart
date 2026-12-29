@@ -206,6 +206,7 @@ GoRouter createAppRouter({
         path: AppRoutes.explore,
         builder: (context, state) => ExploreMapScreen(
           controller: exploreMapController,
+          places: exploreSources.places,
           actions: ExploreActions(
             authController: authController,
             listingRepository: listingRepository,

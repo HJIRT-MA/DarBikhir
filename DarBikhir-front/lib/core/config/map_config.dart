@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 /// Where the map images come from. Any server of standard 256 px tiles works, including one of our own:
-/// `--dart-define=MAP_TILE_URL=https://tiles.example.org/dark/{z}/{x}/{y}.png --dart-define=MAP_TILE_DARKEN=false`
+/// `--dart-define=MAP_TILE_URL=https://tiles.example.org/{z}/{x}/{y}.png --dart-define=MAP_TILE_SOFTEN=false`
 class MapConfig {
   MapConfig._();
 
@@ -11,9 +11,9 @@ class MapConfig {
     defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   );
 
-  /// Turns light images into dark ones. To disable for a server that is already dark.
-  static const isDarkened =
-      bool.fromEnvironment('MAP_TILE_DARKEN', defaultValue: true);
+  /// Calms the colors of the standard OpenStreetMap images. To disable for a server with its own clean style.
+  static const isSoftened =
+      bool.fromEnvironment('MAP_TILE_SOFTEN', defaultValue: true);
 
   /// Must stay visible on the map: it is a condition of the providers.
   static const attribution = String.fromEnvironment(
@@ -24,14 +24,17 @@ class MapConfig {
   static const minZoom = 5.0;
   static const maxZoom = 18.0;
 
-  /// Inverts the brightness and removes the colors, so that only the prices stand out.
-  /// White becomes a dark green grey, and black a light grey.
-  static const _darken = ColorFilter.matrix([
-    -0.151, -0.508, -0.051, 0, 200, //
-    -0.151, -0.508, -0.051, 0, 206, //
-    -0.151, -0.508, -0.051, 0, 204, //
+  /// Fewer colors and more contrast: the streets stay white, their names get darker,
+  /// and the prices stand out.
+  static const _soften = ColorFilter.matrix([
+    0.709, 0.492, 0.050, 0, -64, //
+    0.146, 1.054, 0.050, 0, -64, //
+    0.146, 0.492, 0.612, 0, -64, //
     0, 0, 0, 1, 0,
   ]);
+
+  /// Shown while the images load.
+  static const background = Color(0xFFEBE9E5);
 
   static Widget tileLayer(BuildContext context) {
     final layer = TileLayer(
@@ -42,8 +45,8 @@ class MapConfig {
       // Without network, the pins stay usable on the plain background.
       tileProvider: NetworkTileProvider(silenceExceptions: true),
     );
-    return isDarkened
-        ? ColorFiltered(colorFilter: _darken, child: layer)
+    return isSoftened
+        ? ColorFiltered(colorFilter: _soften, child: layer)
         : layer;
   }
 }

@@ -59,6 +59,7 @@ DarBikhir/
         │   │   ├── listing/                # Listings: search, owner space, photos, favorites
         │   │   ├── moderation/             # Reports and decisions of the administrators
         │   │   ├── notification/           # Notifications shown in the app
+        │   │   ├── place/                  # Search of real places (Photon, OpenStreetMap)
         │   │   ├── pro/                    # Professional profile and public page of a semsar
         │   │   ├── user/                   # User entity, repository, service, UserController, AdminUserController
         │   │   └── verification/           # Semsar applications, private documents and decisions
@@ -120,6 +121,8 @@ Key variables (all configurable via environment variables; never commit `.env`):
 | `AI_LLM_API_KEY` | empty | API key for LLM provider (set in `.env` only, never committed) |
 | `AI_LLM_MODEL` | empty | Model identifier when `AI_PROVIDER=llm` |
 | `AI_TIMEOUT` | `4s` | Timeout before DarAI falls back to the deterministic rule-based parser |
+| `PLACE_SEARCH_URL` | `https://photon.komoot.io/api/` | Photon server (OpenStreetMap, no key) for the search of places; the public one is for light use only |
+| `PLACE_SEARCH_TIMEOUT` | `5s` | After it, only the known cities and districts are suggested |
 | `DOCUMENT_RETENTION` | `30d` | How long the documents of a semsar are kept after the decision |
 
 ---
@@ -245,6 +248,7 @@ Click **Authorize** in Swagger UI and paste `Bearer <ACCESS_TOKEN>` (or just `<A
 | `GET` | `/api/v1/listings` | Public | Search: `q`, `city`, `minPrice`, `maxPrice`, `propertyType`, `rentalType`, `minBedrooms`, `furnished`, `availableOn`, `features`, `sort`, `page`, `size` |
 | `GET` | `/api/v1/listings/explore` | Public | Map: offers in a circle (`lat`, `lng`, `radiusKm`) or a rectangle (`minLat`, `maxLat`, `minLng`, `maxLng`), then the closest ones around; same criteria as the search |
 | `GET` | `/api/v1/listings/explore/zones` | Public | Known cities, districts and landmarks, with their offers |
+| `GET` | `/api/v1/places/search` | `ACTIVE` user | Real places of Morocco by name or address (`q`, and `lat`, `lng` to prefer the close ones), with the words found nowhere (`ignoredWords`); 300 per hour |
 | `GET` | `/api/v1/listings/{id}` | Public if published, otherwise its owner | Details; the exact `address` and the chosen place (`latitude`, `longitude`) are only returned to the owner |
 | `GET` | `/api/v1/listings/{id}/images/{imageId}` | Same as the listing | Photo (JPEG) |
 | `GET` | `/api/v1/listings/mine` | `OWNER` or `SEMSAR` | Own listings, whatever their status |
@@ -403,7 +407,7 @@ The app opens on a map of the offers. It needs no key.
 | `--dart-define` | Default | Description |
 |---|---|---|
 | `MAP_TILE_URL` | `tile.openstreetmap.org` | Address of the map images, with `{z}`, `{x}`, `{y}` and optionally `{s}` and `{r}` |
-| `MAP_TILE_DARKEN` | `true` | Darkens light images; set it to `false` for a server that is already dark |
+| `MAP_TILE_SOFTEN` | `true` | Calms the colors of the standard images; set it to `false` for a server with its own clean style |
 | `MAP_ATTRIBUTION` | `© Contributeurs OpenStreetMap` | Credits, always visible on the map |
 | `ROUTE_URL` | `routing.openstreetmap.de` | Address of an OSRM route server, where `{mode}` becomes `car` or `foot` |
 | `ROUTE_ATTRIBUTION` | `OSRM · FOSSGIS` | Credits, shown with each route |

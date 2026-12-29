@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:latlong2/latlong.dart';
 
 import '../../listings/models/listing.dart';
@@ -171,7 +173,34 @@ class ExploreResult {
       );
 }
 
-enum ZoneKind { city, district, landmark }
+/// The first three are known by the app; a [place] was found by the search.
+enum ZoneKind { city, district, landmark, place }
+
+/// Same values as `PlaceKind` on the server.
+enum PlaceType {
+  city('CITY', 'Ville'),
+  district('DISTRICT', 'Quartier'),
+  street('STREET', 'Rue'),
+  address('ADDRESS', 'Adresse'),
+  school('SCHOOL', 'Enseignement'),
+  library('LIBRARY', 'Bibliothèque'),
+  health('HEALTH', 'Santé'),
+  publicOffice('PUBLIC_OFFICE', 'Administration'),
+  shop('SHOP', 'Commerce'),
+  station('STATION', 'Transport'),
+  worship('WORSHIP', 'Lieu de culte'),
+  food('FOOD', 'Restaurant'),
+  landmark('LANDMARK', 'Lieu connu'),
+  other('OTHER', 'Lieu');
+
+  const PlaceType(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static PlaceType fromCode(Object? code) =>
+      values.firstWhere((type) => type.code == code, orElse: () => other);
+}
 
 /// A place where the map can go.
 class ExploreZone {
@@ -181,10 +210,16 @@ class ExploreZone {
     required this.city,
     required this.kind,
     required this.center,
+    PlaceType? type,
     this.names = const [],
     this.listings,
     this.minMonthlyPrice,
-  });
+  }) : type = type ??
+            (kind == ZoneKind.city
+                ? PlaceType.city
+                : kind == ZoneKind.district
+                    ? PlaceType.district
+                    : PlaceType.landmark);
 
   factory ExploreZone.fromJson(Map<String, dynamic> json) => ExploreZone(
         key: json['key'] as String,
@@ -206,10 +241,50 @@ class ExploreZone {
         minMonthlyPrice: (json['minMonthlyPrice'] as num?)?.toDouble(),
       );
 
+  /// A place found by the search. Its key holds the place itself: no list knows it.
+  factory ExploreZone.fromPlaceJson(Map<String, dynamic> json) {
+    final name = json['name'] as String;
+    final address = json['address'] as String? ?? '';
+    final center = LatLng(
+      (json['lat'] as num).toDouble(),
+      (json['lng'] as num).toDouble(),
+    );
+    final type = PlaceType.fromCode(json['kind']);
+    return ExploreZone(
+      key: json['zoneKey'] as String? ??
+          jsonEncode({
+            'name': name,
+            'address': address,
+            'kind': type.code,
+            'lat': center.latitude,
+            'lng': center.longitude,
+          }),
+      name: name,
+      city: address,
+      kind: ZoneKind.place,
+      type: type,
+      center: center,
+      names: [ZoneDirectory.normalize(name)],
+    );
+  }
+
+  /// The place kept in a key by [ExploreZone.fromPlaceJson], or null for any other key.
+  static ExploreZone? fromKey(String key) {
+    if (!key.startsWith('{')) return null;
+    try {
+      return ExploreZone.fromPlaceJson(jsonDecode(key) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
   final String key;
   final String name;
+
+  /// The whole address for a [ZoneKind.place].
   final String city;
   final ZoneKind kind;
+  final PlaceType type;
   final LatLng center;
 
   /// Every name of the place, in lower case and without accents.
@@ -220,13 +295,18 @@ class ExploreZone {
   final double? minMonthlyPrice;
 
   /// A whole city needs a wider circle than a district.
-  double? get suggestedRadiusKm => kind == ZoneKind.city ? 10 : null;
+  double? get suggestedRadiusKm => type == PlaceType.city ? 10 : null;
+
+  /// Found by the search or a landmark: its pin is different from the middle of a known district.
+  bool get isExactPlace =>
+      kind == ZoneKind.place || kind == ZoneKind.landmark;
 
   String get subtitle {
     final count = listings;
     final price = minMonthlyPrice;
     return [
-      if (kind != ZoneKind.city) city,
+      if (kind == ZoneKind.place) type.label,
+      if (kind != ZoneKind.city && city.isNotEmpty) city,
       if (count != null && count > 0) count == 1 ? '1 offre' : '$count offres',
       if (price != null) 'dès ${formatPrice(price)}',
       if (kind == ZoneKind.city && (count ?? 0) == 0) 'Toute la ville',
@@ -288,7 +368,7 @@ const casablancaZones = [
 
 const casablancaCenter = LatLng(33.5731, -7.5898);
 
-/// Finds places by name, on the phone: no geocoding service, no key and nothing sent.
+/// Finds the known places by name, on the phone: nothing is sent.
 class ZoneDirectory {
   const ZoneDirectory(this.zones);
 
@@ -437,6 +517,30 @@ class ZoneDirectory {
 
   ExploreZone? byKey(String key) =>
       zones.where((zone) => zone.key == key).firstOrNull;
+}
+
+class PlaceSearchResult {
+  const PlaceSearchResult({
+    this.places = const [],
+    this.ignoredWords = const [],
+    this.isComplete = true,
+  });
+
+  factory PlaceSearchResult.fromJson(Map<String, dynamic> json) =>
+      PlaceSearchResult(
+        places: (json['places'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(ExploreZone.fromPlaceJson)
+            .toList(growable: false),
+        ignoredWords: (json['ignoredWords'] as List? ?? const [])
+            .whereType<String>()
+            .toList(growable: false),
+        isComplete: json['isComplete'] != false,
+      );
+
+  final List<ExploreZone> places;
+  final List<String> ignoredWords;
+  final bool isComplete;
 }
 
 /// A place chosen on the map, with the known place around it.

@@ -23,6 +23,8 @@ import 'package:darbikhir_front/features/explore/models/explore.dart';
 import 'package:darbikhir_front/features/explore/models/travel_route.dart';
 import 'package:darbikhir_front/features/explore/presentation/explore_map_controller.dart';
 import 'package:darbikhir_front/features/explore/presentation/explore_theme.dart';
+import 'package:darbikhir_front/features/explore/presentation/widgets/anchor_pin.dart';
+import 'package:darbikhir_front/features/explore/presentation/widgets/explore_sheet.dart';
 import 'package:darbikhir_front/features/explore/presentation/widgets/pin_preview_card.dart';
 import 'package:darbikhir_front/features/explore/presentation/widgets/price_marker.dart';
 import 'package:darbikhir_front/features/explore/presentation/widgets/route_panel.dart';
@@ -62,6 +64,14 @@ const _agdalFes = ExploreZone(
 );
 const _zones = [...casablancaZones, _rabatZone, _agdalRabat, _agdalFes];
 
+final _school = ExploreZone.fromPlaceJson(const {
+  'name': 'École Hassania',
+  'kind': 'SCHOOL',
+  'address': 'Hay Hassani, Casablanca',
+  'lat': 33.5486,
+  'lng': -7.6503,
+});
+
 final _visibleArea =
     LatLngBounds(const LatLng(33.4, -7.8), const LatLng(33.8, -7.4));
 
@@ -91,7 +101,6 @@ class _Controllers {
         recentPlaces: this.recent,
       ),
       aiRepository: this.ai,
-      debounce: const Duration(milliseconds: 20),
     );
     addTearDown(map.dispose);
   }
@@ -112,6 +121,7 @@ class _App {
     FakeNotificationRepository? notifications,
     FakeLocationSource? location,
     FakeRouteSource? routes,
+    FakePlaceRepository? places,
   })  : explore = explore ??
             FakeExploreRepository(primary: [testPin()], zones: _zones),
         deals = deals ?? FakeDealRepository(isStarted: false),
@@ -119,9 +129,11 @@ class _App {
         ai = ai ?? FakeAiRepository(),
         notifications = notifications ?? FakeNotificationRepository(),
         location = location ?? FakeLocationSource(),
-        routes = routes ?? FakeRouteSource();
+        routes = routes ?? FakeRouteSource(),
+        places = places ?? FakePlaceRepository();
 
   final FakeRouteSource routes;
+  final FakePlaceRepository places;
   final FakeExploreRepository explore;
   final FakeDealRepository deals;
   final FakeListingRepository listings;
@@ -156,6 +168,7 @@ class _App {
           location: location,
           recentPlaces: recent,
           routes: routes,
+          places: places,
         ),
       ),
     );
@@ -329,6 +342,7 @@ void main() {
         (ExploreColors.ink, ExploreColors.alert),
         (ExploreColors.alert, ExploreColors.surface),
         (Colors.white, ExploreColors.accentStrong),
+        (Colors.white, ExploreColors.place),
         (Colors.white, ExploreColors.ink),
       ]) {
         expect(_contrast(text, background), greaterThanOrEqualTo(4.5));
@@ -446,38 +460,80 @@ void main() {
       expect(map.userPosition, _rabat);
     });
 
-    test('one search after several moves, with the last position', () async {
+    test('moving the map searches only when it is asked', () async {
       final app = _Controllers();
       await app.map.start();
       app.repository.requests.clear();
-      for (var i = 1; i <= 5; i++) {
-        app.map
-          ..dragAnchor(LatLng(33.5 + i / 100, -7.6))
-          ..onMapSettled(visibleArea: _visibleArea, visibleRadiusKm: 3);
-      }
-      expect(app.map.isMoving, isTrue);
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      expect(app.repository.requests.single.anchor.latitude, 33.55);
-      expect(app.map.isMoving, isFalse);
+      expect(app.map.canSearchShownArea, isFalse);
+      await app.map.searchShownArea();
+
+      app.map
+        ..onMapMoved(LatLngBounds(_rabat, const LatLng(34.1, -6.7)))
+        ..onMapMoved(_visibleArea);
+      expect(app.map.canSearchShownArea, isTrue);
+      expect(app.map.anchor.value, casablancaCenter);
+      expect(app.repository.requests, isEmpty);
+
+      await app.map.searchShownArea();
+      expect(app.repository.requests.single.visibleArea, _visibleArea);
+      expect(app.repository.requests.single.anchor, _visibleArea.center);
+      expect(app.map.zoneName, 'Zone affichée');
+      expect(app.map.isAnchorShown, isFalse);
+      expect(app.map.canSearchShownArea, isFalse);
+      expect(app.map.lastTarget.center, _visibleArea.center);
     });
 
-    test('zooming out searches the visible area, zooming in the circle',
+    test('a chosen place keeps its pin while its surroundings are searched',
         () async {
       final app = _Controllers();
+      await app.map.chooseZone(_school);
+      app.map.onMapMoved(_visibleArea);
+      await app.map.searchShownArea();
+      expect(app.map.anchor.value, _school.center);
+      expect(app.map.chosenZone, _school);
+      expect(app.map.isAnchorShown, isTrue);
+      expect(app.map.canShowRouteToZone, isTrue);
+
+      app.map.onMapMoved(LatLngBounds(_rabat, const LatLng(34.1, -6.7)));
+      await app.map.searchShownArea();
+      expect(app.map.chosenZone, isNull);
+      expect(app.map.canShowRouteToZone, isFalse);
+    });
+
+    test('the radius changes around the same place', () async {
+      final app = _Controllers();
+      await app.map.chooseZone(_school);
+      await app.map.changeRadius(app.map.smallerRadiusKm!);
+      expect(app.repository.requests.last.radiusKm, 2);
+      expect(app.repository.requests.last.anchor, _school.center);
+      expect(app.map.chosenZone, _school);
+      await app.map.changeRadius(50);
+      expect(app.map.largerRadiusKm, isNull);
+      await app.map.changeRadius(0.5);
+      expect(app.map.smallerRadiusKm, isNull);
+    });
+
+    test('a long press puts the pin anywhere, to about 100 m', () async {
+      final app = _Controllers();
+      await app.map.choosePoint(const LatLng(33.583612, -7.636749));
+      expect(app.repository.requests.last.anchor, const LatLng(33.584, -7.637));
+      expect(app.map.canShowRouteToZone, isTrue);
+      await app.map.changeRadius(5);
+      expect(app.map.canShowRouteToZone, isTrue);
+    });
+
+    test('a found place is kept in the recent places', () async {
+      final app = _Controllers();
       await app.map.start();
-      app.map.onMapSettled(visibleArea: _visibleArea, visibleRadiusKm: 15);
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      expect(app.repository.requests.last.visibleArea, _visibleArea);
-      expect(app.map.zoneName, 'Zone visible');
-
-      app.map.onMapSettled(visibleArea: _visibleArea, visibleRadiusKm: 3);
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      expect(app.repository.requests.last.visibleArea, isNull);
-
-      final count = app.repository.requests.length;
-      app.map.onMapSettled(visibleArea: _visibleArea, visibleRadiusKm: 2.5);
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      expect(app.repository.requests, hasLength(count));
+      await app.map.chooseZone(_school);
+      final again = _Controllers(recent: FakeRecentPlaces(app.recent.keys));
+      await again.map.start();
+      final zone = again.map.recentZones.single;
+      expect(zone.name, _school.name);
+      expect(zone.type, PlaceType.school);
+      expect(zone.center, _school.center);
+      expect(ExploreZone.fromKey('{broken'), isNull);
+      expect(ExploreZone.fromKey('rabat'), isNull);
     });
 
     test('an older answer is cancelled and ignored', () async {
@@ -847,18 +903,18 @@ void main() {
       expect(_routeLines(tester), hasLength(1));
     });
 
-    testWidgets('the clock of the phone is light on the map, dark elsewhere',
+    testWidgets('the clock of the phone is dark on the map, light on the menu',
         (tester) async {
       final app = _App();
       await app.open(tester, profile: testProfile());
       expect(
         SystemChrome.latestStyle?.statusBarIconBrightness,
-        Brightness.light,
+        Brightness.dark,
       );
-      await _tap(tester, find.byTooltip('Voir en liste'));
+      await _tap(tester, find.byTooltip('Menu'));
       expect(
         SystemChrome.latestStyle?.statusBarIconBrightness,
-        Brightness.dark,
+        Brightness.light,
       );
     });
 
@@ -1049,36 +1105,120 @@ void main() {
       expect(find.text('Choisir un quartier'), findsNothing);
     });
 
-    testWidgets('moving the map searches the new zone once', (tester) async {
+    testWidgets('moving the map offers to search the new area', (tester) async {
       final app = _App();
       await app.open(tester, profile: testProfile());
       final before = app.explore.requests.length;
+      expect(find.text('Rechercher dans cette zone'), findsNothing);
       await tester.dragFrom(const Offset(60, 200), const Offset(0, 90));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(app.explore.requests, hasLength(before));
-      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
+      expect(app.explore.requests, hasLength(before));
+      final button = find.text('Rechercher dans cette zone');
+      expect(tester.getCenter(button).dy, lessThan(70));
+      await _tap(tester, button);
       expect(app.explore.requests, hasLength(before + 1));
-      expect(
-        app.explore.requests.last.anchor.latitude,
-        greaterThan(casablancaCenter.latitude),
-      );
+      final request = app.explore.requests.last;
+      expect(request.anchor.latitude, greaterThan(casablancaCenter.latitude));
+      expect(request.visibleArea!.contains(request.anchor), isTrue);
+      expect(find.text('Rechercher dans cette zone'), findsNothing);
+      expect(find.byType(AnchorPin), findsNothing);
     });
 
     testWidgets('the wheel of a mouse zooms without moving the zone',
         (tester) async {
       final app = _App();
       await app.open(tester, profile: testProfile());
+      final before = app.explore.requests.length;
       final mouse = TestPointer(1, PointerDeviceKind.mouse);
       await tester.sendEventToBinding(mouse.hover(const Offset(180, 200)));
       for (var i = 0; i < 6; i++) {
         await tester.sendEventToBinding(mouse.scroll(const Offset(0, 200)));
         await tester.pump(const Duration(milliseconds: 50));
       }
-      await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      expect(app.explore.requests.last.anchor, casablancaCenter);
-      expect(app.explore.requests.last.visibleArea, isNotNull);
+      expect(app.explore.requests, hasLength(before));
+      expect(find.byType(AnchorPin), findsOneWidget);
+      expect(find.text('Rechercher dans cette zone'), findsOneWidget);
+    });
+
+    testWidgets('a real place is found, marked and surrounded by offers',
+        (tester) async {
+      final app = _App(
+        places: FakePlaceRepository(PlaceSearchResult(places: [_school])),
+      );
+      await app.open(tester, profile: testProfile());
+      await _tap(tester, find.text('Où et pour combien ?'));
+      await tester.enterText(find.byType(TextField).first, 'ecole hass');
+      await tester.pumpAndSettle();
+      expect(app.places.requests.single.text, 'ecole hass');
+      expect(find.byIcon(Icons.school_outlined), findsOneWidget);
+      expect(
+        find.text('Enseignement · Hay Hassani, Casablanca'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('École Hassania'));
+      await tester.pumpAndSettle();
+
+      expect(app.explore.requests.last.anchor, _school.center);
+      expect(app.ai.queries, isEmpty);
+      final pin = tester.widget<AnchorPin>(find.byType(AnchorPin));
+      expect(pin.title, 'École Hassania');
+      expect(pin.placeIcon, Icons.school_outlined);
+
+      await _tap(tester, find.byTooltip('Réduire le rayon'));
+      expect(app.explore.requests.last.radiusKm, 2);
+      expect(app.explore.requests.last.anchor, _school.center);
+    });
+
+    testWidgets('a typed name opens its place, a sentence goes to DarAI',
+        (tester) async {
+      final app = _App(
+        places: FakePlaceRepository(PlaceSearchResult(places: [_school])),
+      );
+      await app.open(tester, profile: testProfile());
+      await _tap(tester, find.text('Où et pour combien ?'));
+      await tester.enterText(find.byType(TextField).first, 'ecole hassania');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(app.explore.requests.last.anchor, _school.center);
+      expect(app.ai.queries, isEmpty);
+
+      await _tap(tester, find.text('Où et pour combien ?'));
+      await tester.enterText(find.byType(TextField).first, 'villa calme');
+      await _tap(tester, find.text('Voir les offres'));
+      expect(app.ai.queries, ['villa calme']);
+    });
+
+    testWidgets('a visitor searches the known districts only', (tester) async {
+      final app = _App();
+      await app.open(tester);
+      await _tap(tester, find.text('Où et pour combien ?'));
+      await tester.enterText(find.byType(TextField).first, 'anf');
+      await tester.pumpAndSettle();
+      expect(find.text('Anfa'), findsWidgets);
+      expect(find.textContaining('Connectez-vous pour chercher'), findsOneWidget);
+      expect(app.places.requests, isEmpty);
+    });
+
+    testWidgets('on a computer the offers are in a side panel', (tester) async {
+      final app = _App();
+      await app.open(
+        tester,
+        profile: testProfile(),
+        size: const Size(1280, 800),
+      );
+      expect(find.byType(DraggableScrollableSheet), findsNothing);
+      expect(tester.getTopRight(find.byType(ExploreSheet)).dx, 400);
+      await _tap(tester, _pill());
+      final preview = tester.getRect(find.byType(PinPreviewCard));
+      expect(preview.right, lessThanOrEqualTo(400));
+      expect(tester.getCenter(_pill()).dx, greaterThan(400));
+
+      // Back to the size of a phone, the preview returns above the sheet.
+      tester.view.physicalSize = const Size(360, 740);
+      await tester.pumpAndSettle();
+      expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+      expect(find.byType(PinPreviewCard), findsOneWidget);
     });
 
     testWidgets('a mouse opens the sheet, and the banner steps aside',

@@ -9,6 +9,7 @@ class AnchorPin extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.distance,
+    this.placeIcon,
     required this.onTap,
   });
 
@@ -24,6 +25,9 @@ class AnchorPin extends StatelessWidget {
   final String title;
   final String subtitle;
   final String distance;
+
+  /// Kind of the place that was searched; null for the middle of a district or of an area.
+  final IconData? placeIcon;
   final VoidCallback onTap;
 
   @override
@@ -34,14 +38,36 @@ class AnchorPin extends StatelessWidget {
             top: 0,
             child: _ZoneTooltip(title: title, subtitle: subtitle, onTap: onTap),
           ),
-          const Positioned(
+          Positioned(
             top: tipFromTop - 44,
             child: IgnorePointer(
-              child: Icon(
-                Icons.location_on,
-                size: 48,
-                color: ExploreColors.accent,
-                shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+              child: Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  Icon(
+                    Icons.location_on,
+                    size: 48,
+                    color: placeIcon == null
+                        ? ExploreColors.accentStrong
+                        : ExploreColors.place,
+                    shadows: const [
+                      Shadow(color: Colors.black38, blurRadius: 8),
+                    ],
+                  ),
+                  if (placeIcon != null)
+                    Positioned(
+                      top: 8,
+                      child: CircleAvatar(
+                        radius: 11,
+                        backgroundColor: Colors.white,
+                        child: Icon(
+                          placeIcon,
+                          size: 15,
+                          color: ExploreColors.place,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

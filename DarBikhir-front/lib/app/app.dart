@@ -15,6 +15,7 @@ import '../features/deal/data/deal_repository.dart';
 import '../features/explore/data/explore_repository.dart';
 import '../features/explore/data/explore_sources.dart';
 import '../features/explore/data/location_source.dart';
+import '../features/explore/data/place_repository.dart';
 import '../features/explore/data/recent_places.dart';
 import '../features/explore/data/route_source.dart';
 import '../features/explore/presentation/explore_map_controller.dart';
@@ -153,6 +154,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
     _aiRepository = AiRepository(apiClient: apiClient);
     _exploreSources = ExploreSources(
       repository: ExploreRepository(apiClient: apiClient),
+      places: PlaceRepository(apiClient: apiClient),
       location: const DeviceLocationSource(),
       recentPlaces: StoredRecentPlaces(),
       routes: OsrmRouteSource(),

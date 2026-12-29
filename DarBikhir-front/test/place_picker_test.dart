@@ -37,6 +37,7 @@ void main() {
     String city = '',
     String district = '',
     Size size = const Size(360, 740),
+    FakePlaceRepository? places,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -55,6 +56,7 @@ void main() {
                     sources: fakeExploreSources(
                       repository: FakeExploreRepository(zones: _zones),
                       location: location,
+                      places: places,
                     ),
                     current: current,
                     city: city,
@@ -102,6 +104,33 @@ void main() {
     await tester.pumpAndSettle();
     await confirm(tester);
     expect(chosen!.position, _agdal.center);
+  });
+
+  testWidgets('any real place can be found, close to the map first',
+      (tester) async {
+    final places = FakePlaceRepository(
+      PlaceSearchResult(
+        places: [
+          ExploreZone.fromPlaceJson(const {
+            'name': 'Rue Ibn Batouta',
+            'kind': 'STREET',
+            'address': 'Casablanca',
+            'lat': 33.5936,
+            'lng': -7.6128,
+          }),
+        ],
+      ),
+    );
+    await open(tester, places: places);
+    await tester.enterText(find.byType(TextField), 'ibn batouta');
+    await tester.pumpAndSettle();
+    expect(places.requests.single.near, casablancaCenter);
+    await tester.tap(find.text('Rue Ibn Batouta'));
+    await tester.pumpAndSettle();
+    await confirm(tester);
+    expect(chosen!.position, const LatLng(33.5936, -7.6128));
+    // The city and the district of the form still come from the known places.
+    expect(chosen!.zone!.kind, isNot(ZoneKind.place));
   });
 
   testWidgets('the position of the phone is only read when asked',

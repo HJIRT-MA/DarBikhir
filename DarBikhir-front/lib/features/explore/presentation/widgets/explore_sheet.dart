@@ -9,6 +9,7 @@ import '../explore_actions.dart';
 import '../explore_map_controller.dart';
 import '../explore_theme.dart';
 import 'offer_views.dart';
+import 'place_suggestions.dart';
 
 /// Content of the sheet: search, places, categories, then the offers shown on the map.
 class ExploreSheet extends StatelessWidget {
@@ -29,14 +30,17 @@ class ExploreSheet extends StatelessWidget {
   final ScrollController scrollController;
   final ExploreActions actions;
   final VoidCallback onSearch;
-  final VoidCallback onHandleTap;
+  /// Null in the side panel of a computer, which has a fixed height.
+  final VoidCallback? onHandleTap;
   final ValueChanged<ExplorePin> onSelect;
 
   @override
   Widget build(BuildContext context) => Material(
         color: ExploreColors.background,
         elevation: 12,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: onHandleTap == null
+            ? null
+            : const BorderRadius.vertical(top: Radius.circular(24)),
         clipBehavior: Clip.antiAlias,
         // In a browser, the mouse drags the sheet like a finger.
         child: ScrollConfiguration(
@@ -64,7 +68,10 @@ class ExploreSheet extends StatelessWidget {
       slivers: [
         SliverList.list(
           children: [
-            _Handle(onTap: onHandleTap),
+            if (onHandleTap case final onTap?)
+              _Handle(onTap: onTap)
+            else
+              const SizedBox(height: 16),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: _SearchBar(controller: controller, onTap: onSearch),
@@ -75,6 +82,7 @@ class ExploreSheet extends StatelessWidget {
             _Categories(controller: controller, onBudget: onSearch),
             if (!isSparse) nearby,
             _ZoneTitle(controller: controller),
+            if (!controller.isSearchingArea) _Radius(controller: controller),
           ],
         ),
         SliverPadding(
@@ -355,46 +363,6 @@ class _Places extends StatelessWidget {
       ],
     );
   }
-}
-
-class ZoneTile extends StatelessWidget {
-  const ZoneTile({
-    super.key,
-    required this.zone,
-    this.isRecent = false,
-    required this.onTap,
-  });
-
-  final ExploreZone zone;
-  final bool isRecent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        onTap: onTap,
-        dense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-        leading: Icon(
-          isRecent
-              ? Icons.history_rounded
-              : zone.kind == ZoneKind.city
-                  ? Icons.location_city_rounded
-                  : Icons.place_outlined,
-          color: ExploreColors.mutedText,
-        ),
-        title: Text(
-          zone.name,
-          style: const TextStyle(
-            color: ExploreColors.text,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        subtitle: Text(
-          zone.subtitle,
-          style: const TextStyle(color: ExploreColors.mutedText),
-        ),
-      );
 }
 
 /// Shortcuts to the rental and property types of the listings.
@@ -751,6 +719,45 @@ class _ZoneTitle extends StatelessWidget {
       );
 }
 
+/// How far around the pin the offers are searched.
+class _Radius extends StatelessWidget {
+  const _Radius({required this.controller});
+
+  final ExploreMapController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final smaller = controller.smallerRadiusKm;
+    final larger = controller.largerRadiusKm;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 10, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Rayon : ${formatDistance(controller.radiusKm * 1000)}',
+              style: const TextStyle(color: ExploreColors.mutedText),
+            ),
+          ),
+          IconButton.filledTonal(
+            onPressed:
+                smaller == null ? null : () => controller.changeRadius(smaller),
+            tooltip: 'Réduire le rayon',
+            icon: const Icon(Icons.remove_rounded),
+          ),
+          const SizedBox(width: 4),
+          IconButton.filledTonal(
+            onPressed:
+                larger == null ? null : () => controller.changeRadius(larger),
+            tooltip: 'Agrandir le rayon',
+            icon: const Icon(Icons.add_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 String offersLabel(int count) => switch (count) {
       0 => 'aucune offre',
       1 => '1 offre',
@@ -765,7 +772,7 @@ class _EmptyZone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final canWiden =
-        !controller.isSearchingVisibleArea && controller.radiusKm < 50;
+        !controller.isSearchingArea && controller.radiusKm < 50;
     final wider = (controller.radiusKm * 2).clamp(1, 50) * 1000;
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),

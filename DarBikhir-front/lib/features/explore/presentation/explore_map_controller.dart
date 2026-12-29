@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart';
@@ -28,7 +29,6 @@ class ExploreMapController extends ChangeNotifier {
   ExploreMapController({
     required this._sources,
     required this._aiRepository,
-    this._debounce = const Duration(milliseconds: 400),
   });
 
   static const defaultRadiusKm = 3.0;
@@ -37,14 +37,12 @@ class ExploreMapController extends ChangeNotifier {
   /// Beyond this distance from every known place, the map stays where there are offers.
   static const _servedDistanceKm = 60;
 
-  /// The map shows clearly more than the circle: the whole visible part is searched.
-  static const _zoomedOutFactor = 1.5;
+  static const radiusChoices = [0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0, 50.0];
 
   final ExploreSources _sources;
   final AiRepository _aiRepository;
-  final Duration _debounce;
 
-  /// Followed by the pin alone while the map moves, without rebuilding the screen.
+  /// Where the offers are searched. It only moves when the member chooses another place or area.
   final anchor = ValueNotifier<LatLng>(casablancaCenter);
 
   late final route = RouteController(
@@ -60,7 +58,8 @@ class ExploreMapController extends ChangeNotifier {
   ExploreZone? _chosenZone;
   double _chosenRadiusKm = defaultRadiusKm;
   double? _zoneRadiusKm;
-  LatLngBounds? _visibleArea;
+  LatLngBounds? _searchedArea;
+  LatLngBounds? _shownArea;
   ListingFilter _filter = const ListingFilter();
   ExploreResult _result = const ExploreResult();
   ExplorePin? _selected;
@@ -72,7 +71,7 @@ class ExploreMapController extends ChangeNotifier {
   bool _isLoading = false;
   bool _isLoadingMore = false;
   bool _isLocating = false;
-  bool _isMoving = false;
+  bool _isPointChosen = false;
   bool _hasActed = false;
   bool _isBannerDismissed = false;
   bool _isDisposed = false;
@@ -80,7 +79,6 @@ class ExploreMapController extends ChangeNotifier {
   int _requestId = 0;
   int _session = 0;
   CancelToken? _cancelToken;
-  Timer? _settleTimer;
 
   ZoneDirectory get directory => _directory;
   CameraTarget get cameraTarget => _cameraTarget;
@@ -102,9 +100,31 @@ class ExploreMapController extends ChangeNotifier {
   bool get isLoadingMore => _isLoadingMore;
   bool get isLocating => _isLocating;
 
-  /// True while a finger moves the map and until the next answer.
-  bool get isMoving => _isMoving;
-  bool get isSearchingVisibleArea => _visibleArea != null;
+  /// The offers come from a rectangle of the map, not from a circle.
+  bool get isSearchingArea => _searchedArea != null;
+
+  /// The member moved the map: the area shown can be searched.
+  bool get canSearchShownArea => _shownArea != null;
+
+  ExploreZone? get chosenZone => _chosenZone;
+
+  /// An area has no center to show, but a chosen place keeps its pin.
+  bool get isAnchorShown =>
+      !isSearchingArea || _chosenZone != null || _isPointChosen;
+
+  /// What is on the screen: the places close to it are suggested first.
+  LatLng get shownCenter =>
+      _shownArea?.center ?? _searchedArea?.center ?? anchor.value;
+
+  /// Where the map is found again after another screen.
+  CameraTarget get lastTarget {
+    final area = _searchedArea;
+    if (area == null) return CameraTarget(anchor.value, radiusKm);
+    const distance = Distance();
+    final width = distance(area.northWest, area.northEast);
+    final height = distance(area.northWest, area.southWest);
+    return CameraTarget(area.center, math.min(width, height) / 2200);
+  }
 
   bool get isBannerDismissed => _isBannerDismissed;
 
@@ -113,8 +133,8 @@ class ExploreMapController extends ChangeNotifier {
     _notify();
   }
 
-  String get zoneName => isSearchingVisibleArea
-      ? 'Zone visible'
+  String get zoneName => isSearchingArea
+      ? 'Zone affichée'
       : _chosenZone?.name ?? _result.zoneName ?? 'Autour de ce point';
 
   /// Distance between the member and the pin, or null when it means nothing.
@@ -126,7 +146,7 @@ class ExploreMapController extends ChangeNotifier {
   }
 
   List<ExploreZone> get recentZones => _recentKeys
-      .map(_directory.byKey)
+      .map((key) => _directory.byKey(key) ?? ExploreZone.fromKey(key))
       .nonNulls
       .toList(growable: false);
 
@@ -173,7 +193,6 @@ class ExploreMapController extends ChangeNotifier {
     _session++;
     _requestId++;
     _cancelToken?.cancel();
-    _settleTimer?.cancel();
     route.close();
     anchor.value = casablancaCenter;
     _cameraTarget = CameraTarget(casablancaCenter, defaultRadiusKm);
@@ -182,7 +201,9 @@ class ExploreMapController extends ChangeNotifier {
     _chosenZone = null;
     _chosenRadiusKm = defaultRadiusKm;
     _zoneRadiusKm = null;
-    _visibleArea = null;
+    _searchedArea = null;
+    _shownArea = null;
+    _isPointChosen = false;
     _filter = const ListingFilter();
     _result = const ExploreResult();
     _selected = null;
@@ -194,7 +215,6 @@ class ExploreMapController extends ChangeNotifier {
     _isLoading = false;
     _isLoadingMore = false;
     _isLocating = false;
-    _isMoving = false;
     _hasActed = false;
     _isBannerDismissed = false;
     final wasStarted = _isStarted;
@@ -273,33 +293,39 @@ class ExploreMapController extends ChangeNotifier {
 
   // --- Moves of the map ---
 
-  /// Called for each frame while a finger moves the map.
-  void dragAnchor(LatLng position) {
+  /// Called while the member moves or zooms the map: the offers and the pin stay where they are.
+  void onMapMoved(LatLngBounds shownArea) {
+    final wasShown = _shownArea != null;
     _hasActed = true;
-    _settleTimer?.cancel();
-    anchor.value = position;
-    if (!_isMoving) {
-      _isMoving = true;
-      _chosenZone = null;
-      _notice = null;
-      _notify();
-    }
+    _shownArea = shownArea;
+    if (!wasShown) _notify();
   }
 
-  /// Called when the map stops: waits a little, then searches if the zone has changed.
-  void onMapSettled({
-    required LatLngBounds visibleArea,
-    required double visibleRadiusKm,
-  }) {
-    _settleTimer?.cancel();
-    _settleTimer = Timer(_debounce, () {
-      final area =
-          visibleRadiusKm > radiusKm * _zoomedOutFactor ? visibleArea : null;
-      if (_isMoving || area != _visibleArea) {
-        _visibleArea = area;
-        refresh();
-      }
-    });
+  /// "Rechercher dans cette zone": the whole visible part of the map.
+  Future<void> searchShownArea() {
+    final area = _shownArea;
+    if (area == null) return Future.value();
+    route.close();
+    if (!area.contains(anchor.value) ||
+        (_chosenZone == null && !_isPointChosen)) {
+      anchor.value = area.center;
+      _chosenZone = null;
+      _isPointChosen = false;
+    }
+    _searchedArea = area;
+    _shownArea = null;
+    _selected = null;
+    _notice = null;
+    return refresh();
+  }
+
+  /// A long press puts the pin anywhere.
+  Future<void> choosePoint(LatLng point) {
+    _hasActed = true;
+    route.close();
+    _placeAnchor(roundedPosition(point), null);
+    _isPointChosen = true;
+    return refresh();
   }
 
   Future<void> chooseZone(ExploreZone zone) {
@@ -315,11 +341,12 @@ class ExploreMapController extends ChangeNotifier {
   }
 
   void _placeAnchor(LatLng position, ExploreZone? zone) {
-    _settleTimer?.cancel();
     anchor.value = position;
     _chosenZone = zone;
+    _isPointChosen = false;
     _zoneRadiusKm = zone?.suggestedRadiusKm;
-    _visibleArea = null;
+    _searchedArea = null;
+    _shownArea = null;
     _selected = null;
     _notice = null;
     _cameraTarget = CameraTarget(position, radiusKm);
@@ -364,10 +391,21 @@ class ExploreMapController extends ChangeNotifier {
     return refresh();
   }
 
-  Future<void> widenZone() => search(
-        filter: _filter,
-        radiusKm: (radiusKm * 2).clamp(1, 50).toDouble(),
-      );
+  Future<void> widenZone() =>
+      changeRadius((radiusKm * 2).clamp(1, 50).toDouble());
+
+  /// The same place and criteria, closer or further.
+  Future<void> changeRadius(double radiusKm) {
+    final isPointChosen = _isPointChosen;
+    final done = search(filter: _filter, radiusKm: radiusKm);
+    _isPointChosen = isPointChosen;
+    return done;
+  }
+
+  double? get smallerRadiusKm =>
+      radiusChoices.where((choice) => choice < radiusKm).lastOrNull;
+  double? get largerRadiusKm =>
+      radiusChoices.where((choice) => choice > radiusKm).firstOrNull;
 
   Future<void> clearCriteria() => applyFilter(const ListingFilter());
 
@@ -473,8 +511,7 @@ class ExploreMapController extends ChangeNotifier {
 
   /// Only for a place that was chosen: not a whole screen, nor where the member already is.
   bool get canShowRouteToZone =>
-      _hasActed &&
-      !isSearchingVisibleArea &&
+      (_chosenZone != null || _isPointChosen) &&
       (_userPosition == null || metersFromUser != null);
 
   Future<void> showRouteToZone() => route.show(
@@ -518,7 +555,6 @@ class ExploreMapController extends ChangeNotifier {
     final requestId = ++_requestId;
     // The older answer would put its pins in the wrong place.
     _cancelToken?.cancel();
-    _settleTimer?.cancel();
     final cancelToken = _cancelToken = CancelToken();
     _isLoading = true;
     _isLoadingMore = false;
@@ -551,7 +587,6 @@ class ExploreMapController extends ChangeNotifier {
     // After a failure, the pins already shown stay on the map.
     _errorMessage = error;
     _isLoading = false;
-    _isMoving = false;
     _notify();
   }
 
@@ -583,7 +618,7 @@ class ExploreMapController extends ChangeNotifier {
       _sources.repository.explore(
         anchor: anchor.value,
         radiusKm: radiusKm,
-        visibleArea: _visibleArea,
+        visibleArea: _searchedArea,
         filter: _filter,
         page: page,
         cancelToken: cancelToken,
@@ -596,7 +631,6 @@ class ExploreMapController extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
-    _settleTimer?.cancel();
     _cancelToken?.cancel();
     route.dispose();
     anchor.dispose();
