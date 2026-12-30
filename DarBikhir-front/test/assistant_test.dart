@@ -217,6 +217,8 @@ void main() {
       expect(find.text('Choix de l’assistant · 2 offres'), findsOneWidget);
       expect(find.text('Appartement calme'), findsOneWidget);
       expect(find.byKey(const ValueKey('offer-other')), findsNothing);
+      // Nothing covers the prices.
+      expect(find.text('Lancer DarAI'), findsNothing);
 
       // The conversation is still there.
       await tester.tap(find.byTooltip('Assistant'));
@@ -270,6 +272,11 @@ void main() {
         profile: testProfile(roles: ['USER', 'OWNER']),
       );
       await ask(tester, 'Comment publier ?');
+      // The button comes after the steps, although it arrived first.
+      expect(
+        tester.getTopLeft(find.text('Nouvelle annonce')).dy,
+        greaterThan(tester.getTopLeft(find.text('1. Ouvrez vos annonces.')).dy),
+      );
       await tapOn(tester, find.text('Nouvelle annonce'));
       expect(location(router), AppRoutes.newListing);
     });

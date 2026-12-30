@@ -1,36 +1,87 @@
 [
   {"topic": "PUBLISH_LISTING", "about": "publish or create a rental listing", "button": "Créer une annonce", "route": "/my-listings/new", "access": "PUBLISHER",
-   "steps": ["Ouvrez « Mes annonces », puis touchez « Nouvelle annonce ».", "Remplissez le titre, la description, le prix, le type de bien et les autres informations.", "Choisissez l’emplacement sur la carte : les visiteurs ne voient qu’une position approximative.", "Ajoutez au moins une photo (8 au maximum, JPEG ou PNG).", "Touchez « Publier l’annonce »."]},
+   "steps": {
+     "FRENCH": ["Ouvrez « Mes annonces », puis touchez « Nouvelle annonce ».", "Remplissez le titre, la description, le prix, le type de bien et les autres informations.", "Choisissez l’emplacement sur la carte : les visiteurs ne voient qu’une position approximative.", "Ajoutez au moins une photo (8 au maximum, JPEG ou PNG).", "Touchez « Publier l’annonce »."],
+     "ENGLISH": ["Open « Mes annonces », then tap « Nouvelle annonce ».", "Fill in the title, the description, the price, the type of property and the other details.", "Choose the position on the map: visitors only see an approximate one.", "Add at least one photo (8 at most, JPEG or PNG).", "Tap « Publier l’annonce »."],
+     "ARABIC": ["افتح « Mes annonces » ثم اضغط على « Nouvelle annonce ».", "املأ العنوان والوصف والثمن ونوع السكن وباقي المعلومات.", "اختر الموقع على الخريطة: الزوار يرون موقعا تقريبيا فقط.", "أضف صورة واحدة على الأقل (8 كحد أقصى، JPEG أو PNG).", "اضغط على « Publier l’annonce »."]}},
   {"topic": "MANAGE_LISTINGS", "about": "edit, archive or see one's own listings", "button": "Mes annonces", "route": "/my-listings", "access": "PUBLISHER",
-   "steps": ["Ouvrez « Mes annonces ».", "Touchez « Modifier » pour changer une annonce, « Publier » pour la mettre en ligne ou « Archiver » pour la retirer."]},
+   "steps": {
+     "FRENCH": ["Ouvrez « Mes annonces ».", "Touchez « Modifier » pour changer une annonce, « Publier » pour la mettre en ligne ou « Archiver » pour la retirer."],
+     "ENGLISH": ["Open « Mes annonces ».", "Tap « Modifier » to change a listing, « Publier » to put it online or « Archiver » to take it down."],
+     "ARABIC": ["افتح « Mes annonces ».", "اضغط على « Modifier » لتعديل الإعلان، أو « Publier » لنشره، أو « Archiver » لسحبه."]}},
   {"topic": "BECOME_OWNER", "about": "get the owner role needed to publish", "button": "Ouvrir mon profil", "route": "/profile",
-   "steps": ["Ouvrez « Profil ».", "Touchez « Devenir propriétaire », puis « Confirmer »."]},
+   "steps": {
+     "FRENCH": ["Ouvrez « Profil ».", "Touchez « Devenir propriétaire », puis « Confirmer »."],
+     "ENGLISH": ["Open « Profil ».", "Tap « Devenir propriétaire », then « Confirmer »."],
+     "ARABIC": ["افتح « Profil ».", "اضغط على « Devenir propriétaire » ثم « Confirmer »."]}},
   {"topic": "SEARCH_ON_MAP", "about": "search listings on the map, choose a place, radius or route", "button": "Ouvrir la carte", "route": "/explore",
-   "steps": ["Ouvrez « Explorer » : la carte montre les annonces avec leur prix.", "Touchez la recherche pour choisir un lieu, un budget et un rayon.", "Déplacez la carte, puis touchez « Rechercher dans cette zone ».", "Touchez un prix pour voir l’annonce."]},
+   "steps": {
+     "FRENCH": ["Ouvrez « Explorer » : la carte montre les annonces avec leur prix.", "Touchez la recherche pour choisir un lieu, un budget et un rayon.", "Déplacez la carte, puis touchez « Rechercher dans cette zone ».", "Touchez un prix pour voir l’annonce."],
+     "ENGLISH": ["Open « Explorer »: the map shows the listings with their price.", "Tap the search bar to choose a place, a budget and a radius.", "Move the map, then tap « Rechercher dans cette zone ».", "Tap a price to see the listing."],
+     "ARABIC": ["افتح « Explorer »: تظهر الإعلانات بأثمنتها على الخريطة.", "اضغط على البحث لاختيار المكان والميزانية والمسافة.", "حرك الخريطة ثم اضغط على « Rechercher dans cette zone ».", "اضغط على الثمن لرؤية الإعلان."]}},
   {"topic": "SEARCH_IN_LIST", "about": "search listings as a list with filters", "button": "Voir la liste", "route": "/listings",
-   "steps": ["Sur la carte, touchez « Voir en liste ».", "Écrivez une ville ou un quartier, puis utilisez les filtres."]},
+   "steps": {
+     "FRENCH": ["Sur la carte, touchez « Voir en liste ».", "Écrivez une ville ou un quartier, puis utilisez les filtres."],
+     "ENGLISH": ["On the map, tap « Voir en liste ».", "Type a city or a district, then use the filters."],
+     "ARABIC": ["على الخريطة، اضغط على « Voir en liste ».", "اكتب مدينة أو حيا ثم استعمل الفلاتر."]}},
   {"topic": "FAVORITES", "about": "save a listing and find saved listings", "button": "Mes favoris", "route": "/favorites",
-   "steps": ["Touchez le cœur d’une annonce pour l’enregistrer.", "Retrouvez vos annonces dans « Favoris »."]},
+   "steps": {
+     "FRENCH": ["Touchez le cœur d’une annonce pour l’enregistrer.", "Retrouvez vos annonces dans « Favoris »."],
+     "ENGLISH": ["Tap the heart of a listing to save it.", "Find your saved listings in « Favoris »."],
+     "ARABIC": ["اضغط على القلب في الإعلان لحفظه.", "تجد إعلاناتك المحفوظة في « Favoris »."]}},
   {"topic": "CONTACT_OWNER", "about": "write to an owner and read messages", "button": "Mes messages", "route": "/messages",
-   "steps": ["Ouvrez une annonce et touchez « Contacter ».", "Écrivez votre message, puis touchez « Envoyer ».", "Suivez la réponse dans « Messages », depuis le profil."]},
+   "steps": {
+     "FRENCH": ["Ouvrez une annonce et touchez « Contacter ».", "Écrivez votre message, puis touchez « Envoyer ».", "Suivez la réponse dans « Messages », depuis le profil."],
+     "ENGLISH": ["Open a listing and tap « Contacter ».", "Write your message, then tap « Envoyer ».", "Follow the answer in « Messages », from the profile."],
+     "ARABIC": ["افتح إعلانا واضغط على « Contacter ».", "اكتب رسالتك ثم اضغط على « Envoyer ».", "تابع الجواب في « Messages » من صفحة الملف الشخصي."]}},
   {"topic": "OFFERS_AND_VISITS", "about": "negotiate the price, make an offer or book a visit", "button": "Mes messages", "route": "/messages",
-   "steps": ["Contactez d’abord le propriétaire depuis l’annonce.", "Dans la conversation, touchez « Proposer une offre ou une visite » à côté du message.", "Indiquez le montant, ou la date et l’heure de la visite.", "L’autre personne peut accepter ou refuser. Accepter une offre est un accord de principe, pas un bail signé."]},
+   "steps": {
+     "FRENCH": ["Contactez d’abord le propriétaire depuis l’annonce.", "Dans la conversation, touchez « Proposer une offre ou une visite » à côté du message.", "Indiquez le montant, ou la date et l’heure de la visite.", "L’autre personne peut accepter ou refuser. Accepter une offre est un accord de principe, pas un bail signé."],
+     "ENGLISH": ["First contact the owner from the listing.", "In the conversation, tap « Proposer une offre ou une visite » next to the message.", "Enter the amount, or the date and time of the visit.", "The other person can accept or refuse. Accepting an offer is an agreement in principle, not a signed lease."],
+     "ARABIC": ["تواصل أولا مع صاحب السكن من الإعلان.", "في المحادثة، اضغط على « Proposer une offre ou une visite » بجانب الرسالة.", "أدخل المبلغ، أو تاريخ وساعة الزيارة.", "يمكن للطرف الآخر القبول أو الرفض. قبول العرض اتفاق مبدئي وليس عقد كراء موقعا."]}},
   {"topic": "NOTIFICATIONS", "about": "see notifications", "button": "Mes notifications", "route": "/notifications",
-   "steps": ["Ouvrez « Profil », puis « Notifications »."]},
+   "steps": {
+     "FRENCH": ["Ouvrez « Profil », puis « Notifications »."],
+     "ENGLISH": ["Open « Profil », then « Notifications »."],
+     "ARABIC": ["افتح « Profil » ثم « Notifications »."]}},
   {"topic": "COMMUNITIES", "about": "read, join and find communities", "button": "Ouvrir la communauté", "route": "/community",
-   "steps": ["Ouvrez « Communauté ».", "Choisissez une communauté dans l’onglet « Communautés », puis touchez « Rejoindre ».", "Ses publications apparaissent ensuite dans l’onglet « Accueil »."]},
+   "steps": {
+     "FRENCH": ["Ouvrez « Communauté ».", "Choisissez une communauté dans l’onglet « Communautés », puis touchez « Rejoindre ».", "Ses publications apparaissent ensuite dans l’onglet « Accueil »."],
+     "ENGLISH": ["Open « Communauté ».", "Choose a community in the « Communautés » tab, then tap « Rejoindre ».", "Its posts then appear in the « Accueil » tab."],
+     "ARABIC": ["افتح « Communauté ».", "اختر مجموعة من « Communautés » ثم اضغط على « Rejoindre ».", "تظهر منشوراتها بعد ذلك في « Accueil »."]}},
   {"topic": "WRITE_POST", "about": "ask a question or publish in a community", "button": "Nouvelle publication", "route": "/new-post",
-   "steps": ["Ouvrez « Communauté » et touchez « Publier ».", "Choisissez la communauté, puis écrivez un titre et votre message.", "Ajoutez si vous voulez une étiquette, un lien, des photos ou une annonce.", "Touchez « Publier »."]},
+   "steps": {
+     "FRENCH": ["Ouvrez « Communauté » et touchez « Publier ».", "Choisissez la communauté, puis écrivez un titre et votre message.", "Ajoutez si vous voulez une étiquette, un lien, des photos ou une annonce.", "Touchez « Publier »."],
+     "ENGLISH": ["Open « Communauté » and tap « Publier ».", "Choose the community, then write a title and your message.", "Add a tag, a link, photos or a listing if you want.", "Tap « Publier »."],
+     "ARABIC": ["افتح « Communauté » واضغط على « Publier ».", "اختر المجموعة ثم اكتب العنوان ورسالتك.", "أضف إن شئت وسما أو رابطا أو صورا أو إعلانا.", "اضغط على « Publier »."]}},
   {"topic": "CREATE_COMMUNITY", "about": "create a new community", "button": "Créer une communauté", "route": "/new-community",
-   "steps": ["Dans « Communauté », ouvrez l’onglet « Communautés » et touchez « Créer une communauté ».", "Choisissez ville, quartier ou thème, puis écrivez le nom, la description et les règles.", "Touchez « Créer » : vous devenez modérateur."]},
+   "steps": {
+     "FRENCH": ["Dans « Communauté », ouvrez l’onglet « Communautés » et touchez « Créer une communauté ».", "Choisissez ville, quartier ou thème, puis écrivez le nom, la description et les règles.", "Touchez « Créer » : vous devenez modérateur."],
+     "ENGLISH": ["In « Communauté », open the « Communautés » tab and tap « Créer une communauté ».", "Choose city, district or topic, then write the name, the description and the rules.", "Tap « Créer »: you become its moderator."],
+     "ARABIC": ["في « Communauté »، افتح « Communautés » واضغط على « Créer une communauté ».", "اختر مدينة أو حيا أو موضوعا، ثم اكتب الاسم والوصف والقواعد.", "اضغط على « Créer »: تصبح مشرفا عليها."]}},
   {"topic": "REPORT", "about": "report a fraud, a listing, a post or a comment", "button": "Voir les annonces", "route": "/listings",
-   "steps": ["Ouvrez l’annonce, ou la publication dans la communauté.", "Touchez le drapeau « Signaler » et choisissez le motif.", "Ne payez jamais avant d’avoir visité le logement."]},
+   "steps": {
+     "FRENCH": ["Ouvrez l’annonce, ou la publication dans la communauté.", "Touchez le drapeau « Signaler » et choisissez le motif.", "Ne payez jamais avant d’avoir visité le logement."],
+     "ENGLISH": ["Open the listing, or the post in the community.", "Tap the « Signaler » flag and choose the reason.", "Never pay before you have visited the home."],
+     "ARABIC": ["افتح الإعلان، أو المنشور في المجموعة.", "اضغط على علم « Signaler » واختر السبب.", "لا تدفع أبدا قبل زيارة السكن."]}},
   {"topic": "PROFILE", "about": "edit the profile, name, city or phone", "button": "Mon profil", "route": "/profile",
-   "steps": ["Ouvrez « Profil ».", "Touchez « Modifier le profil », changez vos informations, puis « Enregistrer »."]},
+   "steps": {
+     "FRENCH": ["Ouvrez « Profil ».", "Touchez « Modifier le profil », changez vos informations, puis « Enregistrer »."],
+     "ENGLISH": ["Open « Profil ».", "Tap « Modifier le profil », change your details, then « Enregistrer »."],
+     "ARABIC": ["افتح « Profil ».", "اضغط على « Modifier le profil » وغير معلوماتك ثم « Enregistrer »."]}},
   {"topic": "BECOME_SEMSAR", "about": "become a verified agent (semsar)", "button": "Vérification semsar", "route": "/semsar-application",
-   "steps": ["Ouvrez « Profil », puis « Vérification semsar ».", "Touchez « Commencer ma demande » et ajoutez les documents demandés.", "Touchez « Envoyer la demande » : un administrateur la vérifie."]},
+   "steps": {
+     "FRENCH": ["Ouvrez « Profil », puis « Vérification semsar ».", "Touchez « Commencer ma demande » et ajoutez les documents demandés.", "Touchez « Envoyer la demande » : un administrateur la vérifie."],
+     "ENGLISH": ["Open « Profil », then « Vérification semsar ».", "Tap « Commencer ma demande » and add the documents asked for.", "Tap « Envoyer la demande »: an administrator checks it."],
+     "ARABIC": ["افتح « Profil » ثم « Vérification semsar ».", "اضغط على « Commencer ma demande » وأضف الوثائق المطلوبة.", "اضغط على « Envoyer la demande »: يراجعها أحد المشرفين."]}},
   {"topic": "PRO_SPACE", "about": "agent space with prospects", "button": "Espace pro", "route": "/pro", "access": "SEMSAR",
-   "steps": ["Ouvrez « Profil », puis « Espace pro ».", "Touchez « Prospect » pour ajouter un contact, puis changez son étape au fil du suivi."]},
+   "steps": {
+     "FRENCH": ["Ouvrez « Profil », puis « Espace pro ».", "Touchez « Prospect » pour ajouter un contact, puis changez son étape au fil du suivi."],
+     "ENGLISH": ["Open « Profil », then « Espace pro ».", "Tap « Prospect » to add a contact, then change their stage as you go."],
+     "ARABIC": ["افتح « Profil » ثم « Espace pro ».", "اضغط على « Prospect » لإضافة زبون، ثم غير مرحلته مع تقدم المتابعة."]}},
   {"topic": "SIGN_OUT", "about": "sign out or see the session", "button": "Mon profil", "route": "/profile",
-   "steps": ["Ouvrez « Profil ».", "Touchez « Se déconnecter » en bas de la page."]}
+   "steps": {
+     "FRENCH": ["Ouvrez « Profil ».", "Touchez « Se déconnecter » en bas de la page."],
+     "ENGLISH": ["Open « Profil ».", "Tap « Se déconnecter » at the bottom of the page."],
+     "ARABIC": ["افتح « Profil ».", "اضغط على « Se déconnecter » أسفل الصفحة."]}}
 ]

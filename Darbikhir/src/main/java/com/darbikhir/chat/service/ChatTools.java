@@ -51,11 +51,22 @@ import java.util.stream.IntStream;
 class ChatTools {
 
     private static final String FILE = "chat/tools.json";
-    private static final int MAX_DESCRIPTION = 600;
     private static final int MAX_PLACES = 4;
     private static final int MAX_COMMUNITIES = 5;
     private static final double MAX_RADIUS_KM = 50;
     private static final int MAX_BEDROOMS = 20;
+    /** Beyond, the model listed everything it knows instead of what the member asked. */
+    private static final int MAX_FEATURES = 5;
+
+    /**
+     * @param text   the result for the model, in JSON
+     * @param answer what to tell the member when there is nothing left to think about, or null
+     */
+    record Result(String text, String answer) {
+    }
+
+    private record Answered(Object result, String answer) {
+    }
 
     /** Criteria that the member no longer wants. */
     private enum Criterion {
@@ -74,6 +85,7 @@ class ChatTools {
     private final ListingService listingService;
     private final CommunityService communityService;
     private final AppGuide guide;
+    private final ReadyAnswers answers;
     private final List<ToolSpec> specs;
 
     ChatTools(
@@ -82,13 +94,15 @@ class ChatTools {
             PlaceFinder placeFinder,
             ListingService listingService,
             CommunityService communityService,
-            AppGuide guide) {
+            AppGuide guide,
+            ReadyAnswers answers) {
         this.objectMapper = objectMapper;
         this.listingFinder = listingFinder;
         this.placeFinder = placeFinder;
         this.listingService = listingService;
         this.communityService = communityService;
         this.guide = guide;
+        this.answers = answers;
         this.specs = readSpecs();
     }
 
@@ -99,22 +113,23 @@ class ChatTools {
     /**
      * Runs a tool and sends to the application what it must show.
      *
-     * @return the result for the model, in JSON
+     * @param message what the member just wrote
      */
-    String run(ToolCall call, ChatConversation conversation, Jwt jwt, Consumer<ChatEvent> events) {
+    Result run(
+            ToolCall call, String message, ChatConversation conversation, Jwt jwt, Consumer<ChatEvent> events) {
         ToolArguments arguments = new ToolArguments(call.arguments());
         Object result;
         try {
             result = switch (call.name()) {
-                case "search_listings" -> searchListings(arguments, conversation, jwt, events);
+                case "search_listings" -> searchListings(arguments, message, conversation, jwt, events);
                 case "get_listing_details" -> details(arguments, conversation, jwt);
                 case "show_on_map" -> showOnMap(conversation, events);
                 case "find_place" -> findPlace(arguments, conversation, jwt, events);
                 case "save_favorite" -> confirm(
                         Confirmation.Action.SAVE_FAVORITE, null, arguments, conversation, events);
                 case "contact_owner" -> contactOwner(arguments, conversation, events);
-                case "search_communities" -> searchCommunities(arguments, jwt, events);
-                case "explain_app" -> explainApp(arguments, events);
+                case "search_communities" -> searchCommunities(arguments, conversation, jwt, events);
+                case "explain_app" -> explainApp(arguments, conversation, events);
                 default -> error("This tool does not exist");
             };
         } catch (TooManyRequestsException ex) {
@@ -122,13 +137,16 @@ class ChatTools {
         } catch (ResourceNotFoundException | ForbiddenOperationException | BusinessRuleException ex) {
             result = error(ex.getMessage());
         }
-        return objectMapper.writeValueAsString(result);
+        return result instanceof Answered answered
+                ? new Result(objectMapper.writeValueAsString(answered.result()), answered.answer())
+                : new Result(objectMapper.writeValueAsString(result), null);
     }
 
     // --- Listings ---
 
     private Object searchListings(
-            ToolArguments arguments, ChatConversation conversation, Jwt jwt, Consumer<ChatEvent> events) {
+            ToolArguments arguments, String message, ChatConversation conversation, Jwt jwt,
+            Consumer<ChatEvent> events) {
         ListingCriteria criteria = arguments.isTrue("newSearch") ? ListingCriteria.NONE : conversation.criteria();
         Optional<String> placeName = arguments.text("place");
         List<String> unknownWords = List.of();
@@ -136,13 +154,14 @@ class ChatTools {
             PlaceSearchResponse places = placeFinder.find(placeName.get(), criteria.place(), jwt);
             if (places.places().isEmpty()) {
                 return places.isComplete()
-                        ? error("No place is called \"" + placeName.get() + "\". Ask the user for another name")
+                        ? new Answered(error("No place is called \"" + placeName.get() + "\""),
+                        answers.say(conversation.language(), "unknownPlace", "place", placeName.get()))
                         : error("The place search does not answer. Ask the user for a city or a district");
             }
             criteria = criteria.withPlace(places.places().getFirst(), null);
             unknownWords = places.ignoredWords();
         }
-        criteria = refined(criteria, arguments, conversation.shown());
+        criteria = refined(criteria, arguments, message, conversation.shown());
 
         ListingFinder.Found found = listingFinder.find(criteria, jwt);
         conversation.show(criteria, found.listings());
@@ -158,20 +177,18 @@ class ChatTools {
         }
         if (found.listings().isEmpty()) {
             result.put("alternatives", found.alternatives());
-            result.put("next", "Say that nothing matches, then offer these alternatives. Buttons are already shown");
             if (!found.alternatives().isEmpty()) {
                 events.accept(new ChatEvent.Suggestions(found.alternatives().stream()
                         .map(ListingFinder.Alternative::suggestion).toList()));
             }
         } else {
             result.put("shownAsCards", summaries(found.listings(), criteria.place() != null));
-            result.put("next", "The cards are on the screen. Answer in one or two short sentences");
         }
-        return result;
+        return new Answered(result, answers.found(conversation.language(), found, criteria.place(), unknownWords));
     }
 
     private static ListingCriteria refined(
-            ListingCriteria start, ToolArguments arguments, List<ExploreListingPinDto> shown) {
+            ListingCriteria start, ToolArguments arguments, String message, List<ExploreListingPinDto> shown) {
         ListingCriteria criteria = start;
         for (Criterion removed : arguments.choices("remove", Criterion.class)) {
             criteria = switch (removed) {
@@ -194,7 +211,8 @@ class ChatTools {
             max = areBothNew ? min : arguments.price("minPrice").isPresent() ? null : max;
             min = low;
         }
-        criteria = criteria.withPrices(min, max);
+        criteria = MemberWords.acceptAnyPrice(message)
+                ? criteria.withPrices(null, null) : criteria.withPrices(min, max);
 
         if (arguments.isTrue("cheaper") && arguments.price("maxPrice").isEmpty()) {
             Optional<BigDecimal> cheapest =
@@ -207,20 +225,23 @@ class ChatTools {
         if (radius.isPresent() && criteria.place() != null) {
             criteria = criteria.withPlace(criteria.place(), radius.get().doubleValue());
         }
-        Optional<Integer> exactly = arguments.count("bedrooms", 1, MAX_BEDROOMS);
-        Optional<Integer> atLeast = arguments.count("minBedrooms", 1, MAX_BEDROOMS);
-        if (exactly.isPresent() || atLeast.isPresent()) {
+        Optional<Integer> bedrooms = arguments.count("bedrooms", 1, MAX_BEDROOMS);
+        if (bedrooms.isPresent()) {
+            boolean isMinimum = arguments.isTrue("orMoreBedrooms") && MemberWords.wantAtLeast(message);
             criteria = criteria.withBedrooms(
-                    exactly.orElse(null), exactly.isPresent() ? null : atLeast.orElse(null));
+                    isMinimum ? null : bedrooms.get(), isMinimum ? bedrooms.get() : null);
         }
         List<ListingFeature> features = arguments.choices("features", ListingFeature.class);
-        if (!features.isEmpty()) {
+        if (!features.isEmpty() && features.size() <= MAX_FEATURES) {
             HashSet<ListingFeature> all = new HashSet<>(criteria.features());
             all.addAll(features);
             criteria = criteria.withFeatures(all);
         }
-        criteria = criteria.withPropertyType(
-                arguments.choice("propertyType", PropertyType.class).orElse(criteria.propertyType()));
+        PropertyType type = criteria.propertyType();
+        criteria = criteria.withPropertyType(MemberWords.propertyType(message)
+                .or(() -> type == null || MemberWords.mayNameAType(message)
+                        ? arguments.choice("propertyType", PropertyType.class) : Optional.empty())
+                .orElse(type));
         criteria = criteria.withRentalType(
                 arguments.choice("rentalType", RentalType.class).orElse(criteria.rentalType()));
         criteria = criteria.withFurnished(arguments.flag("furnished").orElse(criteria.furnished()));
@@ -247,25 +268,15 @@ class ChatTools {
         }).toList();
     }
 
+    /** Without the description: a false price or an order written there must not come out as a fact. */
     private Object details(ToolArguments arguments, ChatConversation conversation, Jwt jwt) {
         Optional<ExploreListingPinDto> shown = chosen(arguments, conversation);
         if (shown.isEmpty()) {
             return noSuchListing(conversation);
         }
         ListingResponse listing = listingService.get(shown.get().id(), jwt);
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("title", listing.title());
-        result.put("priceDh", listing.price().stripTrailingZeros().toPlainString());
-        result.put("bedrooms", listing.bedrooms());
-        result.put("bathrooms", listing.bathrooms());
-        result.put("areaM2", listing.area());
-        result.put("furnished", listing.furnished());
-        result.put("equipment", listing.features());
-        result.put("availableFrom", listing.availableFrom() == null ? "not specified" : listing.availableFrom());
-        result.put("ownerIsVerifiedAgent", listing.ownerVerified());
-        result.put("descriptionWrittenByTheOwner", listing.description()
-                .substring(0, Math.min(MAX_DESCRIPTION, listing.description().length())));
-        return result;
+        String details = answers.details(conversation.language(), listing);
+        return new Answered(Map.of("details", details), details);
     }
 
     private Object showOnMap(ChatConversation conversation, Consumer<ChatEvent> events) {
@@ -273,7 +284,8 @@ class ChatTools {
             return error("There is no listing to show. Search first");
         }
         events.accept(new ChatEvent.MapSelection(conversation.shown()));
-        return Map.of("shownOnMap", conversation.shown().size());
+        return new Answered(Map.of("shownOnMap", conversation.shown().size()),
+                answers.say(conversation.language(), "map"));
     }
 
     // --- Places ---
@@ -287,8 +299,14 @@ class ChatTools {
             return error(found.isComplete() ? "No place has this name" : "The place search does not answer");
         }
         events.accept(new ChatEvent.Places(places));
-        return Map.of("places", places.stream().map(ChatTools::nameOf).toList(),
-                "next", "The places are on the screen with a map button");
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("places", places.stream().map(ChatTools::nameOf).toList());
+        if (!found.ignoredWords().isEmpty()) {
+            result.put("wordsNotFoundInPlaceName", found.ignoredWords());
+        }
+        result.put("next", "The places are on the screen with a map button. "
+                + "If the user wants a home there, call search_listings now with the whole name the user gave");
+        return result;
     }
 
     // --- Actions that need the member ---
@@ -298,10 +316,19 @@ class ChatTools {
         if (chosen(arguments, conversation).filter(ExploreListingPinDto::isMine).isPresent()) {
             return error("This listing belongs to the user, who cannot contact themselves");
         }
-        return arguments.text("message")
+        return draft(arguments, conversation)
                 .map(message -> confirm(
                         Confirmation.Action.CONTACT_OWNER, message, arguments, conversation, events))
                 .orElseGet(() -> error("Write the message to the owner"));
+    }
+
+    /** The model writes Darija badly, and the owner reads this: a correct sentence that the member can change. */
+    private Optional<String> draft(ToolArguments arguments, ChatConversation conversation) {
+        return switch (conversation.language()) {
+            case DARIJA, DARIJA_ARABIC -> chosen(arguments, conversation).map(listing ->
+                    answers.say(conversation.language(), "contactDraft", "title", listing.title()));
+            case FRENCH, ENGLISH, ARABIC -> arguments.text("message");
+        };
     }
 
     private Object confirm(
@@ -314,31 +341,36 @@ class ChatTools {
         Confirmation confirmation = new Confirmation(UUID.randomUUID(), action, listing.get(), message);
         conversation.ask(confirmation);
         events.accept(confirmation);
-        return Map.of("done", false, "next", "Nothing is done yet. Ask the user to check and press the button");
+        return new Answered(Map.of("done", false, "next", "The user must press the button"),
+                answers.say(conversation.language(), switch (action) {
+                    case SAVE_FAVORITE -> "favorite";
+                    case CONTACT_OWNER -> "contact";
+                }));
     }
 
     // --- The rest of the application ---
 
-    private Object searchCommunities(ToolArguments arguments, Jwt jwt, Consumer<ChatEvent> events) {
+    private Object searchCommunities(
+            ToolArguments arguments, ChatConversation conversation, Jwt jwt, Consumer<ChatEvent> events) {
         List<CommunityResponse> communities = communityService.search(arguments.text("text").orElse(""), jwt)
                 .stream().limit(MAX_COMMUNITIES).toList();
         if (communities.isEmpty()) {
             return error("No community matches. The user can create one in the app");
         }
         events.accept(new ChatEvent.Communities(communities));
-        return Map.of("communities", communities.stream()
-                        .map(community -> Map.of("name", community.name(), "members", community.memberCount()))
-                        .toList(),
-                "next", "The communities are on the screen with a button");
+        return new Answered(Map.of("communities", communities.stream()
+                .map(community -> Map.of("name", community.name(), "members", community.memberCount())).toList()),
+                answers.say(conversation.language(), "communities"));
     }
 
-    private Object explainApp(ToolArguments arguments, Consumer<ChatEvent> events) {
+    private Object explainApp(
+            ToolArguments arguments, ChatConversation conversation, Consumer<ChatEvent> events) {
         return guide.find(arguments.text("topic").orElse(""), SecurityContextHolder.getContext().getAuthentication())
                 .<Object>map(topic -> {
                     events.accept(new ChatEvent.Screen(topic.button(), topic.route()));
-                    return Map.of("steps", topic.steps(), "button", topic.button(), "next",
-                            "Give all these steps in order, as a short numbered list in the language of the user. "
-                                    + "Keep the names between « » in French, as they are on the screen");
+                    List<String> steps = topic.stepsIn(conversation.language());
+                    return new Answered(Map.of("steps", steps, "button", topic.button()),
+                            answers.steps(conversation.language(), steps));
                 })
                 .orElseGet(() -> error("Unknown topic. The topics are " + String.join(", ", guide.names())));
     }

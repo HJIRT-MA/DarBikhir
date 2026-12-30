@@ -8,6 +8,10 @@ public interface ChatModel {
 
     boolean isConfigured();
 
+    /** Gets the model ready in the background, so that a slow start does not count as a slow answer. */
+    default void prepare() {
+    }
+
     /**
      * Continues the conversation until the model stops or asks for tools.
      *

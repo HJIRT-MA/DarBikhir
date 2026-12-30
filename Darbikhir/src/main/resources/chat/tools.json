@@ -1,7 +1,7 @@
 [
   {
     "name": "search_listings",
-    "description": "Searches the published rental listings and shows them as cards. Criteria of the current search are kept unless newSearch is true, so give only what is new.",
+    "description": "Searches the published rental listings, in or near any place, and shows them as cards. Criteria of the current search are kept unless newSearch is true, so give only what is new.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -13,8 +13,8 @@
         "cheaper": {"type": "boolean", "description": "true when the user wants cheaper listings than those shown, without an amount"},
         "propertyType": {"type": "string", "enum": ["APARTMENT", "HOUSE", "STUDIO", "ROOM"]},
         "rentalType": {"type": "string", "enum": ["LONG_TERM", "SHORT_TERM", "COLOCATION"], "description": "Only if the user asks for it. COLOCATION is a flat share"},
-        "bedrooms": {"type": "integer", "description": "Exact number of bedrooms"},
-        "minBedrooms": {"type": "integer", "description": "Only when the user says at least or more than"},
+        "bedrooms": {"type": "integer", "description": "Number of bedrooms"},
+        "orMoreBedrooms": {"type": "boolean", "description": "true only when the user says at least, or more"},
         "furnished": {"type": "boolean"},
         "features": {"type": "array", "items": {"type": "string", "enum": ["WIFI", "PARKING", "ELEVATOR", "AIR_CONDITIONING", "HEATING", "BALCONY", "EQUIPPED_KITCHEN", "WASHING_MACHINE", "SECURITY", "ACCESSIBLE", "NEAR_TRANSPORT", "PETS_ALLOWED", "NON_SMOKING", "QUIET"]}},
         "sort": {"type": "string", "enum": ["NEWEST", "PRICE_ASC", "PRICE_DESC"]},
@@ -24,7 +24,7 @@
   },
   {
     "name": "get_listing_details",
-    "description": "Reads the description, equipment and availability of one listing on the screen.",
+    "description": "Shows the equipment (wifi, parking...), area, bathrooms and availability of one listing on the screen.",
     "parameters": {
       "type": "object",
       "properties": {"number": {"type": "integer", "description": "Number of the listing on the screen, from 1"}},
@@ -38,7 +38,7 @@
   },
   {
     "name": "find_place",
-    "description": "Finds a city, district, street, school or other place of Morocco, when the user does not ask for homes.",
+    "description": "Shows where a place of Morocco is. Never use it when the user wants a home, a studio or an apartment: search_listings finds the place itself.",
     "parameters": {
       "type": "object",
       "properties": {"name": {"type": "string"}},
@@ -56,7 +56,7 @@
   },
   {
     "name": "contact_owner",
-    "description": "Prepares a message to the owner of a listing of the screen. The user can change it, then confirms with a button.",
+    "description": "Only when the user asks to contact or write to the owner. Prepares a message to the owner of a listing of the screen. The user can change it, then confirms with a button.",
     "parameters": {
       "type": "object",
       "properties": {

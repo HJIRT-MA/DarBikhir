@@ -42,6 +42,8 @@ Casablanca|Sidi Othmane|33.5570|-7.5604|سيدي عثمان
 Casablanca|*Twin Center|33.5867|-7.6326|twin,توين سنتر
 Casablanca|*Morocco Mall|33.5764|-7.7069|موروكو مول
 Casablanca|*Gare Casa-Voyageurs|33.5899|-7.5911|casa voyageurs
+# Missing in OpenStreetMap. Position published on https://etudiant.ma/etablissements/emsi-les-orangers
+Casablanca|*EMSI Les Orangers|33.5415|-7.6735|emsi orangers,emsi orange,ايمسي
 Rabat||34.0209|-6.8416|rbat,rbatt,الرباط
 Rabat|Agdal|33.9983|-6.8543|اكدال
 Rabat|Hassan|34.0182|-6.8308|حسان

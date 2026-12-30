@@ -1,6 +1,10 @@
 package com.darbikhir.chat.model;
 
 import com.darbikhir.config.AppProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
@@ -39,9 +43,13 @@ public class OllamaChatModel implements ChatModel {
     private static final int MAX_ANSWER_TOKENS = 500;
     /** Low: the answers must repeat what the tools say. */
     private static final double TEMPERATURE = 0.2;
-    /** Loading the model takes seconds, so it stays in memory between two messages. */
-    private static final String KEEP_LOADED = "30m";
+    /** Loading the model takes seconds, or minutes from a hard disk, so it stays in memory between two messages. */
+    private static final String KEEP_LOADED = "2h";
+    private static final Duration LOAD_TIMEOUT = Duration.ofMinutes(10);
 
+    private static final Logger log = LoggerFactory.getLogger(OllamaChatModel.class);
+
+    private final AtomicBoolean isPreparing = new AtomicBoolean();
     private final ObjectMapper objectMapper;
     private final AppProperties.Chat settings;
     private final HttpClient httpClient;
@@ -57,16 +65,39 @@ public class OllamaChatModel implements ChatModel {
         return StringUtils.hasText(settings.getModelUrl()) && StringUtils.hasText(settings.getModel());
     }
 
+    /** Ollama gives up loading when a question is abandoned, so the load has a request of its own. */
+    @Override
+    @EventListener(ApplicationReadyEvent.class)
+    public void prepare() {
+        if (!isConfigured() || !isPreparing.compareAndSet(false, true)) {
+            return;
+        }
+        httpClient.sendAsync(request(payload(List.of(), List.of()), LOAD_TIMEOUT),
+                HttpResponse.BodyHandlers.discarding()).whenComplete((response, failure) -> {
+                    isPreparing.set(false);
+                    if (failure == null && response.statusCode() == 200) {
+                        log.info("The model of the assistant is ready");
+                    } else {
+                        log.warn("The model of the assistant is not ready: {}", failure == null
+                                ? "status " + response.statusCode() : failure.getClass().getSimpleName());
+                    }
+                });
+    }
+
+    private HttpRequest request(String payload, Duration timeout) {
+        return HttpRequest.newBuilder(URI.create(settings.getModelUrl().trim() + "/api/chat"))
+                .timeout(timeout)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(payload))
+                .build();
+    }
+
     @Override
     public ModelReply reply(List<ModelMessage> messages, List<ToolSpec> tools, Consumer<String> onText) {
         if (!isConfigured()) {
             throw new ChatModelException("No chat model is configured");
         }
-        HttpRequest request = HttpRequest.newBuilder(URI.create(settings.getModelUrl().trim() + "/api/chat"))
-                .timeout(settings.getTimeout())
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(payload(messages, tools)))
-                .build();
+        HttpRequest request = request(payload(messages, tools), settings.getTimeout());
         long deadline = System.nanoTime() + settings.getTimeout().toNanos();
         HttpResponse<InputStream> response;
         try {

@@ -698,6 +698,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
           final isVisible = extent <= _floatingLimit;
           final selected = _controller.selected;
           final hasBanner = selected == null &&
+              !_controller.isShowingSelection &&
               !_route.isActive &&
               !_controller.isBannerDismissed;
           return Positioned(

@@ -122,11 +122,13 @@ class AssistantController extends ChangeNotifier {
         exchange._tool = tool;
       case TextWritten(:final text):
         exchange._tool = null;
-        final last = parts.lastOrNull;
-        if (last is TextPart) {
-          parts.last = TextPart(last.text + text);
+        // The sentence introduces the buttons, but the server sends them first.
+        final end = parts.lastIndexWhere((part) => !part.isButton) + 1;
+        final previous = end == 0 ? null : parts[end - 1];
+        if (previous is TextPart) {
+          parts[end - 1] = TextPart(previous.text + text);
         } else {
-          parts.add(TextPart(text.trimLeft()));
+          parts.insert(end, TextPart(text.trimLeft()));
         }
       case PartAdded(:final part):
         exchange._tool = null;

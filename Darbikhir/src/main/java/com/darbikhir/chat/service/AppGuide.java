@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -45,8 +46,20 @@ public class AppGuide {
     /**
      * @param about  what the topic is about, for the model
      * @param access null for every member
+     * @param steps  in French, English and Arabic. The names between « » stay in French, as on the screens
      */
-    record Topic(String topic, String about, String button, String route, Access access, List<String> steps) {
+    record Topic(
+            String topic, String about, String button, String route, Access access,
+            Map<ReplyLanguage, List<String>> steps) {
+
+        /** Darija has no usual written form: its steps are in the language read with the same letters. */
+        List<String> stepsIn(ReplyLanguage language) {
+            return steps.get(switch (language) {
+                case FRENCH, DARIJA -> ReplyLanguage.FRENCH;
+                case ENGLISH -> ReplyLanguage.ENGLISH;
+                case ARABIC, DARIJA_ARABIC -> ReplyLanguage.ARABIC;
+            });
+        }
     }
 
     /** "PUBLISH_LISTING: publish or create a rental listing; ..." */
@@ -66,7 +79,9 @@ public class AppGuide {
             }
             Topic first = byName(topic.access() == Access.SEMSAR ? BECOME_SEMSAR : BECOME_OWNER).orElseThrow();
             return new Topic(topic.topic(), topic.about(), first.button(), first.route(), null,
-                    Stream.concat(first.steps().stream(), topic.steps().stream()).toList());
+                    topic.steps().entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, steps ->
+                            Stream.concat(first.steps().get(steps.getKey()).stream(), steps.getValue().stream())
+                                    .toList())));
         });
     }
 

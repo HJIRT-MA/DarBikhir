@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,6 +28,7 @@ class OllamaChatModelTests {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final AtomicReference<String> received = new AtomicReference<>();
     private final List<String> written = new ArrayList<>();
+    private final AtomicInteger requests = new AtomicInteger();
     private HttpServer server;
     private int status = 200;
     private String answer = "";
@@ -37,6 +39,7 @@ class OllamaChatModelTests {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/api/chat", exchange -> {
+            requests.incrementAndGet();
             received.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             exchange.sendResponseHeaders(status, 0);
             OutputStream body = exchange.getResponseBody();
@@ -106,6 +109,23 @@ class OllamaChatModelTests {
         long start = System.nanoTime();
         assertThatThrownBy(() -> ask(Duration.ofMillis(700))).isInstanceOf(ChatModelException.class);
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void theModelIsLoadedOnceInTheBackgroundWithTheSameContext() throws Exception {
+        staysOpen = true;
+        OllamaChatModel model = model(Duration.ofSeconds(5));
+        model.prepare();
+        model.prepare();
+        for (int i = 0; i < 100 && received.get() == null; i++) {
+            Thread.sleep(20);
+        }
+        JsonNode sent = objectMapper.readTree(received.get());
+        assertThat(sent.path("messages").size()).isZero();
+        // Another size would make Ollama load the model again for the first question.
+        assertThat(sent.at("/options/num_ctx").asInt()).isEqualTo(8192);
+        Thread.sleep(200);
+        assertThat(requests).hasValue(1);
     }
 
     @Test

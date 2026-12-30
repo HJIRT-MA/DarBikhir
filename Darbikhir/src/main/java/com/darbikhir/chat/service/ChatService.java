@@ -148,6 +148,7 @@ public class ChatService {
             events.accept(new ChatEvent.Finished());
         } catch (ChatModelException ex) {
             log.warn("The assistant did not answer: {}", ex.getMessage());
+            model.prepare();
             events.accept(new ChatEvent.Failed(Reason.ASSISTANT_UNAVAILABLE));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -181,11 +182,17 @@ public class ChatService {
             if (reply.toolCalls().isEmpty()) {
                 break;
             }
-            for (ToolCall call : reply.toolCalls().stream().limit(MAX_TOOLS_PER_ROUND).toList()) {
+            List<String> answers = new ArrayList<>();
+            List<ToolCall> calls = reply.toolCalls().stream().limit(MAX_TOOLS_PER_ROUND).toList();
+            for (ToolCall call : calls) {
                 String result;
                 if (done.add(call.name() + call.arguments())) {
                     events.accept(new ChatEvent.Working(call.name()));
-                    result = tools.run(call, conversation, jwt, events);
+                    ChatTools.Result run = tools.run(call, text, conversation, jwt, events);
+                    result = run.text();
+                    if (run.answer() != null) {
+                        answers.add(run.answer());
+                    }
                     hasResult = true;
                 } else {
                     result = "{\"error\":\"Already done. Answer the user now\"}";
@@ -193,13 +200,25 @@ public class ChatService {
                 guard.trust(result);
                 turn.add(ModelMessage.toolResult(call.name(), result));
             }
+            if (answers.size() == calls.size()) {
+                String answer = String.join("\n", answers);
+                events.accept(new ChatEvent.Text(guard.accepted().isEmpty() ? answer : "\n" + answer));
+                turn.add(ModelMessage.assistant(new ModelReply(answer, List.of())));
+                conversation.remember(turn);
+                log(conversation, done);
+                return;
+            }
         }
         if (guard.accepted().isEmpty()) {
             ReplyLanguage language = conversation.language();
             events.accept(new ChatEvent.Text(hasResult ? language.found() : language.misunderstood()));
         }
         conversation.remember(turn);
-        log.info("SECURITY_AUDIT event=CHAT_ANSWERED conversationId={} tools={}", conversation.id(), done.size());
+        log(conversation, done);
+    }
+
+    private static void log(ChatConversation conversation, Set<String> toolCalls) {
+        log.info("SECURITY_AUDIT event=CHAT_ANSWERED conversationId={} tools={}", conversation.id(), toolCalls.size());
     }
 
     /** The rules, then what the server knows for sure: the model does not have to remember it. */

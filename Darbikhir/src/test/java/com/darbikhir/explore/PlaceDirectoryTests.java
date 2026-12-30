@@ -62,6 +62,7 @@ class PlaceDirectoryTests {
             "casablnca, casablanca",
             // The same name in several cities: the closest one first.
             "agdal, rabat/agdal",
+            "emsi ornagers, casablanca/emsi les orangers",
     })
     void searchesAPlaceDespiteAMistake(String text, String expectedKey) {
         assertThat(places.search(text, new GeoPoint(33.99, -6.85), 3)).first()
@@ -72,8 +73,8 @@ class PlaceDirectoryTests {
     void aShortOrUnknownTextFindsNoPlace() {
         GeoPoint near = new GeoPoint(33.57, -7.59);
         assertThat(places.search("a", near, 3)).isEmpty();
-        assertThat(places.search("emsi", near, 3)).isEmpty();
-        assertThat(places.search("emsi orangers", near, 3)).isEmpty();
+        assertThat(places.search("ensias", near, 3)).isEmpty();
+        assertThat(places.search("ecole primaire", near, 3)).isEmpty();
         assertThat(places.search("agdal", near, 1)).hasSize(1);
     }
 

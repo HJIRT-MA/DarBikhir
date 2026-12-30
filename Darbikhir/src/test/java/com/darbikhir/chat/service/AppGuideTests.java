@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -27,13 +26,28 @@ class AppGuideTests {
         for (String name : guide.names()) {
             AppGuide.Topic topic = guide.find(name, null).orElseThrow();
             assertThat(source).as(name).contains("'" + topic.route() + "'");
-            for (String step : topic.steps()) {
-                Matcher button = BUTTON_NAME.matcher(step);
-                while (button.find()) {
-                    assertThat(source).as(name + ": " + step).contains("'" + button.group(1));
-                }
+            for (String button : buttonsOf(topic, ReplyLanguage.FRENCH)) {
+                assertThat(source).as(name).contains("'" + button);
             }
         }
+    }
+
+    @Test
+    void theStepsAreTheSameInEveryLanguage() {
+        for (String name : guide.names()) {
+            AppGuide.Topic topic = guide.find(name, null).orElseThrow();
+            for (ReplyLanguage language : ReplyLanguage.values()) {
+                assertThat(topic.stepsIn(language)).as(name + " " + language)
+                        .hasSameSizeAs(topic.stepsIn(ReplyLanguage.FRENCH));
+                assertThat(buttonsOf(topic, language)).as(name + " " + language)
+                        .isEqualTo(buttonsOf(topic, ReplyLanguage.FRENCH));
+            }
+        }
+    }
+
+    private static List<String> buttonsOf(AppGuide.Topic topic, ReplyLanguage language) {
+        return topic.stepsIn(language).stream()
+                .flatMap(step -> BUTTON_NAME.matcher(step).results()).map(button -> button.group(1)).toList();
     }
 
     private static String applicationSource() throws IOException {

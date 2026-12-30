@@ -85,6 +85,10 @@ final class ChatConversation {
     }
 
     void speak(ReplyLanguage value) {
+        // Short sentences in Darija often have no word that sets them apart from Arabic.
+        if (value == ReplyLanguage.ARABIC && language == ReplyLanguage.DARIJA_ARABIC) {
+            return;
+        }
         language = value;
     }
 

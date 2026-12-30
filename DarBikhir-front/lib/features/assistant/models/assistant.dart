@@ -73,6 +73,12 @@ class AnswerFinished extends AssistantEvent {
 /// A piece of an answer, shown in the order of arrival.
 sealed class AnswerPart {
   const AnswerPart();
+
+  /// Something to tap, shown after the sentence that introduces it.
+  bool get isButton => switch (this) {
+        ScreenPart() || SuggestionsPart() || ConfirmationPart() => true,
+        _ => false,
+      };
 }
 
 class TextPart extends AnswerPart {
