@@ -9,6 +9,8 @@ import 'package:darbikhir_front/core/errors/app_exception.dart';
 import 'package:darbikhir_front/features/ai/data/ai_repository.dart';
 import 'package:darbikhir_front/features/ai/models/ai_search.dart';
 import 'package:darbikhir_front/core/storage/secure_token_storage.dart';
+import 'package:darbikhir_front/features/assistant/data/assistant_repository.dart';
+import 'package:darbikhir_front/features/assistant/models/assistant.dart';
 import 'package:darbikhir_front/features/auth/data/auth_repository.dart';
 import 'package:darbikhir_front/features/auth/data/auth_service.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
@@ -1626,3 +1628,65 @@ ExploreSources fakeExploreSources({
       recentPlaces: recentPlaces ?? FakeRecentPlaces(),
       routes: routes ?? FakeRouteSource(),
     );
+
+typedef AssistantQuestion = ({
+  String text,
+  String? conversationId,
+  bool isSuggested,
+});
+
+/// The conversation with the owner, once a message was sent.
+const dealConversationId = conversationId;
+
+/// Plays the prepared answers in order, one per question.
+class FakeAssistantRepository implements AssistantRepository {
+  FakeAssistantRepository([List<Stream<AssistantEvent>> answers = const []])
+      : answers = [...answers];
+
+  final List<Stream<AssistantEvent>> answers;
+  final List<AssistantQuestion> questions = [];
+  final List<({String confirmationId, bool isAccepted, String? message})>
+      decisions = [];
+  final List<String> forgotten = [];
+  CancelToken? lastCancelToken;
+  AppException? decisionError;
+
+  @override
+  Stream<AssistantEvent> ask(
+    String text, {
+    String? conversationId,
+    bool isSuggested = false,
+    CancelToken? cancelToken,
+  }) {
+    lastCancelToken = cancelToken;
+    questions.add(
+      (text: text, conversationId: conversationId, isSuggested: isSuggested),
+    );
+    return answers.isEmpty
+        ? Stream.fromIterable(const [AnswerFinished()])
+        : answers.removeAt(0);
+  }
+
+  @override
+  Future<String?> decide(
+    String conversationId,
+    String confirmationId, {
+    required bool isAccepted,
+    String? message,
+  }) async {
+    final error = decisionError;
+    if (error != null) throw error;
+    decisions.add(
+      (
+        confirmationId: confirmationId,
+        isAccepted: isAccepted,
+        message: message,
+      ),
+    );
+    return isAccepted && message != null ? dealConversationId : null;
+  }
+
+  @override
+  Future<void> forget(String conversationId) async =>
+      forgotten.add(conversationId);
+}

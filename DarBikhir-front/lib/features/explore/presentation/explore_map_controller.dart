@@ -74,6 +74,7 @@ class ExploreMapController extends ChangeNotifier {
   bool _isPointChosen = false;
   bool _hasActed = false;
   bool _isBannerDismissed = false;
+  bool _isShowingSelection = false;
   bool _isDisposed = false;
   int _page = 0;
   int _requestId = 0;
@@ -106,6 +107,9 @@ class ExploreMapController extends ChangeNotifier {
   /// The member moved the map: the area shown can be searched.
   bool get canSearchShownArea => _shownArea != null;
 
+  /// Only the listings chosen by the assistant are shown, see [showSelection].
+  bool get isShowingSelection => _isShowingSelection;
+
   ExploreZone? get chosenZone => _chosenZone;
 
   /// An area has no center to show, but a chosen place keeps its pin.
@@ -123,7 +127,11 @@ class ExploreMapController extends ChangeNotifier {
     const distance = Distance();
     final width = distance(area.northWest, area.northEast);
     final height = distance(area.northWest, area.southWest);
-    return CameraTarget(area.center, math.min(width, height) / 2200);
+    // All the prices of a selection, even far from each other in one direction only.
+    final side = _isShowingSelection
+        ? math.max(width, height)
+        : math.min(width, height);
+    return CameraTarget(area.center, side / 2200);
   }
 
   bool get isBannerDismissed => _isBannerDismissed;
@@ -133,7 +141,9 @@ class ExploreMapController extends ChangeNotifier {
     _notify();
   }
 
-  String get zoneName => isSearchingArea
+  String get zoneName => _isShowingSelection
+      ? 'Choix de l’assistant'
+      : isSearchingArea
       ? 'Zone affichée'
       : _chosenZone?.name ?? _result.zoneName ?? 'Autour de ce point';
 
@@ -217,6 +227,7 @@ class ExploreMapController extends ChangeNotifier {
     _isLocating = false;
     _hasActed = false;
     _isBannerDismissed = false;
+    _isShowingSelection = false;
     final wasStarted = _isStarted;
     _isStarted = false;
     _notify();
@@ -316,7 +327,7 @@ class ExploreMapController extends ChangeNotifier {
     _shownArea = null;
     _selected = null;
     _notice = null;
-    return refresh();
+    return _load();
   }
 
   /// A long press puts the pin anywhere.
@@ -325,7 +336,7 @@ class ExploreMapController extends ChangeNotifier {
     route.close();
     _placeAnchor(roundedPosition(point), null);
     _isPointChosen = true;
-    return refresh();
+    return _load();
   }
 
   Future<void> chooseZone(ExploreZone zone) {
@@ -337,7 +348,7 @@ class ExploreMapController extends ChangeNotifier {
 
   Future<void> _goTo(LatLng position, {ExploreZone? zone}) {
     _placeAnchor(position, zone);
-    return refresh();
+    return _load();
   }
 
   void _placeAnchor(LatLng position, ExploreZone? zone) {
@@ -369,7 +380,7 @@ class ExploreMapController extends ChangeNotifier {
     _filter = filter;
     _ignoredWords = const [];
     _selected = null;
-    return refresh();
+    return _load();
   }
 
   /// The form: a place (or the current one), a budget and a radius.
@@ -388,7 +399,7 @@ class ExploreMapController extends ChangeNotifier {
     // The radius chosen in the form is stronger than the one of the city.
     _zoneRadiusKm = null;
     _cameraTarget = CameraTarget(anchor.value, radiusKm);
-    return refresh();
+    return _load();
   }
 
   Future<void> widenZone() =>
@@ -458,7 +469,7 @@ class ExploreMapController extends ChangeNotifier {
       final zone = place.zone;
       if (zone != null) _remember(zone);
       _placeAnchor(zone?.center ?? anchor.value, zone ?? _chosenZone);
-      await refresh();
+      await _load();
 
       if (_filter.query.isNotEmpty &&
           _errorMessage == null &&
@@ -466,7 +477,7 @@ class ExploreMapController extends ChangeNotifier {
           _result.nearby.isEmpty) {
         _ignoredWords = [..._ignoredWords, ..._filter.query.split(' ')];
         _filter = _filter.withQuery('');
-        await refresh();
+        await _load();
       }
       if (session == _session &&
           zone == null &&
@@ -551,8 +562,47 @@ class ExploreMapController extends ChangeNotifier {
 
   // --- Loading ---
 
-  Future<void> refresh() async {
+  /// Exactly these listings, without the others around, until the member searches something else.
+  void showSelection(List<ExplorePin> pins) {
+    if (pins.isEmpty) return;
+    _requestId++;
+    _cancelToken?.cancel();
+    _hasActed = true;
+    route.close();
+    // Wider than the listings, so that no price is cut by the edge of the screen.
+    final points = pins.map((pin) => pin.position);
+    final bounds = LatLngBounds.fromPoints(points.toList());
+    final height = math.max((bounds.north - bounds.south) * 0.25, 0.004);
+    final width = math.max((bounds.east - bounds.west) * 0.25, 0.005);
+    final area = LatLngBounds.unsafe(
+      north: bounds.north + height,
+      south: bounds.south - height,
+      east: bounds.east + width,
+      west: bounds.west - width,
+    );
+    _placeAnchor(area.center, null);
+    _searchedArea = area;
+    _filter = const ListingFilter();
+    _ignoredWords = const [];
+    _errorMessage = null;
+    _result = ExploreResult(primary: pins, totalInZone: pins.length);
+    _isShowingSelection = true;
+    _isLoaded = true;
+    _isLoading = false;
+    _isLoadingMore = false;
+    _cameraTarget = lastTarget;
+    _notify();
+  }
+
+  /// Every listing of the area where the selection is.
+  Future<void> showAllOffers() => _load();
+
+  /// The same search again. A selection has nothing to search.
+  Future<void> refresh() => _isShowingSelection ? Future.value() : _load();
+
+  Future<void> _load() async {
     final requestId = ++_requestId;
+    _isShowingSelection = false;
     // The older answer would put its pins in the wrong place.
     _cancelToken?.cancel();
     final cancelToken = _cancelToken = CancelToken();

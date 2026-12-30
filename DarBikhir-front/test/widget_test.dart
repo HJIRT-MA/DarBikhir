@@ -25,6 +25,7 @@ Future<AuthController> _pumpApp(
       notificationRepository: FakeNotificationRepository(),
       proRepository: FakeProRepository(),
       aiRepository: FakeAiRepository(),
+      assistantRepository: FakeAssistantRepository(),
       exploreSources: fakeExploreSources(),
     ),
   );

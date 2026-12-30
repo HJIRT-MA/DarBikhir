@@ -5,6 +5,7 @@ import '../../../app/router.dart';
 import '../../../app/theme.dart';
 import '../../../shared/widgets/error_message.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../assistant/presentation/assistant_button.dart';
 import '../models/user_profile.dart';
 import 'auth_controller.dart';
 
@@ -30,6 +31,7 @@ class ProfileScreen extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Mon profil'),
             actions: [
+              AssistantButton(authController: controller),
               IconButton(
                 onPressed: state.isBusy ? null : controller.refreshProfile,
                 icon: const Icon(Icons.refresh_rounded),

@@ -1,0 +1,495 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router.dart';
+import '../../../app/theme.dart';
+import '../../../shared/widgets/back_or_home_button.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/error_message.dart';
+import '../../explore/models/explore.dart';
+import '../../explore/presentation/explore_map_controller.dart';
+import '../../explore/presentation/widgets/place_suggestions.dart';
+import '../../listings/data/listing_repository.dart';
+import '../../listings/models/listing.dart';
+import '../models/assistant.dart';
+import 'assistant_button.dart';
+import 'assistant_controller.dart';
+import 'widgets/chat_listing_card.dart';
+import 'widgets/confirmation_card.dart';
+
+class AssistantScreen extends StatefulWidget {
+  const AssistantScreen({
+    super.key,
+    required this.controller,
+    required this.listingRepository,
+    required this.mapController,
+  });
+
+  final AssistantController controller;
+  final ListingRepository listingRepository;
+  final ExploreMapController mapController;
+
+  @override
+  State<AssistantScreen> createState() => _AssistantScreenState();
+}
+
+class _AssistantScreenState extends State<AssistantScreen> {
+  static const _questions = [
+    'Un appartement à Hay Hassani entre 2500 et 4000 DH',
+    'Bghit chi studio 9rib l EMSI Orangers',
+    'Comment publier une annonce ?',
+    'Comment contacter un propriétaire ?',
+  ];
+
+  /// The screens of the bottom bar replace the current one; the others open above it.
+  static const _tabs = {
+    AppRoutes.explore,
+    AppRoutes.listings,
+    AppRoutes.community,
+    AppRoutes.favorites,
+    AppRoutes.myListings,
+    AppRoutes.profile,
+  };
+
+  final _textController = TextEditingController();
+  final _scrollController = ScrollController();
+
+  AssistantController get _controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller
+      ..addListener(_scrollToEnd)
+      ..onMapRequested = _showOnMap;
+    if (_controller.exchanges.isNotEmpty) _scrollToEnd();
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_scrollToEnd);
+    // The next screen may already have taken its place.
+    if (_controller.onMapRequested == _showOnMap) {
+      _controller.onMapRequested = null;
+    }
+    _textController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Follows the answer, unless the member scrolled up to read.
+  void _scrollToEnd() {
+    final isFollowing = !_scrollController.hasClients ||
+        _scrollController.position.extentAfter < 160;
+    if (!isFollowing) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    });
+  }
+
+  void _ask(String text, {bool isSuggested = false}) {
+    if (text.trim().isEmpty || _controller.isAnswering) return;
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+    }
+    _controller.ask(text, isSuggested: isSuggested);
+  }
+
+  void _send() {
+    if (_controller.isAnswering) return;
+    _ask(_textController.text);
+    _textController.clear();
+  }
+
+  void _startAgain() {
+    _textController.clear();
+    _controller.startNewConversation();
+  }
+
+  void _showOnMap(List<ExplorePin> pins) {
+    if (!mounted || pins.isEmpty) return;
+    widget.mapController.showSelection(pins);
+    context.go(AppRoutes.explore);
+  }
+
+  void _showPlace(ExploreZone place) {
+    widget.mapController.chooseZone(place);
+    context.go(AppRoutes.explore);
+  }
+
+  void _open(String route) =>
+      _tabs.contains(route) ? context.go(route) : context.push(route);
+
+  String? _photoUrl(ExplorePin pin) {
+    final path = pin.thumbnailUrl;
+    return path == null
+        ? null
+        : widget.listingRepository
+            .publicPhotoUrl(ListingImage(id: pin.id, url: path));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) {
+          final exchanges = _controller.exchanges;
+          return Scaffold(
+            appBar: AppBar(
+              title: const Text(AssistantButton.label),
+              leading: backOrHomeButton(
+                context,
+                route: AppRoutes.explore,
+                tooltip: 'Explorer',
+              ),
+              actions: [
+                if (exchanges.isNotEmpty)
+                  IconButton(
+                    onPressed: _startAgain,
+                    tooltip: 'Nouvelle conversation',
+                    icon: const Icon(Icons.add_comment_outlined),
+                  ),
+              ],
+            ),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: exchanges.isEmpty
+                            ? _buildWelcome()
+                            : ListView.builder(
+                                controller: _scrollController,
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                                itemCount: exchanges.length,
+                                itemBuilder: (context, index) => _buildExchange(
+                                  exchanges[index],
+                                  isLast: index == exchanges.length - 1,
+                                ),
+                              ),
+                      ),
+                      _buildInput(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+
+  Widget _buildWelcome() => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const EmptyState(
+            icon: AssistantButton.icon,
+            title: 'Comment puis-je vous aider ?',
+            message: 'Écrivez comme vous parlez, en français, en arabe, en '
+                'darija ou en anglais. Je cherche des annonces, je trouve des '
+                'lieux et j’explique l’application.',
+          ),
+          const SizedBox(height: 16),
+          for (final question in _questions)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OutlinedButton(
+                onPressed: () => _ask(question),
+                style: OutlinedButton.styleFrom(
+                  alignment: AlignmentDirectional.centerStart,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                ),
+                child: Text(question),
+              ),
+            ),
+        ],
+      );
+
+  Widget _buildExchange(Exchange exchange, {required bool isLast}) {
+    final error = exchange.error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: _Bubble(text: exchange.question, isMine: true),
+        ),
+        for (final part in exchange.parts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _buildPart(exchange, part, isLast: isLast),
+          ),
+        if (exchange.isWriting)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _Working(tool: exchange.tool),
+          ),
+        if (error != null) ...[
+          ErrorMessage(message: error),
+          if (isLast)
+            Wrap(
+              alignment: WrapAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => context.go(AppRoutes.explore),
+                  child: const Text('Recherche habituelle'),
+                ),
+                TextButton(
+                  onPressed: _controller.retry,
+                  child: const Text('Réessayer'),
+                ),
+              ],
+            ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildPart(Exchange exchange, AnswerPart part, {required bool isLast}) =>
+      switch (part) {
+        TextPart(:final text) => Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _Bubble(text: text, isMine: false),
+          ),
+        ListingsPart() => _buildListings(part),
+        MapPart(:final pins) => Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              onPressed: () => _showOnMap(pins),
+              icon: const Icon(Icons.map_outlined, size: 18),
+              label: Text(
+                pins.length == 1
+                    ? 'Revoir l’annonce sur la carte'
+                    : 'Revoir les ${pins.length} annonces sur la carte',
+              ),
+            ),
+          ),
+        PlacesPart(:final places) => Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final place in places)
+                  ListTile(
+                    onTap: () => _showPlace(place),
+                    leading: Icon(
+                      placeIcon(place),
+                      color: DarBikhirColors.primaryGreen,
+                    ),
+                    title: Text(place.name),
+                    subtitle: Text(place.subtitle),
+                    trailing: const Icon(
+                      Icons.map_outlined,
+                      semanticLabel: 'Voir sur la carte',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        CommunitiesPart(:final communities) => Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final community in communities)
+                  ListTile(
+                    onTap: () =>
+                        context.push(AppRoutes.communityPosts(community.slug)),
+                    leading: const Icon(
+                      Icons.forum_outlined,
+                      color: DarBikhirColors.primaryGreen,
+                    ),
+                    title: Text(community.name),
+                    subtitle: Text(
+                      community.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                  ),
+              ],
+            ),
+          ),
+        ScreenPart(:final label, :final route) => Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.icon(
+              onPressed: () => _open(route),
+              icon: const Icon(Icons.open_in_new_rounded, size: 18),
+              label: Text(label),
+            ),
+          ),
+        // An older suggestion would change another search than the one it was made for.
+        SuggestionsPart(:final suggestions) => isLast && !exchange.isWriting
+            ? Wrap(
+                spacing: 8,
+                children: [
+                  for (final suggestion in suggestions)
+                    ActionChip(
+                      label: Text(suggestion),
+                      onPressed: () => _ask(suggestion, isSuggested: true),
+                    ),
+                ],
+              )
+            : const SizedBox.shrink(),
+        ConfirmationPart() => ConfirmationCard(
+            key: ValueKey(part.id),
+            confirmation: part,
+            controller: _controller,
+            photoUrl: _photoUrl(part.pin),
+            onOpenConversation: (id) =>
+                context.push(AppRoutes.conversation(id)),
+          ),
+      };
+
+  Widget _buildListings(ListingsPart part) {
+    final theme = Theme.of(context);
+    final labels = part.criteria.labels;
+    final count = part.pins.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          [
+            part.total == 0
+                ? 'Aucune annonce'
+                : count < part.total
+                    ? '$count premières annonces sur ${part.total}'
+                    : count == 1
+                        ? '1 annonce'
+                        : '$count annonces',
+            ...labels,
+          ].join(' · '),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        for (final pin in part.pins)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: ChatListingCard(
+              key: ValueKey('chat-${pin.id}'),
+              pin: pin,
+              photoUrl: _photoUrl(pin),
+              onOpen: () => context.push(AppRoutes.listing(pin.id)),
+              onShowOnMap: () => _showOnMap([pin]),
+            ),
+          ),
+        if (count > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OutlinedButton.icon(
+              onPressed: () => _showOnMap(part.pins),
+              icon: const Icon(Icons.map_outlined, size: 18),
+              label: Text('Voir les $count sur la carte'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildInput() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 6, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _textController,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: AssistantController.maxLength,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _send(),
+                decoration: const InputDecoration(
+                  hintText: 'Votre question',
+                  counterText: '',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: _controller.isAnswering ? null : _send,
+              tooltip: 'Envoyer',
+              color: DarBikhirColors.primaryGreen,
+              icon: const Icon(Icons.send_rounded),
+            ),
+          ],
+        ),
+      );
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.text, required this.isMine});
+
+  static final _firstLetter = RegExp(r'\p{L}', unicode: true);
+  static final _arabic = RegExp(r'\p{Script=Arabic}', unicode: true);
+
+  final String text;
+  final bool isMine;
+
+  /// The app is in French, but an answer in Arabic is read from right to left.
+  TextDirection get _direction {
+    final first = _firstLetter.firstMatch(text)?.group(0);
+    return first != null && _arabic.hasMatch(first)
+        ? TextDirection.rtl
+        : TextDirection.ltr;
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: isMine
+            ? const EdgeInsetsDirectional.only(start: 40, bottom: 12, top: 4)
+            : const EdgeInsetsDirectional.only(end: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color:
+              isMine ? DarBikhirColors.primaryGreen : DarBikhirColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: isMine
+              ? null
+              : Border.all(color: Theme.of(context).dividerColor),
+        ),
+        child: SelectableText(
+          text,
+          textDirection: _direction,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: isMine ? Colors.white : null,
+                height: 1.4,
+              ),
+        ),
+      );
+}
+
+class _Working extends StatelessWidget {
+  const _Working({required this.tool});
+
+  final String? tool;
+
+  String get _label => switch (tool) {
+        'search_listings' => 'Recherche des annonces…',
+        'get_listing_details' => 'Lecture de l’annonce…',
+        'find_place' => 'Recherche du lieu…',
+        'search_communities' => 'Recherche des communautés…',
+        'save_favorite' || 'contact_owner' => 'Préparation…',
+        _ => 'L’assistant réfléchit…',
+      };
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        liveRegion: true,
+        child: Row(
+          children: [
+            const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(_label)),
+          ],
+        ),
+      );
+}

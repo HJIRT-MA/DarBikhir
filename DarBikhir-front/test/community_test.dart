@@ -34,6 +34,7 @@ Future<void> _openApp(
       notificationRepository: FakeNotificationRepository(),
       proRepository: FakeProRepository(),
       aiRepository: FakeAiRepository(),
+      assistantRepository: FakeAssistantRepository(),
       exploreSources: fakeExploreSources(),
     ),
   );

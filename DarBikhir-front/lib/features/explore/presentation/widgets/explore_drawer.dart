@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
+import '../../../assistant/presentation/assistant_button.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../../../notifications/presentation/notification_controllers.dart';
 import '../explore_theme.dart';
@@ -98,6 +99,12 @@ class ExploreDrawer extends StatelessWidget {
           () => context.go(AppRoutes.listings),
         ),
         _entry(context, Icons.auto_awesome_rounded, 'DarAI', onOpenDarAi),
+        _entry(
+          context,
+          AssistantButton.icon,
+          AssistantButton.label,
+          () => openAssistant(context, authController),
+        ),
         _entry(
           context,
           Icons.favorite_border_rounded,

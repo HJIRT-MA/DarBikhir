@@ -58,6 +58,7 @@ Widget _app({
       notificationRepository: FakeNotificationRepository(),
       proRepository: FakeProRepository(),
       aiRepository: FakeAiRepository(),
+      assistantRepository: FakeAssistantRepository(),
       exploreSources: fakeExploreSources(),
     );
 

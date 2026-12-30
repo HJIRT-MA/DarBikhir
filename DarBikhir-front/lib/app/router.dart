@@ -4,6 +4,8 @@ import 'package:latlong2/latlong.dart';
 
 import '../features/ai/data/ai_repository.dart';
 import '../features/ai/presentation/ai_search_screen.dart';
+import '../features/assistant/presentation/assistant_controller.dart';
+import '../features/assistant/presentation/assistant_screen.dart';
 import '../features/auth/models/auth_state.dart';
 import '../features/auth/presentation/about_screen.dart';
 import '../features/auth/presentation/auth_controller.dart';
@@ -61,6 +63,7 @@ class AppRoutes {
   static const explore = '/explore';
   static const listings = '/listings';
   static const aiSearch = '/ai-search';
+  static const assistant = '/assistant';
   static const community = '/community';
   static const communitySearch = '/community-search';
   static const newCommunity = '/new-community';
@@ -135,6 +138,7 @@ bool _isProtectedRoute(String location) =>
     location == AppRoutes.session ||
     location == AppRoutes.notifications ||
     location == AppRoutes.aiSearch ||
+    location == AppRoutes.assistant ||
     location == AppRoutes.semsarApplication ||
     location == AppRoutes.messages ||
     location.startsWith('${AppRoutes.messages}/') ||
@@ -157,6 +161,7 @@ GoRouter createAppRouter({
   required NotificationRepository notificationRepository,
   required ProRepository proRepository,
   required AiRepository aiRepository,
+  required AssistantController assistantController,
   required ExploreController exploreController,
   required ExploreMapController exploreMapController,
   required ExploreSources exploreSources,
@@ -296,6 +301,7 @@ GoRouter createAppRouter({
             builder: (context, state) => MyListingsScreen(
               repository: listingRepository,
               exploreController: exploreController,
+              authController: authController,
             ),
           ),
           GoRoute(
@@ -490,6 +496,14 @@ GoRouter createAppRouter({
           key: ValueKey(state.pathParameters['id']),
           userId: state.pathParameters['id']!,
           repository: proRepository,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.assistant,
+        builder: (context, state) => AssistantScreen(
+          controller: assistantController,
+          listingRepository: listingRepository,
+          mapController: exploreMapController,
         ),
       ),
       GoRoute(

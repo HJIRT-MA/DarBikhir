@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../app/router.dart';
 import '../../../core/config/map_config.dart';
+import '../../assistant/presentation/assistant_button.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/sign_in_prompt.dart';
 import '../../notifications/presentation/notification_controllers.dart';
@@ -736,6 +737,15 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                                 ),
                                 const SizedBox(height: 10),
                               ],
+                              MapCircleButton(
+                                icon: AssistantButton.icon,
+                                tooltip: AssistantButton.label,
+                                onPressed: () => openAssistant(
+                                  context,
+                                  widget.authController,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
                               MapCircleButton(
                                 icon: Icons.my_location_rounded,
                                 tooltip: 'Revenir à ma position',

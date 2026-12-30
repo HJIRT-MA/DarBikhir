@@ -37,6 +37,7 @@ Future<AuthController> _openApp(
       notificationRepository: notifications ?? FakeNotificationRepository(),
       proRepository: FakeProRepository(),
       aiRepository: FakeAiRepository(),
+      assistantRepository: FakeAssistantRepository(),
       exploreSources: fakeExploreSources(),
     ),
   );

@@ -7,6 +7,8 @@ import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/hidden_notice.dart';
 import '../../../shared/widgets/paged_list_view.dart';
+import '../../assistant/presentation/assistant_button.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../data/listing_repository.dart';
 import '../models/listing.dart';
 import 'listing_list_controller.dart';
@@ -17,10 +19,12 @@ class MyListingsScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.exploreController,
+    required this.authController,
   });
 
   final ListingRepository repository;
   final ExploreController exploreController;
+  final AuthController authController;
 
   @override
   State<MyListingsScreen> createState() => _MyListingsScreenState();
@@ -102,7 +106,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes annonces')),
+      appBar: AppBar(
+        title: const Text('Mes annonces'),
+        actions: [AssistantButton(authController: widget.authController)],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _open(AppRoutes.newListing),
         icon: const Icon(Icons.add_rounded),

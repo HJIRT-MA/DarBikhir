@@ -54,6 +54,7 @@ Future<void> _openExplore(
       notificationRepository: FakeNotificationRepository(),
       proRepository: FakeProRepository(),
       aiRepository: ai ?? FakeAiRepository(),
+      assistantRepository: FakeAssistantRepository(),
       exploreSources: fakeExploreSources(),
     ),
   );

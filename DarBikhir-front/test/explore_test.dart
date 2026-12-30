@@ -163,6 +163,7 @@ class _App {
         notificationRepository: notifications,
         proRepository: FakeProRepository(),
         aiRepository: ai,
+        assistantRepository: FakeAssistantRepository(),
         exploreSources: fakeExploreSources(
           repository: explore,
           location: location,

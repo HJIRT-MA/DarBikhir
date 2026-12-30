@@ -5,6 +5,7 @@ import '../../../app/router.dart';
 import '../../../app/theme.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/paged_list_view.dart';
+import '../../assistant/presentation/assistant_button.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/sign_in_prompt.dart';
 import '../../notifications/presentation/notification_controllers.dart';
@@ -84,6 +85,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       appBar: AppBar(
         title: const Text('DarBikhir'),
         actions: [
+          AssistantButton(authController: widget.authController),
           MemberActions(
             authController: widget.authController,
             unreadController: widget.unreadController,

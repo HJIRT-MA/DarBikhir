@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../assistant/presentation/assistant_button.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/sign_in_prompt.dart';
 import '../data/community_repository.dart';
@@ -90,6 +91,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen>
       appBar: AppBar(
         title: const Text('Communauté'),
         actions: [
+          AssistantButton(authController: widget.authController),
           IconButton(
             onPressed: () => context.push(AppRoutes.communitySearch),
             tooltip: 'Rechercher',

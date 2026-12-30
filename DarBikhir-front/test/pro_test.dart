@@ -47,6 +47,7 @@ Future<FakeAuthRepository> _openApp(
       notificationRepository: notifications ?? FakeNotificationRepository(),
       proRepository: pro ?? FakeProRepository(),
       aiRepository: FakeAiRepository(),
+      assistantRepository: FakeAssistantRepository(),
       exploreSources: fakeExploreSources(),
     ),
   );

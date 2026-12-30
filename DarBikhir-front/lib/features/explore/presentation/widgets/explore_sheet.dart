@@ -78,8 +78,11 @@ class ExploreSheet extends StatelessWidget {
             ),
             _Criteria(controller: controller),
             _Notices(controller: controller, onChooseZone: onSearch),
-            _Places(controller: controller),
-            _Categories(controller: controller, onBudget: onSearch),
+            // The choice of the assistant comes first; the search bar still leaves it.
+            if (!controller.isShowingSelection) ...[
+              _Places(controller: controller),
+              _Categories(controller: controller, onBudget: onSearch),
+            ],
             if (!isSparse) nearby,
             _ZoneTitle(controller: controller),
             if (!controller.isSearchingArea) _Radius(controller: controller),
@@ -260,6 +263,13 @@ class _Notices extends StatelessWidget {
     final notice = controller.notice;
     return Column(
       children: [
+        if (controller.isShowingSelection)
+          _Notice(
+            icon: Icons.auto_awesome_rounded,
+            text: 'Seules les annonces de l’assistant sont affichées.',
+            action: 'Toutes les offres',
+            onPressed: controller.showAllOffers,
+          ),
         if (error != null)
           _Notice(
             icon: Icons.cloud_off_rounded,
@@ -275,7 +285,7 @@ class _Notices extends StatelessWidget {
             action: 'Choisir un quartier',
             onPressed: onChooseZone,
           )
-        else if (problem != null)
+        else if (problem != null && !controller.isShowingSelection)
           _Notice(
             icon: Icons.location_off_outlined,
             text: problem == LocationProblem.denied

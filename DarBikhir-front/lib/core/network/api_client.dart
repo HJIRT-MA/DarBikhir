@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -5,7 +6,11 @@ import 'package:dio/dio.dart';
 import '../config/app_config.dart';
 import '../errors/app_exception.dart';
 import '../storage/secure_token_storage.dart';
+import 'browser_streaming.dart';
 import 'cors_warning.dart';
+
+/// One event of an answer that is still being written.
+typedef ServerEvent = ({String name, Map<String, dynamic> data});
 
 typedef TokenRefreshCallback = Future<String?> Function();
 
@@ -31,6 +36,7 @@ class ApiClient {
             ) {
     _configuredOrigin = Uri.tryParse(_config.apiBaseUrl);
     hideCorsWarning(_dio);
+    streamInBrowser(_dio);
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: _handleRequest,
@@ -245,6 +251,70 @@ class ApiClient {
     }
   }
 
+  /// The server-sent events of the answer, as they arrive.
+  Stream<ServerEvent> postForEvents(
+    String path,
+    Map<String, dynamic> body, {
+    CancelToken? cancelToken,
+  }) async* {
+    final Response<ResponseBody> response;
+    try {
+      response = await _dio.post<ResponseBody>(
+        path,
+        data: body,
+        cancelToken: cancelToken,
+        options: Options(
+          responseType: ResponseType.stream,
+          // Between two events: the server has its own shorter limit.
+          receiveTimeout: const Duration(minutes: 3),
+          headers: const {'Accept': 'text/event-stream, application/json'},
+        ),
+      );
+    } on DioException catch (e) {
+      await _readErrorBody(e);
+      throw _mapDioException(e);
+    }
+    final lines = response.data!.stream
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+    var name = '';
+    try {
+      await for (final line in lines) {
+        if (line.startsWith('event:')) {
+          name = line.substring('event:'.length).trim();
+        } else if (line.startsWith('data:')) {
+          final data = jsonDecode(line.substring('data:'.length));
+          if (data is Map<String, dynamic>) yield (name: name, data: data);
+        }
+      }
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    } on FormatException {
+      throw AppException.backendUnavailable();
+    } on Exception catch (e) {
+      // The connection stopped: each platform has its own error for that.
+      throw AppException.network(
+        'La connexion a été coupée. Vérifiez votre réseau et réessayez.',
+        '${e.runtimeType}',
+      );
+    }
+  }
+
+  /// The refusal of a streamed request is a stream too, but its reason is needed.
+  static Future<void> _readErrorBody(DioException e) async {
+    final response = e.response;
+    final body = response?.data;
+    if (body is! ResponseBody) return;
+    try {
+      response!.data = jsonDecode(
+        await utf8.decoder.bind(body.stream.cast<List<int>>()).join(),
+      );
+    } catch (_) {
+      response!.data = null;
+    }
+  }
+
   Map<String, dynamic> _requireJsonBody(Response<Map<String, dynamic>> response) {
     final data = response.data;
     if (data == null) {
@@ -297,6 +367,11 @@ class ApiClient {
       if (data is Map && data['error'] == 'AUTH_SERVICE_UNAVAILABLE') {
         return AppException.keycloakUnavailable(
           cause: 'the backend cannot reach the keys of Keycloak',
+        );
+      }
+      if (data is Map && data['error'] == 'SERVICE_UNAVAILABLE') {
+        return AppException.backendUnavailable(
+          'Ce service est momentanément indisponible. Réessayez plus tard.',
         );
       }
     }
