@@ -134,6 +134,14 @@ Branch `feat/j6-ai-staging`, from `main`.
 - [x] Moderators of each community: reports, removals, pinned and closed posts, bans.
 - [ ] **[YOU]** Try it with two accounts, on the phone or in the browser.
 
+**Chatbot** (branch `feat/chatbot`, on top of the communities; rules in `docs/design/chatbot.md`)
+
+- [x] **DECIDE** Provider: a local model with Ollama, `qwen3.5:4b`, free and private (chosen on 29 December).
+- [x] Backend: tools on the existing services with the rights of the member, streamed answers, limits, memory of the search, confirmations.
+- [x] Flutter: button on the main screens, listing cards, exact selection on the map, suggested questions, new conversation.
+- [ ] **[YOU]** Try the six scenarios of `docs/design/chatbot.md` on the phone or in the browser.
+- [ ] **DECIDE** Model of the public version: a server with a graphics card for Ollama, or a paid API (cost and Moroccan Law 09-08 check first).
+
 **Security and quality**
 
 - [ ] CI: add a static analysis tool (Semgrep or CodeQL), a Trivy scan of the Docker image, and Dependabot.

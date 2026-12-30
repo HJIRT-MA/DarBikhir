@@ -1,4 +1,4 @@
-# Starts DarBikhir in the right order: Docker, PostgreSQL, Keycloak, backend, then the app.
+# Starts DarBikhir in the right order: Docker, PostgreSQL, Keycloak, Ollama, backend, then the app.
 #
 #   .\start.cmd                 app on the phone plugged in with a cable, else in Chrome
 #   .\start.cmd -App web        app in Chrome
@@ -53,7 +53,17 @@ if (-not $isUp) { throw 'A container did not start. To see why: docker compose l
 $issuer = 'http://localhost:8080/realms/darbikhir'
 if (-not (Test-Url "$issuer/.well-known/openid-configuration")) { throw "Keycloak runs but $issuer does not answer." }
 
-# 3. Backend
+# 3. Model of the assistant. Without it, everything else works and the chat says that it is unavailable.
+$ollama = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+if (-not (Test-Path $ollama)) {
+    Write-Step 'Ollama is not installed: the assistant will be unavailable (see README, section 5)'
+}
+elseif (-not (Test-Url 'http://127.0.0.1:11434/api/version')) {
+    Write-Step 'Starting Ollama for the assistant'
+    Start-Process $ollama -ArgumentList 'serve' -WindowStyle Hidden
+}
+
+# 4. Backend
 $health = 'http://localhost:8081/actuator/health'
 if (Test-Url $health) {
     Write-Step 'The backend is already running'
@@ -68,7 +78,7 @@ else {
 Write-Step 'Servers ready: http://localhost:8080 (Keycloak) and http://localhost:8081 (backend)'
 if ($App -eq 'none') { return }
 
-# 4. App
+# 5. App
 $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
 $phone = $null
 if ($App -ne 'web' -and (Test-Path $adb)) {

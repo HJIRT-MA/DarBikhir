@@ -60,12 +60,12 @@ Couleurs dans `explore_theme.dart` ; un test vérifie que chaque texte a un cont
 
 ## Lieux absents d'OpenStreetMap
 
-Vérifié le 29 décembre 2026 avec le vrai service. Rien n'est écrit en dur : un lieu ajouté sur openstreetmap.org apparaît ici après la mise à jour du serveur Photon.
+Vérifié le 29 décembre 2026 avec le vrai service. Une seule exception est écrite dans `geo/places.txt` : EMSI Les Orangers. Un lieu ajouté sur openstreetmap.org apparaît ici après la mise à jour du serveur Photon.
 
 | Recherche | Résultat |
 |---|---|
 | Bayt Al Maarifa, Hay Hassani, الحي الحسني, Morocco Mall, gare Casa Voyageurs (même avec une faute) | Trouvés |
-| EMSI Orangers, EMSI Ornagers | Le campus manque. L'application le dit et propose les autres EMSI |
+| EMSI Orangers, EMSI Ornagers | Le campus manque dans OpenStreetMap. Il est ajouté aux lieux connus, avec la position publiée sur [etudiant.ma](https://etudiant.ma/etablissements/emsi-les-orangers) |
 | NARSA | Seule l'agence de Biougra existe |
 | 12 rue Ibn Batouta, 45 boulevard Zerktouni (Casablanca) | Rue trouvée, numéro absent et signalé |
 | CHU Ibn Rochd (Casablanca) | Manque sous ce nom : des hôpitaux de l'avenue Ibn Rochd à Rabat sont proposés |

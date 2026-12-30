@@ -52,6 +52,7 @@ DarBikhir/
         │   ├── java/com/darbikhir/
         │   │   ├── DarbikhirApplication.java
         │   │   ├── ai/                     # DarAI natural-language search (LLM + rule-based fallback)
+        │   │   ├── chat/                   # Assistant: local model, tools, streamed answers
         │   │   ├── config/                 # AppProperties, OpenApiConfig
         │   │   ├── security/               # SecurityConfig, KeycloakJwtAuthenticationConverter, AudienceValidator, 401/403 handlers
         │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse, photo processing and storage, rate limits
@@ -135,6 +136,10 @@ Key variables (all configurable via environment variables; never commit `.env`):
 | `AI_LLM_API_KEY` | empty | API key for LLM provider (set in `.env` only, never committed) |
 | `AI_LLM_MODEL` | empty | Model identifier when `AI_PROVIDER=llm` |
 | `AI_TIMEOUT` | `4s` | Timeout before DarAI falls back to the deterministic rule-based parser |
+| `CHAT_MODEL_URL` | `http://localhost:11434` | Address of Ollama for the assistant; empty to turn it off |
+| `CHAT_MODEL` | `qwen3.5:4b` | Model of the assistant, downloaded once with `ollama pull` |
+| `CHAT_TIMEOUT` | `90s` | Limit for one answer of the model, including its loading |
+| `CHAT_MESSAGES_PER_HOUR` | `40` | Messages to the assistant per member |
 | `PLACE_SEARCH_URL` | `https://photon.komoot.io/api/` | Photon server (OpenStreetMap, no key) for the search of places; the public one is for light use only |
 | `PLACE_SEARCH_TIMEOUT` | `5s` | After it, only the known cities and districts are suggested |
 | `DOCUMENT_RETENTION` | `30d` | How long the documents of a semsar are kept after the decision |
@@ -196,6 +201,16 @@ adb reverse --list                                 # must show 8080 and 8081 wit
 - **Keycloak starts again and again**: `docker compose logs keycloak postgres`. Keycloak stops when PostgreSQL does not answer, and Docker tries again.
 - **During an outage**, members who are signed in keep working while their token is valid (15 minutes): the backend keeps the last known public keys for one hour and still checks every token. The app then tries again by itself; no restart is needed.
 - **Back up the accounts**: `docker exec darbikhir-postgres pg_dump -U darbikhir -Fc -f /tmp/keycloak.dump keycloak`, then `docker cp darbikhir-postgres:/tmp/keycloak.dump backups/`.
+
+### Model of the assistant
+
+The assistant needs [Ollama](https://ollama.com/download) 0.30 or later on the computer, and its model once (3.3 GB):
+
+```powershell
+ollama pull qwen3.5:4b
+```
+
+`start.cmd` starts Ollama when it is installed. The model uses about 4 GB of the graphics card. The backend loads it in the background when it starts, and it leaves the memory after 2 hours without use. The load takes a few seconds from an SSD but up to 4 minutes from a hard disk: until then, the assistant may ask to try again. Ollama stores its models in the folder of the `OLLAMA_MODELS` variable. Without Ollama, the rest of the app works and the chat says that it is unavailable.
 
 To also run the Spring Boot backend inside Docker:
 
@@ -387,6 +402,16 @@ Every route needs an `ACTIVE` account. A conversation answers `404` to everyone 
 | `GET` | `/api/v1/crm/dashboard` | `SEMSAR` | Prospects per stage and published listings |
 
 Documents are PDF, JPEG or PNG files of 5 MB at most, stored apart from the photos and deleted 30 days after the decision. **Use fake documents only**: the obligations of Moroccan Law 09-08 are still to be confirmed. The badge says which documents were checked; it is not a guarantee. The rules are described in [`docs/design/j5-pro.md`](docs/design/j5-pro.md).
+
+### Assistant
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/chat/messages` | `ACTIVE` user | Asks the assistant (`conversationId` or nothing for a new conversation, `text` of 500 characters, `suggested`); answers with server-sent events (`started`, `working`, `text`, `listings`, `map`, `places`, `communities`, `screen`, `suggestions`, `confirmation`, `failed`, `finished`) |
+| `POST` | `/api/v1/chat/conversations/{id}/confirmations/{confirmationId}` | Member of the conversation | Accepts or refuses a favorite or a message to an owner (`accepted`, corrected `message`); nothing is done before this call, which works once |
+| `DELETE` | `/api/v1/chat/conversations/{id}` | Member of the conversation | Forgets the conversation |
+
+The model runs on this computer with [Ollama](https://ollama.com): no key, no cost, and no message leaves the machine. Conversations stay in memory for one hour and are neither stored nor logged. Each member is limited to 40 messages per hour (`429`), the backend answers `503` when the assistant is turned off, and the rules are in `docs/design/chatbot.md`.
 
 ### DarAI natural-language search
 
