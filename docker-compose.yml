@@ -87,6 +87,8 @@ services:
       dockerfile: Dockerfile
     container_name: darbikhir-backend
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -110,6 +112,11 @@ services:
       DOCUMENT_RETENTION: ${DOCUMENT_RETENTION:-30d}
       PLACE_SEARCH_URL: ${PLACE_SEARCH_URL:-https://photon.komoot.io/api/}
       PLACE_SEARCH_TIMEOUT: ${PLACE_SEARCH_TIMEOUT:-5s}
+      # Ollama runs on the computer itself, to use its graphics card.
+      CHAT_MODEL_URL: ${CHAT_MODEL_URL_DOCKER:-http://host.docker.internal:11434}
+      CHAT_MODEL: ${CHAT_MODEL:-qwen3.5:4b}
+      CHAT_TIMEOUT: ${CHAT_TIMEOUT:-90s}
+      CHAT_MESSAGES_PER_HOUR: ${CHAT_MESSAGES_PER_HOUR:-40}
       AI_PROVIDER: ${AI_PROVIDER:-rule-based}
       AI_LLM_ENDPOINT: ${AI_LLM_ENDPOINT:-}
       AI_LLM_API_KEY: ${AI_LLM_API_KEY:-}

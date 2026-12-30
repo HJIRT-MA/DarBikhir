@@ -12,6 +12,7 @@ public class AppProperties {
     private final Security security = new Security();
     private final Storage storage = new Storage();
     private final Ai ai = new Ai();
+    private final Chat chat = new Chat();
     private final Limits limits = new Limits();
     private final Deal deal = new Deal();
     private final Verification verification = new Verification();
@@ -31,6 +32,10 @@ public class AppProperties {
 
     public Ai getAi() {
         return ai;
+    }
+
+    public Chat getChat() {
+        return chat;
     }
 
     public Limits getLimits() {
@@ -154,6 +159,7 @@ public class AppProperties {
         private int proposalsPerHour = 20;
         private int documentsPerHour = 20;
         private int aiSearchesPerHour = 30;
+        private int chatMessagesPerHour = 40;
         private int placeSearchesPerHour = 300;
         private int reportsBeforeHiding = 50;
 
@@ -245,6 +251,14 @@ public class AppProperties {
             this.aiSearchesPerHour = aiSearchesPerHour;
         }
 
+        public int getChatMessagesPerHour() {
+            return chatMessagesPerHour;
+        }
+
+        public void setChatMessagesPerHour(int chatMessagesPerHour) {
+            this.chatMessagesPerHour = chatMessagesPerHour;
+        }
+
         public int getPlaceSearchesPerHour() {
             return placeSearchesPerHour;
         }
@@ -299,6 +313,38 @@ public class AppProperties {
 
         public void setPhotonUrl(String photonUrl) {
             this.photonUrl = photonUrl;
+        }
+
+        public Duration getTimeout() {
+            return timeout;
+        }
+
+        public void setTimeout(Duration timeout) {
+            this.timeout = timeout;
+        }
+    }
+
+    /** The assistant. An empty address turns it off. */
+    public static class Chat {
+        private String modelUrl = "";
+        private String model = "";
+        /** For one answer of the model: the first one also loads it in memory. */
+        private Duration timeout = Duration.ofSeconds(90);
+
+        public String getModelUrl() {
+            return modelUrl;
+        }
+
+        public void setModelUrl(String modelUrl) {
+            this.modelUrl = modelUrl;
+        }
+
+        public String getModel() {
+            return model;
+        }
+
+        public void setModel(String model) {
+            this.model = model;
         }
 
         public Duration getTimeout() {

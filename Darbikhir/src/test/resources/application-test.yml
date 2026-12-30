@@ -31,5 +31,8 @@ app:
   places:
     # No test may call the public server.
     photon-url: ""
+  chat:
+    # No test may call a real model.
+    model-url: ""
   ai:
     provider: rule-based

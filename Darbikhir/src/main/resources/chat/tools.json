@@ -1,0 +1,86 @@
+[
+  {
+    "name": "search_listings",
+    "description": "Searches the published rental listings and shows them as cards. Criteria of the current search are kept unless newSearch is true, so give only what is new.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "newSearch": {"type": "boolean", "description": "true to forget the current search and start another one"},
+        "place": {"type": "string", "description": "City, district, street, school or other place, with its city if the user gave it. Only the name, for example: Hay Hassani"},
+        "radiusKm": {"type": "number", "description": "Distance around the place, only if the user gave one"},
+        "minPrice": {"type": "number", "description": "Lowest price in DH"},
+        "maxPrice": {"type": "number", "description": "Highest price in DH"},
+        "cheaper": {"type": "boolean", "description": "true when the user wants cheaper listings than those shown, without an amount"},
+        "propertyType": {"type": "string", "enum": ["APARTMENT", "HOUSE", "STUDIO", "ROOM"]},
+        "rentalType": {"type": "string", "enum": ["LONG_TERM", "SHORT_TERM", "COLOCATION"], "description": "Only if the user asks for it. COLOCATION is a flat share"},
+        "bedrooms": {"type": "integer", "description": "Exact number of bedrooms"},
+        "minBedrooms": {"type": "integer", "description": "Only when the user says at least or more than"},
+        "furnished": {"type": "boolean"},
+        "features": {"type": "array", "items": {"type": "string", "enum": ["WIFI", "PARKING", "ELEVATOR", "AIR_CONDITIONING", "HEATING", "BALCONY", "EQUIPPED_KITCHEN", "WASHING_MACHINE", "SECURITY", "ACCESSIBLE", "NEAR_TRANSPORT", "PETS_ALLOWED", "NON_SMOKING", "QUIET"]}},
+        "sort": {"type": "string", "enum": ["NEWEST", "PRICE_ASC", "PRICE_DESC"]},
+        "remove": {"type": "array", "description": "Criteria of the current search that the user no longer wants", "items": {"type": "string", "enum": ["PLACE", "PRICE", "TYPE", "RENTAL", "BEDROOMS", "FURNISHED", "FEATURES"]}}
+      }
+    }
+  },
+  {
+    "name": "get_listing_details",
+    "description": "Reads the description, equipment and availability of one listing on the screen.",
+    "parameters": {
+      "type": "object",
+      "properties": {"number": {"type": "integer", "description": "Number of the listing on the screen, from 1"}},
+      "required": ["number"]
+    }
+  },
+  {
+    "name": "show_on_map",
+    "description": "Opens the map with exactly the listings on the screen.",
+    "parameters": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "find_place",
+    "description": "Finds a city, district, street, school or other place of Morocco, when the user does not ask for homes.",
+    "parameters": {
+      "type": "object",
+      "properties": {"name": {"type": "string"}},
+      "required": ["name"]
+    }
+  },
+  {
+    "name": "save_favorite",
+    "description": "Prepares adding a listing of the screen to the favorites. The user confirms with a button.",
+    "parameters": {
+      "type": "object",
+      "properties": {"number": {"type": "integer", "description": "Number of the listing on the screen, from 1"}},
+      "required": ["number"]
+    }
+  },
+  {
+    "name": "contact_owner",
+    "description": "Prepares a message to the owner of a listing of the screen. The user can change it, then confirms with a button.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "number": {"type": "integer", "description": "Number of the listing on the screen, from 1"},
+        "message": {"type": "string", "description": "Polite message in the first person, without invented facts"}
+      },
+      "required": ["number", "message"]
+    }
+  },
+  {
+    "name": "search_communities",
+    "description": "Finds communities of the app by city, district or topic.",
+    "parameters": {
+      "type": "object",
+      "properties": {"text": {"type": "string", "description": "One or two words. Empty for the largest communities"}}
+    }
+  },
+  {
+    "name": "explain_app",
+    "description": "Gives the real steps of a feature of the app and shows a button to its screen. Use it for every question that starts with how or where, and to open a screen.",
+    "parameters": {
+      "type": "object",
+      "properties": {"topic": {"type": "string"}},
+      "required": ["topic"]
+    }
+  }
+]

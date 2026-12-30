@@ -71,6 +71,7 @@ app:
     local-root: ${STORAGE_ROOT:./storage}
   limits:
     reports-before-hiding: ${REPORTS_BEFORE_HIDING:50}
+    chat-messages-per-hour: ${CHAT_MESSAGES_PER_HOUR:40}
   deal:
     offer-validity: ${OFFER_VALIDITY:3d}
   verification:
@@ -78,6 +79,10 @@ app:
   places:
     photon-url: ${PLACE_SEARCH_URL:https://photon.komoot.io/api/}
     timeout: ${PLACE_SEARCH_TIMEOUT:5s}
+  chat:
+    model-url: ${CHAT_MODEL_URL:http://localhost:11434}
+    model: ${CHAT_MODEL:qwen3.5:4b}
+    timeout: ${CHAT_TIMEOUT:90s}
   ai:
     provider: ${AI_PROVIDER:rule-based}
     llm-endpoint: ${AI_LLM_ENDPOINT:}

@@ -15,6 +15,8 @@ public enum MemberAction {
     PROPOSAL,
     DOCUMENT,
     AI_SEARCH,
+    /** A question to the assistant. */
+    CHAT,
     /** Suggestions while a place is typed: several per search. */
     PLACE_SEARCH
 }
