@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
-import '../../../assistant/presentation/assistant_button.dart';
+import '../../../dar_ai/presentation/dar_ai_button.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../../../notifications/presentation/notification_controllers.dart';
 import '../explore_theme.dart';
@@ -13,12 +13,10 @@ class ExploreDrawer extends StatelessWidget {
     super.key,
     required this.authController,
     required this.unreadController,
-    required this.onOpenDarAi,
   });
 
   final AuthController authController;
   final UnreadCountController unreadController;
-  final VoidCallback onOpenDarAi;
 
   @override
   Widget build(BuildContext context) => Drawer(
@@ -98,12 +96,11 @@ class ExploreDrawer extends StatelessWidget {
           'Annonces en liste',
           () => context.go(AppRoutes.listings),
         ),
-        _entry(context, Icons.auto_awesome_rounded, 'DarAI', onOpenDarAi),
         _entry(
           context,
-          AssistantButton.icon,
-          AssistantButton.label,
-          () => openAssistant(context, authController),
+          DarAiButton.icon,
+          DarAiButton.label,
+          () => openDarAi(context),
         ),
         _entry(
           context,

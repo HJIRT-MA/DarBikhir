@@ -1,4 +1,4 @@
-package com.darbikhir.ai.service;
+package com.darbikhir.chat.service;
 
 import com.darbikhir.listing.dto.ListingSearchRequest;
 import com.darbikhir.listing.dto.ListingSort;
@@ -28,7 +28,7 @@ import java.util.stream.Stream;
 
 /**
  * Deterministic parser turning French, Darija (Latin or Arabic script) or English sentences into validated
- * J2 search filters. Used directly when offline or as fallback when the language model is unavailable.
+ * search filters. DarAI uses it when its model does not answer, see {@link SentenceReader}.
  */
 @Component
 public class RuleBasedQueryParser {

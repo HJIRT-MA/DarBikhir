@@ -6,11 +6,9 @@ import 'package:flutter_map/flutter_map.dart' show LatLngBounds;
 import 'package:latlong2/latlong.dart';
 
 import 'package:darbikhir_front/core/errors/app_exception.dart';
-import 'package:darbikhir_front/features/ai/data/ai_repository.dart';
-import 'package:darbikhir_front/features/ai/models/ai_search.dart';
 import 'package:darbikhir_front/core/storage/secure_token_storage.dart';
-import 'package:darbikhir_front/features/assistant/data/assistant_repository.dart';
-import 'package:darbikhir_front/features/assistant/models/assistant.dart';
+import 'package:darbikhir_front/features/dar_ai/data/dar_ai_repository.dart';
+import 'package:darbikhir_front/features/dar_ai/models/dar_ai.dart';
 import 'package:darbikhir_front/features/auth/data/auth_repository.dart';
 import 'package:darbikhir_front/features/auth/data/auth_service.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
@@ -166,6 +164,12 @@ class FakeAuthRepository extends AuthRepository {
         );
 
   UserProfile? profile;
+
+  /// Who signs in with the button.
+  UserProfile? member;
+
+  @override
+  Future<UserProfile> login() async => profile = member!;
 
   @override
   Future<UserProfile?> restoreSession() async => profile;
@@ -1357,82 +1361,6 @@ class FakeProRepository implements ProRepository {
   }
 }
 
-class FakeAiRepository implements AiRepository {
-  FakeAiRepository({
-    List<Listing>? listings,
-    AiCriteria? criteria,
-    this.engine = AiEngine.ruleBased,
-    this.fallbackUsed = false,
-    this.ignoredWords = const [],
-  })  : listings = listings ?? [testListing()],
-        criteria = criteria ??
-            const AiCriteria(
-              city: 'Casablanca',
-              propertyType: PropertyType.apartment,
-              maxPrice: 5000,
-              furnished: true,
-              features: [ListingFeature.wifi],
-            );
-
-  final List<Listing> listings;
-  final AiCriteria criteria;
-  final AiEngine engine;
-  final bool fallbackUsed;
-  final List<String> ignoredWords;
-  final List<String> queries = [];
-  AiCriteria? lastCriteriaSearch;
-  Object? error;
-
-  @override
-  Future<AiSearchResult> search(String query, {int page = 0}) async {
-    queries.add(query);
-    final pendingError = error;
-    if (pendingError != null) {
-      throw pendingError;
-    }
-    return AiSearchResult(
-      criteria: criteria,
-      engine: engine,
-      fallbackUsed: fallbackUsed,
-      ignoredWords: ignoredWords,
-      results: ListingPage(
-        listings: listings,
-        page: page,
-        total: listings.length,
-        isLast: true,
-      ),
-    );
-  }
-
-  @override
-  Future<ListingPage> searchWithCriteria(
-    AiCriteria criteria, {
-    int page = 0,
-  }) async {
-    lastCriteriaSearch = criteria;
-    final pendingError = error;
-    if (pendingError != null) {
-      throw pendingError;
-    }
-    final filtered = listings.where((listing) {
-      if (criteria.city != null &&
-          listing.city.toLowerCase() != criteria.city!.toLowerCase()) {
-        return false;
-      }
-      if (criteria.maxPrice != null && listing.price > criteria.maxPrice!) {
-        return false;
-      }
-      return true;
-    }).toList(growable: false);
-    return ListingPage(
-      listings: filtered,
-      page: page,
-      total: filtered.length,
-      isLast: true,
-    );
-  }
-}
-
 ExplorePin testPin({
   String id = 'listing-1',
   String title = 'Appartement à Maârif',
@@ -1629,7 +1557,7 @@ ExploreSources fakeExploreSources({
       routes: routes ?? FakeRouteSource(),
     );
 
-typedef AssistantQuestion = ({
+typedef DarAiQuestion = ({
   String text,
   String? conversationId,
   bool isSuggested,
@@ -1639,12 +1567,12 @@ typedef AssistantQuestion = ({
 const dealConversationId = conversationId;
 
 /// Plays the prepared answers in order, one per question.
-class FakeAssistantRepository implements AssistantRepository {
-  FakeAssistantRepository([List<Stream<AssistantEvent>> answers = const []])
+class FakeDarAiRepository implements DarAiRepository {
+  FakeDarAiRepository([List<Stream<DarAiEvent>> answers = const []])
       : answers = [...answers];
 
-  final List<Stream<AssistantEvent>> answers;
-  final List<AssistantQuestion> questions = [];
+  final List<Stream<DarAiEvent>> answers;
+  final List<DarAiQuestion> questions = [];
   final List<({String confirmationId, bool isAccepted, String? message})>
       decisions = [];
   final List<String> forgotten = [];
@@ -1652,7 +1580,7 @@ class FakeAssistantRepository implements AssistantRepository {
   AppException? decisionError;
 
   @override
-  Stream<AssistantEvent> ask(
+  Stream<DarAiEvent> ask(
     String text, {
     String? conversationId,
     bool isSuggested = false,

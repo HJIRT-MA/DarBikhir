@@ -53,13 +53,13 @@ if (-not $isUp) { throw 'A container did not start. To see why: docker compose l
 $issuer = 'http://localhost:8080/realms/darbikhir'
 if (-not (Test-Url "$issuer/.well-known/openid-configuration")) { throw "Keycloak runs but $issuer does not answer." }
 
-# 3. Model of the assistant. Without it, everything else works and the chat says that it is unavailable.
+# 3. Model of DarAI. Without it, everything else works and DarAI only searches homes.
 $ollama = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
 if (-not (Test-Path $ollama)) {
-    Write-Step 'Ollama is not installed: the assistant will be unavailable (see README, section 5)'
+    Write-Step 'Ollama is not installed: DarAI will only search homes (see README, section 5)'
 }
 elseif (-not (Test-Url 'http://127.0.0.1:11434/api/version')) {
-    Write-Step 'Starting Ollama for the assistant'
+    Write-Step 'Starting Ollama for DarAI'
     Start-Process $ollama -ArgumentList 'serve' -WindowStyle Hidden
 }
 

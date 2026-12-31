@@ -5,9 +5,8 @@ import '../../../app/router.dart';
 import '../../../app/theme.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/paged_list_view.dart';
-import '../../assistant/presentation/assistant_button.dart';
+import '../../dar_ai/presentation/dar_ai_button.dart';
 import '../../auth/presentation/auth_controller.dart';
-import '../../auth/presentation/sign_in_prompt.dart';
 import '../../notifications/presentation/notification_controllers.dart';
 import '../../notifications/presentation/widgets/member_actions.dart';
 import '../data/listing_repository.dart';
@@ -85,7 +84,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       appBar: AppBar(
         title: const Text('DarBikhir'),
         actions: [
-          AssistantButton(authController: widget.authController),
+          const DarAiButton(),
           MemberActions(
             authController: widget.authController,
             unreadController: widget.unreadController,
@@ -192,17 +191,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.tonalIcon(
-                onPressed: () {
-                  if (requireSignIn(
-                    context,
-                    widget.authController,
-                    'Connectez-vous pour utiliser la recherche DarAI.',
-                  )) {
-                    context.push(AppRoutes.aiSearch);
-                  }
-                },
+                onPressed: () => openDarAi(context),
                 icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                label: const Text('Recherche DarAI'),
+                label: const Text('Demander à DarAI'),
               ),
             ),
             const SizedBox(height: 12),

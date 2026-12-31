@@ -408,59 +408,6 @@ class ZoneDirectory {
     return [...starting, ...containing].take(limit).toList(growable: false);
   }
 
-  /// The place named in the words that DarAI understood, and the words that remain.
-  ///
-  /// [city] is the city of the sentence. Without it, the place closest to [around] wins,
-  /// because several cities have an "Agdal" or a "Médina".
-  ({ExploreZone? zone, String rest}) extract(
-    String words, {
-    String? city,
-    required LatLng around,
-  }) {
-    final text = normalize(words);
-    final cityName = city == null ? null : normalize(city);
-    ({ExploreZone zone, String found})? best;
-    for (final zone in zones) {
-      if (zone.kind == ZoneKind.city ||
-          (cityName != null && normalize(zone.city) != cityName)) {
-        continue;
-      }
-      for (final name in zone.names) {
-        final found = _wordsOf(name).firstMatch(text)?.group(0);
-        if (found == null) continue;
-        final current = best;
-        if (current == null ||
-            found.trim().length > current.found.trim().length ||
-            (found.trim().length == current.found.trim().length &&
-                _distance(zone.center, around) <
-                    _distance(current.zone.center, around))) {
-          best = (zone: zone, found: found);
-        }
-      }
-    }
-    if (best != null) {
-      return (
-        zone: best.zone,
-        rest: normalize(text.replaceFirst(best.found, ' ')),
-      );
-    }
-    return (
-      zone: cityName == null
-          ? null
-          : zones
-              .where(
-                (zone) =>
-                    zone.kind == ZoneKind.city && zone.names.contains(cityName),
-              )
-              .firstOrNull,
-      rest: text,
-    );
-  }
-
-  /// Arabic joins some small words to the next one: "فالمعاريف" is "in Maârif".
-  static RegExp _wordsOf(String name) =>
-      RegExp('(?<=^| )[وبفل]?${RegExp.escape(name)}(?= |\$)');
-
   static double _distance(LatLng a, LatLng b) =>
       const Distance().as(LengthUnit.Meter, a, b);
 

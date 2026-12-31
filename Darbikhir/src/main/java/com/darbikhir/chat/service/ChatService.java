@@ -62,6 +62,7 @@ public class ChatService {
 
     private final ChatModel model;
     private final ChatTools tools;
+    private final SentenceReader sentenceReader;
     private final ChatConversations conversations;
     private final UserService userService;
     private final ListingService listingService;
@@ -74,6 +75,7 @@ public class ChatService {
     ChatService(
             ChatModel model,
             ChatTools tools,
+            SentenceReader sentenceReader,
             ChatConversations conversations,
             UserService userService,
             ListingService listingService,
@@ -82,6 +84,7 @@ public class ChatService {
             ObjectMapper objectMapper) {
         this.model = model;
         this.tools = tools;
+        this.sentenceReader = sentenceReader;
         this.conversations = conversations;
         this.userService = userService;
         this.listingService = listingService;
@@ -112,14 +115,14 @@ public class ChatService {
     /** Checks the member, the limits and the conversation, so that a refusal is an ordinary error answer. */
     public Question ask(ChatMessageRequest request, Jwt jwt) {
         UUID userId = userService.requireActiveUser(jwt).getId();
-        if (!model.isConfigured()) {
-            throw new ServiceUnavailableException("The assistant is not available");
-        }
         String text = PlainText.require(request.text(), "Text");
+        if (!model.isConfigured() && sentenceReader.search(text, jwt).isEmpty()) {
+            throw new ServiceUnavailableException("DarAI is not available");
+        }
         ChatConversation conversation = request.conversationId() == null
                 ? conversations.start(userId) : conversations.require(request.conversationId(), userId);
         if (!conversation.tryStart()) {
-            throw new ConflictException("The assistant is still answering");
+            throw new ConflictException("DarAI is still answering");
         }
         try {
             rateLimiter.acquire(userId, MemberAction.CHAT);
@@ -147,7 +150,7 @@ public class ChatService {
             converse(conversation, question.text(), question.jwt(), events);
             events.accept(new ChatEvent.Finished());
         } catch (ChatModelException ex) {
-            log.warn("The assistant did not answer: {}", ex.getMessage());
+            log.warn("DarAI did not answer: {}", ex.getMessage());
             model.prepare();
             events.accept(new ChatEvent.Failed(Reason.ASSISTANT_UNAVAILABLE));
         } catch (InterruptedException ex) {
@@ -176,7 +179,15 @@ public class ChatService {
             messages.addAll(history);
             messages.addAll(turn);
             boolean isLast = round == MAX_ROUNDS;
-            ModelReply reply = model.reply(messages, isLast ? List.of() : tools.specs(), guard);
+            ModelReply reply;
+            try {
+                reply = model.reply(messages, isLast ? List.of() : tools.specs(), guard);
+            } catch (ChatModelException ex) {
+                if (round > 1 || !guard.accepted().isEmpty()) {
+                    throw ex;
+                }
+                reply = withoutModel(text, jwt, ex);
+            }
             guard.flush();
             turn.add(ModelMessage.assistant(reply));
             if (reply.toolCalls().isEmpty()) {
@@ -215,6 +226,14 @@ public class ChatService {
         }
         conversation.remember(turn);
         log(conversation, done);
+    }
+
+    /** The model is off or too slow: a sentence that describes a home is still searched. */
+    private ModelReply withoutModel(String text, Jwt jwt, ChatModelException failure) {
+        ToolCall search = sentenceReader.search(text, jwt).orElseThrow(() -> failure);
+        log.warn("DarAI searched without its model: {}", failure.getMessage());
+        model.prepare();
+        return new ModelReply("", List.of(search));
     }
 
     private static void log(ChatConversation conversation, Set<String> toolCalls) {
@@ -268,7 +287,7 @@ public class ChatService {
 
     // --- The member confirms ---
 
-    /** The only place where the assistant changes something, on a tap of the member and never on a sentence. */
+    /** The only place where DarAI changes something, on a tap of the member and never on a sentence. */
     public ChatDecisionResponse decide(
             UUID conversationId, UUID confirmationId, ChatDecisionRequest decision, Jwt jwt) {
         UUID userId = userService.requireActiveUser(jwt).getId();

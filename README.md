@@ -51,8 +51,7 @@ DarBikhir/
         ├── main/
         │   ├── java/com/darbikhir/
         │   │   ├── DarbikhirApplication.java
-        │   │   ├── ai/                     # DarAI natural-language search (LLM + rule-based fallback)
-        │   │   ├── chat/                   # Assistant: local model, tools, streamed answers
+        │   │   ├── chat/                   # DarAI: local model, tools, streamed answers, search without the model
         │   │   ├── config/                 # AppProperties, OpenApiConfig
         │   │   ├── security/               # SecurityConfig, KeycloakJwtAuthenticationConverter, AudienceValidator, 401/403 handlers
         │   │   ├── common/                 # GlobalExceptionHandler, ApiErrorResponse, PageResponse, photo processing and storage, rate limits
@@ -131,15 +130,10 @@ Key variables (all configurable via environment variables; never commit `.env`):
 | `STORAGE_ROOT` | `./storage` | Folder of the listing photos and of the private verification documents (a Docker volume with `--profile full-stack`) |
 | `REPORTS_BEFORE_HIDING` | `50` | Open reports from different members that hide a post automatically; use a small value for a demo |
 | `OFFER_VALIDITY` | `3d` | Time to answer an offer before it expires (`2m` for a demo) |
-| `AI_PROVIDER` | `rule-based` | `rule-based` (offline) or `llm` (with automatic rule-based fallback) |
-| `AI_LLM_ENDPOINT` | empty | Chat Completions URL when `AI_PROVIDER=llm` |
-| `AI_LLM_API_KEY` | empty | API key for LLM provider (set in `.env` only, never committed) |
-| `AI_LLM_MODEL` | empty | Model identifier when `AI_PROVIDER=llm` |
-| `AI_TIMEOUT` | `4s` | Timeout before DarAI falls back to the deterministic rule-based parser |
-| `CHAT_MODEL_URL` | `http://localhost:11434` | Address of Ollama for the assistant; empty to turn it off |
-| `CHAT_MODEL` | `qwen3.5:4b` | Model of the assistant, downloaded once with `ollama pull` |
+| `CHAT_MODEL_URL` | `http://localhost:11434` | Address of Ollama for DarAI; empty to keep only its search in plain words |
+| `CHAT_MODEL` | `qwen3.5:4b` | Model of DarAI, downloaded once with `ollama pull` |
 | `CHAT_TIMEOUT` | `90s` | Limit for one answer of the model, including its loading |
-| `CHAT_MESSAGES_PER_HOUR` | `40` | Messages to the assistant per member |
+| `CHAT_MESSAGES_PER_HOUR` | `40` | Messages to DarAI per member |
 | `PLACE_SEARCH_URL` | `https://photon.komoot.io/api/` | Photon server (OpenStreetMap, no key) for the search of places; the public one is for light use only |
 | `PLACE_SEARCH_TIMEOUT` | `5s` | After it, only the known cities and districts are suggested |
 | `DOCUMENT_RETENTION` | `30d` | How long the documents of a semsar are kept after the decision |
@@ -202,15 +196,15 @@ adb reverse --list                                 # must show 8080 and 8081 wit
 - **During an outage**, members who are signed in keep working while their token is valid (15 minutes): the backend keeps the last known public keys for one hour and still checks every token. The app then tries again by itself; no restart is needed.
 - **Back up the accounts**: `docker exec darbikhir-postgres pg_dump -U darbikhir -Fc -f /tmp/keycloak.dump keycloak`, then `docker cp darbikhir-postgres:/tmp/keycloak.dump backups/`.
 
-### Model of the assistant
+### Model of DarAI
 
-The assistant needs [Ollama](https://ollama.com/download) 0.30 or later on the computer, and its model once (3.3 GB):
+DarAI needs [Ollama](https://ollama.com/download) 0.30 or later on the computer, and its model once (3.3 GB):
 
 ```powershell
 ollama pull qwen3.5:4b
 ```
 
-`start.cmd` starts Ollama when it is installed. The model uses about 4 GB of the graphics card. The backend loads it in the background when it starts, and it leaves the memory after 2 hours without use. The load takes a few seconds from an SSD but up to 4 minutes from a hard disk: until then, the assistant may ask to try again. Ollama stores its models in the folder of the `OLLAMA_MODELS` variable. Without Ollama, the rest of the app works and the chat says that it is unavailable.
+`start.cmd` starts Ollama when it is installed. The model uses about 4 GB of the graphics card. The backend loads it in the background when it starts, and it leaves the memory after 2 hours without use. The load takes a few seconds from an SSD but up to 4 minutes from a hard disk: until then, DarAI may ask to try again. Ollama stores its models in the folder of the `OLLAMA_MODELS` variable. Without Ollama, the rest of the app works, and DarAI still finds homes from a sentence but says that it cannot answer the rest.
 
 To also run the Spring Boot backend inside Docker:
 
@@ -403,23 +397,15 @@ Every route needs an `ACTIVE` account. A conversation answers `404` to everyone 
 
 Documents are PDF, JPEG or PNG files of 5 MB at most, stored apart from the photos and deleted 30 days after the decision. **Use fake documents only**: the obligations of Moroccan Law 09-08 are still to be confirmed. The badge says which documents were checked; it is not a guarantee. The rules are described in [`docs/design/j5-pro.md`](docs/design/j5-pro.md).
 
-### Assistant
+### DarAI
 
 | Method | Path | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/chat/messages` | `ACTIVE` user | Asks the assistant (`conversationId` or nothing for a new conversation, `text` of 500 characters, `suggested`); answers with server-sent events (`started`, `working`, `text`, `listings`, `map`, `places`, `communities`, `screen`, `suggestions`, `confirmation`, `failed`, `finished`) |
+| `POST` | `/api/v1/chat/messages` | `ACTIVE` user | Asks DarAI (`conversationId` or nothing for a new conversation, `text` of 500 characters, `suggested`); answers with server-sent events (`started`, `working`, `text`, `listings`, `map`, `places`, `communities`, `screen`, `suggestions`, `confirmation`, `failed`, `finished`) |
 | `POST` | `/api/v1/chat/conversations/{id}/confirmations/{confirmationId}` | Member of the conversation | Accepts or refuses a favorite or a message to an owner (`accepted`, corrected `message`); nothing is done before this call, which works once |
 | `DELETE` | `/api/v1/chat/conversations/{id}` | Member of the conversation | Forgets the conversation |
 
-The model runs on this computer with [Ollama](https://ollama.com): no key, no cost, and no message leaves the machine. Conversations stay in memory for one hour and are neither stored nor logged. Each member is limited to 40 messages per hour (`429`), the backend answers `503` when the assistant is turned off, and the rules are in `docs/design/chatbot.md`.
-
-### DarAI natural-language search
-
-| Method | Path | Access | Description |
-|---|---|---|---|
-| `POST` | `/api/v1/ai/search` | `ACTIVE` user | Parses French, Darija or English queries into validated J2 search criteria (`LLM` or `RULE_BASED` fallback), returns understood filters (`criteria`), the words ignored because no listing matched them (`ignoredWords`) and matching published listings |
-
-Each member is limited to 30 DarAI searches per hour (`429`). User query sentences are never logged, and adversarial instructions inside the query cannot access drafts, hidden listings or other tables. The rules are described in [`docs/design/j6-ai.md`](docs/design/j6-ai.md).
+The model runs on this computer with [Ollama](https://ollama.com): no key, no cost, and no message leaves the machine. Conversations stay in memory for one hour and are neither stored nor logged. Each member is limited to 40 messages per hour (`429`), when the model is off a sentence that describes a home is still searched and the rest answers `503`, and the rules are in `docs/design/chatbot.md`.
 
 **Suspended accounts** are blocked on every protected route (`403`, `error: ACCOUNT_SUSPENDED`), including admin routes, even if their token is still valid. Only `GET /api/v1/users/me` stays available, so the app can display the status.
 

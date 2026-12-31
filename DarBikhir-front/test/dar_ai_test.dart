@@ -11,9 +11,9 @@ import 'package:latlong2/latlong.dart';
 import 'package:darbikhir_front/app/app.dart';
 import 'package:darbikhir_front/app/router.dart';
 import 'package:darbikhir_front/core/errors/app_exception.dart';
-import 'package:darbikhir_front/features/assistant/data/assistant_repository.dart';
-import 'package:darbikhir_front/features/assistant/models/assistant.dart';
-import 'package:darbikhir_front/features/assistant/presentation/assistant_controller.dart';
+import 'package:darbikhir_front/features/dar_ai/data/dar_ai_repository.dart';
+import 'package:darbikhir_front/features/dar_ai/models/dar_ai.dart';
+import 'package:darbikhir_front/features/dar_ai/presentation/dar_ai_controller.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart';
 import 'package:darbikhir_front/features/explore/models/explore.dart';
@@ -33,8 +33,8 @@ final _pins = [
   ),
 ];
 
-Stream<AssistantEvent> _answer(
-  List<AssistantEvent> events, {
+Stream<DarAiEvent> _answer(
+  List<DarAiEvent> events, {
   String conversationId = 'chat-1',
 }) =>
     Stream.fromIterable(
@@ -49,24 +49,25 @@ ListingsPart _found({int? total, SearchCriteria? criteria}) => ListingsPart(
 
 ConfirmationPart _contact() => ConfirmationPart(
       id: 'confirmation-1',
-      action: AssistantAction.contactOwner,
+      action: DarAiAction.contactOwner,
       pin: _pins.first,
       message: 'Bonjour, est-il libre ?',
     );
 
 void main() {
-  late FakeAssistantRepository repository;
+  late FakeDarAiRepository repository;
   late FakeExploreRepository explore;
 
   setUp(() {
-    repository = FakeAssistantRepository();
+    repository = FakeDarAiRepository();
     explore = FakeExploreRepository(primary: [testPin(id: 'other')]);
   });
 
   Future<GoRouter> open(
     WidgetTester tester, {
     UserProfile? profile,
-    String route = AppRoutes.assistant,
+    FakeAuthRepository? auth,
+    String route = AppRoutes.darAi,
     Size size = const Size(360, 740),
     double textScale = 1,
   }) async {
@@ -78,15 +79,16 @@ void main() {
     await tester.pumpWidget(
       DarBikhirApp(
         authController:
-            AuthController(repository: FakeAuthRepository(profile: profile)),
+            AuthController(
+          repository: auth ?? FakeAuthRepository(profile: profile),
+        ),
         listingRepository: FakeListingRepository(),
         communityRepository: FakeCommunityRepository(),
         moderationRepository: FakeModerationRepository(),
         dealRepository: FakeDealRepository(),
         notificationRepository: FakeNotificationRepository(),
         proRepository: FakeProRepository(),
-        aiRepository: FakeAiRepository(),
-        assistantRepository: repository,
+        darAiRepository: repository,
         exploreSources: fakeExploreSources(repository: explore),
       ),
     );
@@ -114,18 +116,21 @@ void main() {
   String location(GoRouter router) => router.state.uri.path;
 
   group('screen', () {
-    testWidgets('a visitor is invited to sign in', (tester) async {
-      final router = await open(tester, route: AppRoutes.explore);
-      await tester.tap(find.byTooltip('Assistant'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Connectez-vous pour parler à l’assistant.'),
-        findsOneWidget,
-      );
-      router.go(AppRoutes.assistant);
-      await tester.pumpAndSettle();
-      expect(location(router), AppRoutes.welcome);
+    testWidgets('a visitor signs in, then DarAI answers the kept question',
+        (tester) async {
+      repository.answers.add(_answer([const TextWritten('Bonjour !')]));
+      final auth = FakeAuthRepository()..member = testProfile();
+      final router = await open(tester, auth: auth);
+      await ask(tester, 'un studio à Agdal');
+      expect(find.text('Connectez-vous pour continuer'), findsOneWidget);
       expect(repository.questions, isEmpty);
+
+      await tapOn(tester, find.text('Se connecter'));
+      expect(location(router), AppRoutes.welcome);
+      await tapOn(tester, find.text('Se connecter'));
+      expect(location(router), AppRoutes.darAi);
+      expect(repository.questions.single.text, 'un studio à Agdal');
+      expect(find.text('Bonjour !'), findsOneWidget);
     });
 
     testWidgets('every main screen has the button', (tester) async {
@@ -144,7 +149,7 @@ void main() {
       ]) {
         router.go(route);
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Assistant'));
+        await tester.tap(find.byTooltip('DarAI'));
         await tester.pumpAndSettle();
         expect(
           find.text('Comment puis-je vous aider ?'),
@@ -211,17 +216,17 @@ void main() {
 
       expect(location(router), AppRoutes.explore);
       expect(
-        find.text('Seules les annonces de l’assistant sont affichées.'),
+        find.text('Seules les annonces de DarAI sont affichées.'),
         findsOneWidget,
       );
-      expect(find.text('Choix de l’assistant · 2 offres'), findsOneWidget);
+      expect(find.text('Choix de DarAI · 2 offres'), findsOneWidget);
       expect(find.text('Appartement calme'), findsOneWidget);
       expect(find.byKey(const ValueKey('offer-other')), findsNothing);
       // Nothing covers the prices.
       expect(find.text('Lancer DarAI'), findsNothing);
 
       // The conversation is still there.
-      await tester.tap(find.byTooltip('Assistant'));
+      await tester.tap(find.byTooltip('DarAI'));
       await tester.pumpAndSettle();
       expect(find.text('La carte est ouverte.'), findsOneWidget);
       expect(find.text('Revoir les 2 annonces sur la carte'), findsOneWidget);
@@ -324,7 +329,7 @@ void main() {
         ..add(_answer([const TextWritten('Me revoilà.')]));
       final router = await open(tester, profile: testProfile());
       await ask(tester, 'bonjour');
-      expect(find.textContaining('L’assistant ne répond pas'), findsOneWidget);
+      expect(find.textContaining('DarAI ne répond pas'), findsOneWidget);
       await tapOn(tester, find.text('Réessayer'));
       expect(find.text('Me revoilà.'), findsOneWidget);
       expect(find.text('bonjour'), findsOneWidget);
@@ -378,7 +383,7 @@ void main() {
         ..add(
           _answer([const TextWritten('Deux.')], conversationId: 'chat-2'),
         );
-      final controller = AssistantController(repository: repository);
+      final controller = DarAiController(repository: repository);
       addTearDown(controller.dispose);
       await controller.ask('première');
       await controller.ask('deuxième');
@@ -394,7 +399,7 @@ void main() {
       repository.answers.add(
         Stream.fromIterable(const [AnswerStarted('c'), TextWritten('Voi')]),
       );
-      final controller = AssistantController(repository: repository);
+      final controller = DarAiController(repository: repository);
       addTearDown(controller.dispose);
       await controller.ask('bonjour');
       expect(controller.exchanges.single.error, isNotNull);
@@ -402,9 +407,9 @@ void main() {
     });
 
     test('nothing is left after a sign-out, even while answering', () async {
-      final events = StreamController<AssistantEvent>();
+      final events = StreamController<DarAiEvent>();
       repository.answers.add(events.stream);
-      final controller = AssistantController(repository: repository);
+      final controller = DarAiController(repository: repository);
       addTearDown(controller.dispose);
       unawaited(controller.ask('bonjour'));
       events.add(const AnswerStarted('chat-1'));
@@ -426,7 +431,6 @@ void main() {
     setUp(() {
       controller = ExploreMapController(
         sources: fakeExploreSources(repository: explore),
-        aiRepository: FakeAiRepository(),
       );
       addTearDown(controller.dispose);
     });
@@ -483,7 +487,7 @@ void main() {
       final adapter = _EventAdapter([200], [
         for (final byte in bytes) Uint8List.fromList([byte]),
       ]);
-      final events = await AssistantRepository(
+      final events = await DarAiRepository(
         apiClient: apiClientWith(adapter),
       ).ask('bonjour', conversationId: 'chat-1').toList();
 
@@ -504,7 +508,7 @@ void main() {
         utf8.encode('{"error":"SERVICE_UNAVAILABLE"}'),
       ]);
       await expectLater(
-        AssistantRepository(apiClient: apiClientWith(adapter)).ask('bonjour'),
+        DarAiRepository(apiClient: apiClientWith(adapter)).ask('bonjour'),
         emitsError(
           isA<AppException>()
               .having((e) => e.type, 'type', AppErrorType.backendUnavailable)

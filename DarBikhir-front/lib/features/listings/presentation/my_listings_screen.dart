@@ -7,7 +7,7 @@ import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/hidden_notice.dart';
 import '../../../shared/widgets/paged_list_view.dart';
-import '../../assistant/presentation/assistant_button.dart';
+import '../../dar_ai/presentation/dar_ai_button.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/listing_repository.dart';
 import '../models/listing.dart';
@@ -108,7 +108,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mes annonces'),
-        actions: [AssistantButton(authController: widget.authController)],
+        actions: [const DarAiButton()],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _open(AppRoutes.newListing),

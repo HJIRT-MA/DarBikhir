@@ -33,7 +33,7 @@ import java.util.concurrent.Executors;
 
 @RestController
 @RequestMapping("/api/v1/chat")
-@Tag(name = "Assistant", description = "Chat that searches, explains the application and prepares actions, for signed-in members")
+@Tag(name = "DarAI", description = "Chat that searches, explains the application and prepares actions, for signed-in members")
 public class ChatController {
 
     private static final Logger log = LoggerFactory.getLogger(ChatController.class);
@@ -48,7 +48,7 @@ public class ChatController {
     }
 
     @PostMapping(path = "/messages", produces = {MediaType.TEXT_EVENT_STREAM_VALUE, MediaType.APPLICATION_JSON_VALUE})
-    @Operation(summary = "Ask the assistant; the answer is a stream of server-sent events, see ChatEvent")
+    @Operation(summary = "Ask DarAI; the answer is a stream of server-sent events, see ChatEvent")
     public SseEmitter ask(@Valid @RequestBody ChatMessageRequest request, @AuthenticationPrincipal Jwt jwt) {
         ChatService.Question question = chatService.ask(request, jwt);
         SseEmitter emitter = new SseEmitter(MAX_DURATION.toMillis());
@@ -58,7 +58,7 @@ public class ChatController {
     }
 
     @PostMapping("/conversations/{id}/confirmations/{confirmationId}")
-    @Operation(summary = "Accept or refuse an action prepared by the assistant; it can be answered once")
+    @Operation(summary = "Accept or refuse an action prepared by DarAI; it can be answered once")
     public ChatDecisionResponse decide(
             @PathVariable UUID id,
             @PathVariable UUID confirmationId,
@@ -80,7 +80,7 @@ public class ChatController {
         } catch (MemberLeftException ex) {
             // Nobody reads the end of the answer.
         } catch (RuntimeException ex) {
-            log.error("The answer of the assistant failed", ex);
+            log.error("The answer of DarAI failed", ex);
             sendFailure(emitter);
         }
         emitter.complete();

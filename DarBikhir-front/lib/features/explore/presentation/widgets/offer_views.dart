@@ -54,7 +54,7 @@ class HeartButton extends StatelessWidget {
 /// Approximate on purpose: the exact place is only shared by its owner.
 String distanceLabel(ExplorePin pin) => !pin.isDistrictKnown
     ? 'Quartier non localisé'
-    // Found by the assistant without a place to measure from.
+    // Found by DarAI without a place to measure from.
     : pin.distanceMeters == 0
         ? pin.city
         : '≈ ${formatDistance(pin.distanceMeters)}';

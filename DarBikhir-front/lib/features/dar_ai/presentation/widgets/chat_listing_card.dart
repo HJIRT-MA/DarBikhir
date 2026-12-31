@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme.dart';
 import '../../../explore/models/explore.dart';
 
-/// A listing found by the assistant, with facts that come from the server only.
+/// A listing found by DarAI, with facts that come from the server only.
 class ChatListingCard extends StatelessWidget {
   const ChatListingCard({
     super.key,

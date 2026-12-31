@@ -83,9 +83,3 @@ app:
     model-url: ${CHAT_MODEL_URL:http://localhost:11434}
     model: ${CHAT_MODEL:qwen3.5:4b}
     timeout: ${CHAT_TIMEOUT:90s}
-  ai:
-    provider: ${AI_PROVIDER:rule-based}
-    llm-endpoint: ${AI_LLM_ENDPOINT:}
-    llm-api-key: ${AI_LLM_API_KEY:}
-    llm-model: ${AI_LLM_MODEL:}
-    timeout: ${AI_TIMEOUT:4s}

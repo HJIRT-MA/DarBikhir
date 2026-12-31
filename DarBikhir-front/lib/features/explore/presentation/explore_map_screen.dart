@@ -9,9 +9,8 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../app/router.dart';
 import '../../../core/config/map_config.dart';
-import '../../assistant/presentation/assistant_button.dart';
+import '../../dar_ai/presentation/dar_ai_button.dart';
 import '../../auth/presentation/auth_controller.dart';
-import '../../auth/presentation/sign_in_prompt.dart';
 import '../../notifications/presentation/notification_controllers.dart';
 import '../data/place_repository.dart';
 import '../models/explore.dart';
@@ -323,18 +322,12 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
         ),
       ),
     );
-    if (!mounted) return;
-    switch (outcome) {
-      case ExploreSearchOutcome.done:
-        await _moveSheet(_half);
-      case ExploreSearchOutcome.signInNeeded:
-        requireSignIn(
-          context,
-          widget.authController,
-          'Connectez-vous pour utiliser la recherche DarAI.',
-        );
-      case null:
-        break;
+    if (!mounted || outcome == null) return;
+    final sentence = outcome.sentence;
+    if (sentence == null) {
+      await _moveSheet(_half);
+    } else {
+      openDarAi(context, question: sentence);
     }
   }
 
@@ -358,7 +351,6 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
           drawer: ExploreDrawer(
             authController: widget.authController,
             unreadController: widget.unreadController,
-            onOpenDarAi: _openSearch,
           ),
           onDrawerChanged: (isOpen) => setState(() => _isMenuOpen = isOpen),
           // A swipe from the edge moves the map.
@@ -739,12 +731,9 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                                 const SizedBox(height: 10),
                               ],
                               MapCircleButton(
-                                icon: AssistantButton.icon,
-                                tooltip: AssistantButton.label,
-                                onPressed: () => openAssistant(
-                                  context,
-                                  widget.authController,
-                                ),
+                                icon: DarAiButton.icon,
+                                tooltip: DarAiButton.label,
+                                onPressed: () => openDarAi(context),
                               ),
                               const SizedBox(height: 10),
                               MapCircleButton(
@@ -764,7 +753,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                       child: (_isWide ? null : _buildDetails()) ??
                           (hasBanner
                               ? DarAiBanner(
-                                  onOpen: _openSearch,
+                                  onOpen: () => openDarAi(context),
                                   onDismiss: _controller.dismissBanner,
                                 )
                               : const SizedBox.shrink()),

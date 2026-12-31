@@ -1,6 +1,8 @@
-# DarBikhir — Assistant (branche `feat/chatbot`)
+# DarBikhir — DarAI (BF13)
 
-L'assistant répond en langage courant, cherche des annonces, ouvre la carte et explique l'application. Il complète la recherche DarAI de [`j6-ai.md`](j6-ai.md), qui reste en place.
+DarAI est le seul assistant de l'application. Il répond en langage courant, cherche des annonces, ouvre la carte et explique l'application. Tous les boutons ouvrent le même écran (`/dar-ai`), la même conversation et le même service (`/api/v1/chat`).
+
+L'ancienne recherche DarAI du jalon 6 (`/api/v1/ai/search`, écran `/ai-search`) a été fusionnée ici. Son lecteur de phrases (`RuleBasedQueryParser`) sert de secours : quand le modèle est arrêté ou trop lent, une phrase qui décrit un logement est quand même cherchée.
 
 ## Choix du modèle
 
@@ -45,7 +47,7 @@ Un test compare `app-guide.json` au code de l'application : chaque écran et cha
 
 | Sujet | Règle |
 |---|---|
-| Accès | Membres actifs seulement ; la conversation d'un autre membre répond `404` |
+| Accès | Membres actifs seulement ; un visiteur peut écrire sa question, elle est gardée le temps de la connexion puis posée ; la conversation d'un autre membre répond `404` |
 | Limites | 500 caractères par message, 40 messages par heure et par membre, une réponse à la fois, 2 réponses simultanées sur le serveur |
 | Mémoire | 6 derniers échanges et 9 000 caractères au plus envoyés au modèle ; la recherche et les annonces affichées sont gardées à part |
 | Conservation | En mémoire une heure au plus, ni base de données ni journal ; « Nouvelle conversation » efface tout de suite |
@@ -54,11 +56,11 @@ Un test compare `app-guide.json` au code de l'application : chaque écran et cha
 | Chiffres | Une phrase qui contient un nombre de trois chiffres ou plus, absent de la question et des résultats, n'est pas envoyée |
 | Texte des membres | La description n'est jamais envoyée au modèle : pendant les essais, il répétait un faux prix qui y était caché. Le titre est une donnée. Une instruction cachée dans une annonce ne peut au pire que proposer une confirmation, que le membre refuse |
 | Aucun résultat | Le serveur essaie un critère à la fois (budget, rayon, chambres, type…) et ne propose que les changements qui donnent au moins une annonce |
-| Panne | Le message explique que l'assistant est indisponible, avec « Réessayer » et « Recherche habituelle » |
+| Panne | Une phrase qui décrit un logement est cherchée sans le modèle ; sinon, le message explique que DarAI est indisponible, avec « Réessayer » et « Recherche habituelle » |
 
 ## Sur la carte
 
-« Voir sur la carte » affiche seulement les annonces de l'assistant, sans les offres voisines. Un bandeau le dit et propose « Toutes les offres ». Une nouvelle recherche, un autre lieu ou un appui long quitte ce mode.
+« Voir sur la carte » affiche seulement les annonces de DarAI, sans les offres voisines. Un bandeau le dit et propose « Toutes les offres ». Une nouvelle recherche, un autre lieu ou un appui long quitte ce mode.
 
 ## Scénarios de validation
 

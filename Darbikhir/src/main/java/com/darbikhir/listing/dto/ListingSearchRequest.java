@@ -51,11 +51,6 @@ public record ListingSearchRequest(
         return minPrice == null || maxPrice == null || minPrice.compareTo(maxPrice) <= 0;
     }
 
-    public ListingSearchRequest withText(String text) {
-        return new ListingSearchRequest(text, city, minPrice, maxPrice, propertyType, rentalType, minBedrooms,
-                furnished, availableOn, features, sort, page, size);
-    }
-
     public Pageable toPageable() {
         return PageRequest.of(
                 page == null ? 0 : page,

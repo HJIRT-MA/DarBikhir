@@ -11,29 +11,33 @@ import '../../explore/presentation/explore_map_controller.dart';
 import '../../explore/presentation/widgets/place_suggestions.dart';
 import '../../listings/data/listing_repository.dart';
 import '../../listings/models/listing.dart';
-import '../models/assistant.dart';
-import 'assistant_button.dart';
-import 'assistant_controller.dart';
+import '../models/dar_ai.dart';
+import 'dar_ai_button.dart';
+import 'dar_ai_controller.dart';
 import 'widgets/chat_listing_card.dart';
 import 'widgets/confirmation_card.dart';
 
-class AssistantScreen extends StatefulWidget {
-  const AssistantScreen({
+class DarAiScreen extends StatefulWidget {
+  const DarAiScreen({
     super.key,
     required this.controller,
+    this.firstQuestion,
     required this.listingRepository,
     required this.mapController,
   });
 
-  final AssistantController controller;
+  final DarAiController controller;
+
+  /// Asked when the screen opens, for example from the search of the map.
+  final String? firstQuestion;
   final ListingRepository listingRepository;
   final ExploreMapController mapController;
 
   @override
-  State<AssistantScreen> createState() => _AssistantScreenState();
+  State<DarAiScreen> createState() => _DarAiScreenState();
 }
 
-class _AssistantScreenState extends State<AssistantScreen> {
+class _DarAiScreenState extends State<DarAiScreen> {
   static const _questions = [
     'Un appartement à Hay Hassani entre 2500 et 4000 DH',
     'Bghit chi studio 9rib l EMSI Orangers',
@@ -54,7 +58,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   final _textController = TextEditingController();
   final _scrollController = ScrollController();
 
-  AssistantController get _controller => widget.controller;
+  DarAiController get _controller => widget.controller;
 
   @override
   void initState() {
@@ -63,6 +67,22 @@ class _AssistantScreenState extends State<AssistantScreen> {
       ..addListener(_scrollToEnd)
       ..onMapRequested = _showOnMap;
     if (_controller.exchanges.isNotEmpty) _scrollToEnd();
+    _askFirst();
+  }
+
+  @override
+  void didUpdateWidget(DarAiScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.firstQuestion, widget.firstQuestion)) _askFirst();
+  }
+
+  void _askFirst() {
+    final question = widget.firstQuestion;
+    if (question == null) return;
+    // The controller warns the screens that are being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _ask(question);
+    });
   }
 
   @override
@@ -135,9 +155,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
         listenable: _controller,
         builder: (context, _) {
           final exchanges = _controller.exchanges;
+          final waiting = _controller.waitingQuestion;
           return Scaffold(
             appBar: AppBar(
-              title: const Text(AssistantButton.label),
+              title: const Text(DarAiButton.label),
               leading: backOrHomeButton(
                 context,
                 route: AppRoutes.explore,
@@ -159,7 +180,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   child: Column(
                     children: [
                       Expanded(
-                        child: exchanges.isEmpty
+                        child: waiting != null
+                            ? _buildSignIn(waiting)
+                            : exchanges.isEmpty
                             ? _buildWelcome()
                             : ListView.builder(
                                 controller: _scrollController,
@@ -186,7 +209,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           const EmptyState(
-            icon: AssistantButton.icon,
+            icon: DarAiButton.icon,
             title: 'Comment puis-je vous aider ?',
             message: 'Écrivez comme vous parlez, en français, en arabe, en '
                 'darija ou en anglais. Je cherche des annonces, je trouve des '
@@ -206,6 +229,27 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 child: Text(question),
               ),
             ),
+        ],
+      );
+
+  Widget _buildSignIn(String question) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: _Bubble(text: question, isMine: true),
+          ),
+          const EmptyState(
+            icon: DarAiButton.icon,
+            title: 'Connectez-vous pour continuer',
+            message: 'DarAI répond aux membres. Votre question est gardée : '
+                'DarAI la reprend dès que vous êtes connecté.',
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => context.go(AppRoutes.signIn(AppRoutes.darAi)),
+            child: const Text('Se connecter'),
+          ),
         ],
       );
 
@@ -400,7 +444,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 controller: _textController,
                 minLines: 1,
                 maxLines: 4,
-                maxLength: AssistantController.maxLength,
+                maxLength: DarAiController.maxLength,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
                 decoration: const InputDecoration(
@@ -475,7 +519,7 @@ class _Working extends StatelessWidget {
         'find_place' => 'Recherche du lieu…',
         'search_communities' => 'Recherche des communautés…',
         'save_favorite' || 'contact_owner' => 'Préparation…',
-        _ => 'L’assistant réfléchit…',
+        _ => 'DarAI réfléchit…',
       };
 
   @override

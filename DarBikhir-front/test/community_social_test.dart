@@ -57,8 +57,7 @@ Widget _app({
       dealRepository: FakeDealRepository(),
       notificationRepository: FakeNotificationRepository(),
       proRepository: FakeProRepository(),
-      aiRepository: FakeAiRepository(),
-      assistantRepository: FakeAssistantRepository(),
+      darAiRepository: FakeDarAiRepository(),
       exploreSources: fakeExploreSources(),
     );
 

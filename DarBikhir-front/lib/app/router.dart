@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../features/ai/data/ai_repository.dart';
-import '../features/ai/presentation/ai_search_screen.dart';
-import '../features/assistant/presentation/assistant_controller.dart';
-import '../features/assistant/presentation/assistant_screen.dart';
+import '../features/dar_ai/presentation/dar_ai_controller.dart';
+import '../features/dar_ai/presentation/dar_ai_screen.dart';
 import '../features/auth/models/auth_state.dart';
 import '../features/auth/presentation/about_screen.dart';
 import '../features/auth/presentation/auth_controller.dart';
@@ -62,8 +60,7 @@ class AppRoutes {
   static const about = '/about';
   static const explore = '/explore';
   static const listings = '/listings';
-  static const aiSearch = '/ai-search';
-  static const assistant = '/assistant';
+  static const darAi = '/dar-ai';
   static const community = '/community';
   static const communitySearch = '/community-search';
   static const newCommunity = '/new-community';
@@ -83,6 +80,10 @@ class AppRoutes {
   static const verifications = '/admin/verifications';
   static const pro = '/pro';
   static const proProfile = '/pro/profile';
+
+  /// Signs in, then opens [next] instead of the first screen.
+  static String signIn(String next) =>
+      Uri(path: welcome, queryParameters: {'next': next}).toString();
 
   static String listing(String id) => '/listings/$id';
 
@@ -137,8 +138,6 @@ bool _isProtectedRoute(String location) =>
     location == AppRoutes.publicProfile ||
     location == AppRoutes.session ||
     location == AppRoutes.notifications ||
-    location == AppRoutes.aiSearch ||
-    location == AppRoutes.assistant ||
     location == AppRoutes.semsarApplication ||
     location == AppRoutes.messages ||
     location.startsWith('${AppRoutes.messages}/') ||
@@ -152,6 +151,15 @@ bool _isPublicAuthRoute(String location) =>
     location == AppRoutes.welcome ||
     location == AppRoutes.about;
 
+/// Only a page of the app that is not about signing in.
+String? _nextOf(Uri uri) {
+  final next = uri.queryParameters['next'];
+  if (next == null || !next.startsWith('/') || next.startsWith('//')) {
+    return null;
+  }
+  return _isPublicAuthRoute(Uri.parse(next).path) ? null : next;
+}
+
 GoRouter createAppRouter({
   required AuthController authController,
   required ListingRepository listingRepository,
@@ -160,8 +168,7 @@ GoRouter createAppRouter({
   required DealRepository dealRepository,
   required NotificationRepository notificationRepository,
   required ProRepository proRepository,
-  required AiRepository aiRepository,
-  required AssistantController assistantController,
+  required DarAiController darAiController,
   required ExploreController exploreController,
   required ExploreMapController exploreMapController,
   required ExploreSources exploreSources,
@@ -184,7 +191,7 @@ GoRouter createAppRouter({
         ),
       );
 
-  // The page of a shared link, kept while the session is being read.
+  // The page to open once the session is known: a shared link, or what the member wanted before signing in.
   String? wantedLocation;
 
   return GoRouter(
@@ -198,6 +205,8 @@ GoRouter createAppRouter({
           authState.status == AuthStatus.loading) {
         if (!_isPublicAuthRoute(location)) {
           wantedLocation = state.uri.toString();
+        } else if (location == AppRoutes.welcome) {
+          wantedLocation = _nextOf(state.uri);
         }
         return location == AppRoutes.splash ? null : AppRoutes.splash;
       }
@@ -216,7 +225,7 @@ GoRouter createAppRouter({
           // A suspended member first sees the status of the account.
           return authState.profile!.isSuspended
               ? AppRoutes.profile
-              : AppRoutes.explore;
+              : _nextOf(state.uri) ?? AppRoutes.explore;
         }
         if (_isPublisherRoute(location) &&
             !authState.profile!.canPublishListings) {
@@ -231,8 +240,9 @@ GoRouter createAppRouter({
         return null;
       }
 
-      if (location == AppRoutes.splash || _isProtectedRoute(location)) {
-        return AppRoutes.welcome;
+      if (location == AppRoutes.splash) return AppRoutes.welcome;
+      if (_isProtectedRoute(location)) {
+        return AppRoutes.signIn(state.uri.toString());
       }
       return null;
     },
@@ -499,20 +509,12 @@ GoRouter createAppRouter({
         ),
       ),
       GoRoute(
-        path: AppRoutes.assistant,
-        builder: (context, state) => AssistantScreen(
-          controller: assistantController,
+        path: AppRoutes.darAi,
+        builder: (context, state) => DarAiScreen(
+          controller: darAiController,
+          firstQuestion: state.extra as String?,
           listingRepository: listingRepository,
           mapController: exploreMapController,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.aiSearch,
-        builder: (context, state) => AiSearchScreen(
-          repository: aiRepository,
-          listingRepository: listingRepository,
-          authController: authController,
-          exploreController: exploreController,
         ),
       ),
     ],

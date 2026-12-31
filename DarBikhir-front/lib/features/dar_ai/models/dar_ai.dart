@@ -2,12 +2,12 @@ import '../../community/models/community.dart';
 import '../../explore/models/explore.dart';
 import '../../listings/models/listing.dart';
 
-/// What the server sends while the assistant answers. Same names as `ChatEvent` on the server.
-sealed class AssistantEvent {
-  const AssistantEvent();
+/// What the server sends while DarAI answers. Same names as `ChatEvent` on the server.
+sealed class DarAiEvent {
+  const DarAiEvent();
 
   /// Returns null for an event that this version of the app does not know.
-  static AssistantEvent? fromJson(String name, Map<String, dynamic> json) =>
+  static DarAiEvent? fromJson(String name, Map<String, dynamic> json) =>
       switch (name) {
         'started' => AnswerStarted(json['conversationId'] as String),
         'working' => ToolStarted(json['tool'] as String),
@@ -35,38 +35,38 @@ sealed class AssistantEvent {
       };
 }
 
-class AnswerStarted extends AssistantEvent {
+class AnswerStarted extends DarAiEvent {
   const AnswerStarted(this.conversationId);
 
   final String conversationId;
 }
 
-class ToolStarted extends AssistantEvent {
+class ToolStarted extends DarAiEvent {
   const ToolStarted(this.tool);
 
   final String tool;
 }
 
-class TextWritten extends AssistantEvent {
+class TextWritten extends DarAiEvent {
   const TextWritten(this.text);
 
   final String text;
 }
 
-class PartAdded extends AssistantEvent {
+class PartAdded extends DarAiEvent {
   const PartAdded(this.part);
 
   final AnswerPart part;
 }
 
-class AnswerFailed extends AssistantEvent {
+class AnswerFailed extends DarAiEvent {
   const AnswerFailed({this.isBusy = false});
 
-  /// Too many members are waiting, so the assistant does work.
+  /// Too many members are waiting, so DarAI does work.
   final bool isBusy;
 }
 
-class AnswerFinished extends AssistantEvent {
+class AnswerFinished extends DarAiEvent {
   const AnswerFinished();
 }
 
@@ -142,11 +142,11 @@ class SuggestionsPart extends AnswerPart {
   final List<String> suggestions;
 }
 
-enum AssistantAction { saveFavorite, contactOwner }
+enum DarAiAction { saveFavorite, contactOwner }
 
 enum ConfirmationStatus { waiting, sending, accepted, refused }
 
-/// An action prepared by the assistant. Nothing happens before the member accepts.
+/// An action prepared by DarAI. Nothing happens before the member accepts.
 class ConfirmationPart extends AnswerPart {
   const ConfirmationPart({
     required this.id,
@@ -161,14 +161,14 @@ class ConfirmationPart extends AnswerPart {
       ConfirmationPart(
         id: json['confirmationId'] as String,
         action: json['action'] == 'CONTACT_OWNER'
-            ? AssistantAction.contactOwner
-            : AssistantAction.saveFavorite,
+            ? DarAiAction.contactOwner
+            : DarAiAction.saveFavorite,
         pin: ExplorePin.fromJson(json['listing'] as Map<String, dynamic>),
         message: json['message'] as String?,
       );
 
   final String id;
-  final AssistantAction action;
+  final DarAiAction action;
   final ExplorePin pin;
 
   /// Proposed to the member, who can correct it.
@@ -193,7 +193,7 @@ class ConfirmationPart extends AnswerPart {
       );
 }
 
-/// What the assistant understood of the search.
+/// What DarAI understood of the search.
 class SearchCriteria {
   const SearchCriteria({
     this.placeName,

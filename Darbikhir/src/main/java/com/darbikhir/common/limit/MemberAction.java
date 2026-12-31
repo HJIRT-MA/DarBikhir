@@ -14,8 +14,7 @@ public enum MemberAction {
     /** An offer, a counter-offer or a visit. */
     PROPOSAL,
     DOCUMENT,
-    AI_SEARCH,
-    /** A question to the assistant. */
+    /** A question to DarAI. */
     CHAT,
     /** Suggestions while a place is typed: several per search. */
     PLACE_SEARCH

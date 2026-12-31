@@ -524,6 +524,24 @@ class ChatIntegrationTests extends ApiIntegrationTest {
                 .andExpect(jsonPath("$.error").value("SERVICE_UNAVAILABLE"));
     }
 
+    @Test
+    void aSearchStillWorksWhenTheModelIsOff() throws Exception {
+        String wanted = listing("Hay Hassani", 33.5659, -7.6740, 3000, "STUDIO", 1);
+        listing("Hay Hassani", 33.5659, -7.6740, 5000, "STUDIO", 1);
+        model.failure = new ChatModelException("The chat model is unreachable: ConnectException");
+        List<Event> broken = ask("je cherche un studio à Hay Hassani à moins de 4000 dh");
+        assertThat(idsOf(only(broken, "listings"))).containsExactly(wanted);
+        assertThat(textOf(broken)).isEqualTo("J’ai trouvé une annonce à Hay Hassani, à 3000 DH.");
+        assertThat(broken.getLast().name()).isEqualTo("finished");
+
+        model.failure = null;
+        model.isConfigured = false;
+        model.received.clear();
+        // The scripted model still answers, like a real one that is not configured: with an error.
+        model.failure = new ChatModelException("No model");
+        assertThat(idsOf(only(ask("bghit chi studio f Hay Hassani b 3500 dh"), "listings"))).containsExactly(wanted);
+    }
+
     // --- Shared ---
 
     private void calls(String tool, String arguments) {

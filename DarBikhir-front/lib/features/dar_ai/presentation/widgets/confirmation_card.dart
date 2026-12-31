@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme.dart';
-import '../../models/assistant.dart';
-import '../assistant_controller.dart';
+import '../../models/dar_ai.dart';
+import '../dar_ai_controller.dart';
 import 'chat_listing_card.dart';
 
 /// The member reads what will be done, corrects the message, then decides.
@@ -16,7 +16,7 @@ class ConfirmationCard extends StatefulWidget {
   });
 
   final ConfirmationPart confirmation;
-  final AssistantController controller;
+  final DarAiController controller;
   final String? photoUrl;
   final ValueChanged<String> onOpenConversation;
 
@@ -37,7 +37,7 @@ class _ConfirmationCardState extends State<ConfirmationCard> {
 
   Future<void> _decide({required bool isAccepted}) async {
     final isContact =
-        widget.confirmation.action == AssistantAction.contactOwner;
+        widget.confirmation.action == DarAiAction.contactOwner;
     final message = _messageController.text.trim();
     if (isAccepted && isContact && message.isEmpty) {
       setState(() => _error = 'Écrivez un message avant de l’envoyer.');
@@ -56,7 +56,7 @@ class _ConfirmationCardState extends State<ConfirmationCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final confirmation = widget.confirmation;
-    final isContact = confirmation.action == AssistantAction.contactOwner;
+    final isContact = confirmation.action == DarAiAction.contactOwner;
     final isOpen = confirmation.status == ConfirmationStatus.waiting;
     final isSending = confirmation.status == ConfirmationStatus.sending;
     return Card(

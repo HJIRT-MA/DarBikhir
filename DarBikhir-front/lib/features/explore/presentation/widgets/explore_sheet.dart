@@ -78,7 +78,7 @@ class ExploreSheet extends StatelessWidget {
             ),
             _Criteria(controller: controller),
             _Notices(controller: controller, onChooseZone: onSearch),
-            // The choice of the assistant comes first; the search bar still leaves it.
+            // The choice of DarAI comes first; the search bar still leaves it.
             if (!controller.isShowingSelection) ...[
               _Places(controller: controller),
               _Categories(controller: controller, onBudget: onSearch),
@@ -214,34 +214,23 @@ class _Criteria extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final criteria = activeCriteria(controller.filter);
-    final ignored = controller.ignoredWords;
-    if (criteria.isEmpty && ignored.isEmpty) return const SizedBox.shrink();
+    if (criteria.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final criterion in criteria)
-                InputChip(
-                  label: Text(criterion.label),
-                  deleteButtonTooltipMessage: 'Retirer ${criterion.label}',
-                  onDeleted: () => controller.applyFilter(criterion.without),
-                ),
-              if (criteria.length > 1)
-                TextButton(
-                  onPressed: controller.clearCriteria,
-                  child: const Text('Tout effacer'),
-                ),
-            ],
-          ),
-          if (ignored.isNotEmpty)
-            Text(
-              'Ignoré, car aucune offre ne correspond : ${ignored.join(', ')}',
-              style: const TextStyle(color: ExploreColors.mutedText),
+          for (final criterion in criteria)
+            InputChip(
+              label: Text(criterion.label),
+              deleteButtonTooltipMessage: 'Retirer ${criterion.label}',
+              onDeleted: () => controller.applyFilter(criterion.without),
+            ),
+          if (criteria.length > 1)
+            TextButton(
+              onPressed: controller.clearCriteria,
+              child: const Text('Tout effacer'),
             ),
         ],
       ),
@@ -266,7 +255,7 @@ class _Notices extends StatelessWidget {
         if (controller.isShowingSelection)
           _Notice(
             icon: Icons.auto_awesome_rounded,
-            text: 'Seules les annonces de l’assistant sont affichées.',
+            text: 'Seules les annonces de DarAI sont affichées.',
             action: 'Toutes les offres',
             onPressed: controller.showAllOffers,
           ),

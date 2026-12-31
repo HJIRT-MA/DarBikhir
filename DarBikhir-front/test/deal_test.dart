@@ -36,8 +36,7 @@ Future<AuthController> _openApp(
       dealRepository: deals ?? FakeDealRepository(),
       notificationRepository: notifications ?? FakeNotificationRepository(),
       proRepository: FakeProRepository(),
-      aiRepository: FakeAiRepository(),
-      assistantRepository: FakeAssistantRepository(),
+      darAiRepository: FakeDarAiRepository(),
       exploreSources: fakeExploreSources(),
     ),
   );

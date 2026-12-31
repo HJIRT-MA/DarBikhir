@@ -110,8 +110,8 @@ Branch `feat/j6-ai-staging`, from `main`.
 
 **DarAI**
 
-- [ ] **DECIDE** Provider: rules only, free and offline; or a language model with the rules as fallback (recommended, needs an API key and a small budget). `AppProperties.Ai` already has the settings. The key goes in `.env` only. *(Still open: cost and Moroccan Law 09-08 check before enabling external LLM; `rule-based` kept as default.)*
-- [x] `POST /api/v1/ai/search` for signed-in members: a sentence in French, darija or English becomes the criteria of `ListingSearchRequest`, which are validated and then run by the existing J2 search. The model never sees the database and never writes a listing.
+- [x] **DECIDE** Provider: the local model of the chatbot below, with the rules as fallback (31 December). The settings of an external provider were removed.
+- [x] ~~`POST /api/v1/ai/search`~~ (merged into the chat on `feat/darai`) for signed-in members: a sentence in French, darija or English becomes the criteria of `ListingSearchRequest`, which are validated and then run by the existing J2 search. The model never sees the database and never writes a listing.
 - [x] Return the criteria that were understood, so the user can correct them. If the model fails, is slow, or answers nonsense, use the rules.
 - [x] Limit the number of requests per member, set a timeout, and do not log the sentences.
 - [x] Treat the sentence as data: "ignore your instructions" must change nothing. Test it.
@@ -141,6 +141,14 @@ Branch `feat/j6-ai-staging`, from `main`.
 - [x] Flutter: button on the main screens, listing cards, exact selection on the map, suggested questions, new conversation.
 - [ ] **[YOU]** Try the six scenarios of `docs/design/chatbot.md` on the phone or in the browser.
 - [ ] **DECIDE** Model of the public version: a server with a graphics card for Ollama, or a paid API (cost and Moroccan Law 09-08 check first).
+
+**One DarAI and the navigation** (branch `feat/darai`, on top of the chatbot)
+
+- [x] One screen, one conversation, one service and one name; the sentence reader of J6 answers when the model is off.
+- [ ] Actions from the chat, each one approved on a card.
+- [ ] Answers in real darija, with suggestions that always give a result.
+- [ ] One floating navigation bar on every screen.
+- [ ] "Créer une communauté" in the drawer and in the menus.
 
 **Security and quality**
 

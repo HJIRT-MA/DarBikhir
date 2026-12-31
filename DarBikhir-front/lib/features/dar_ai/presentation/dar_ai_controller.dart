@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../explore/models/explore.dart';
-import '../data/assistant_repository.dart';
-import '../models/assistant.dart';
+import '../data/dar_ai_repository.dart';
+import '../models/dar_ai.dart';
 
 /// A question and its answer.
 class Exchange {
@@ -29,34 +29,47 @@ class Exchange {
 
 /// Lives as long as the app: the conversation is found again after a listing or the map.
 /// Nothing is stored on the device.
-class AssistantController extends ChangeNotifier {
-  AssistantController({required this._repository});
+class DarAiController extends ChangeNotifier {
+  DarAiController({required this._repository, this._isSignedIn = _always});
+
+  static bool _always() => true;
 
   static const maxLength = 500;
 
   static const _unavailable =
-      'L’assistant ne répond pas pour le moment. Réessayez dans un instant, '
+      'DarAI ne répond pas pour le moment. Réessayez dans un instant, '
       'ou utilisez la recherche habituelle.';
   static const _busy =
-      'Beaucoup de personnes utilisent l’assistant en ce moment. '
+      'Beaucoup de personnes utilisent DarAI en ce moment. '
       'Réessayez dans une minute.';
 
-  final AssistantRepository _repository;
+  final DarAiRepository _repository;
 
-  /// Called when the assistant opens the map; only while its screen is shown.
+  /// Every message costs a search or a contact, so DarAI only answers members.
+  final bool Function() _isSignedIn;
+
+  /// Called when DarAI opens the map; only while its screen is shown.
   ValueChanged<List<ExplorePin>>? onMapRequested;
 
   final List<Exchange> _exchanges = [];
   String? _conversationId;
+  String? _waitingQuestion;
   CancelToken? _cancelToken;
   bool _isDisposed = false;
 
   List<Exchange> get exchanges => List.unmodifiable(_exchanges);
+  /// Written by a visitor: it is asked as soon as they have signed in.
+  String? get waitingQuestion => _waitingQuestion;
   bool get isAnswering => _exchanges.isNotEmpty && _exchanges.last.isWriting;
 
   Future<void> ask(String text, {bool isSuggested = false}) async {
     final question = text.trim();
     if (question.isEmpty || isAnswering) return;
+    if (!_isSignedIn()) {
+      _waitingQuestion = question;
+      _notify();
+      return;
+    }
     final exchange = Exchange._(question, isSuggested: isSuggested);
     _exchanges.add(exchange);
     _notify();
@@ -96,7 +109,7 @@ class AssistantController extends ChangeNotifier {
       }
       exchange._error = switch (e.type) {
         AppErrorType.conflict =>
-          'L’assistant termine sa réponse précédente. Réessayez dans un instant.',
+          'DarAI termine sa réponse précédente. Réessayez dans un instant.',
         AppErrorType.tooManyRequests =>
           'Vous avez envoyé beaucoup de messages. Réessayez dans une heure, '
               'ou utilisez la recherche habituelle.',
@@ -113,7 +126,7 @@ class AssistantController extends ChangeNotifier {
     _notify();
   }
 
-  void _apply(Exchange exchange, AssistantEvent event) {
+  void _apply(Exchange exchange, DarAiEvent event) {
     final parts = exchange._parts;
     switch (event) {
       case AnswerStarted(:final conversationId):
@@ -172,7 +185,7 @@ class AssistantController extends ChangeNotifier {
     } on AppException catch (e) {
       _replace(sending.withStatus(ConfirmationStatus.waiting));
       return e.type == AppErrorType.notFound
-          ? 'Cette demande a expiré. Redemandez-la à l’assistant.'
+          ? 'Cette demande a expiré. Redemandez-la à DarAI.'
           : e.message;
     } catch (_) {
       _replace(sending.withStatus(ConfirmationStatus.waiting));
@@ -200,12 +213,17 @@ class AssistantController extends ChangeNotifier {
   }
 
   /// Nothing of a conversation is left for the next member of this device.
-  void onSessionChanged() => _clear();
+  void onSessionChanged() {
+    final question = _isSignedIn() ? _waitingQuestion : null;
+    _clear();
+    if (question != null) unawaited(ask(question));
+  }
 
   void _clear() {
     _cancelToken?.cancel();
     _cancelToken = null;
     _conversationId = null;
+    _waitingQuestion = null;
     _exchanges.clear();
     _notify();
   }

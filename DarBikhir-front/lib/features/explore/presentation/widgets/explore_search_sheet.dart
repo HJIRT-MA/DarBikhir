@@ -9,7 +9,8 @@ import '../explore_theme.dart';
 import '../place_search_controller.dart';
 import 'place_suggestions.dart';
 
-enum ExploreSearchOutcome { done, signInNeeded }
+/// What the member chose. The sentence is for DarAI; without it, the map already searches.
+typedef ExploreSearchOutcome = ({String? sentence});
 
 /// "Où et pour combien ?": a place with a budget, or a sentence for DarAI, in the same field.
 class ExploreSearchSheet extends StatefulWidget {
@@ -23,7 +24,7 @@ class ExploreSearchSheet extends StatefulWidget {
   final ExploreMapController controller;
   final PlaceRepository places;
 
-  /// DarAI and the search of every place are for members.
+  /// The search of every place is for members.
   final bool isSignedIn;
 
   @override
@@ -32,6 +33,7 @@ class ExploreSearchSheet extends StatefulWidget {
 
 class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
   static const _radiusChoices = ExploreMapController.radiusChoices;
+  static final _amountInSentence = RegExp(r'\d{3,}');
   static const _examples = [
     'studio Maârif 4000 DH',
     'chi appartement f Lissasfa b 3500 dh',
@@ -52,7 +54,6 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
   late int _radiusIndex = _closestRadius(widget.controller.radiusKm);
   String? _error;
   bool _isBusy = false;
-  bool _isThinking = false;
 
   static String _amount(int? value) => value == null ? '' : '$value';
 
@@ -103,7 +104,7 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
     final zone = await _places.exactMatch();
     if (!mounted) return;
     setState(() => _isBusy = false);
-    zone == null ? await _askDarAi(_text) : _show(zone);
+    zone == null ? _askDarAi(_text) : _show(zone);
   }
 
   void _show(ExploreZone? zone) {
@@ -123,36 +124,25 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
         maxPrice: _maxPrice,
       ),
     );
-    Navigator.of(context).pop(ExploreSearchOutcome.done);
+    Navigator.of(context).pop<ExploreSearchOutcome>((sentence: null));
   }
 
-  Future<void> _askDarAi(String sentence) async {
+  /// The budget of the form completes the sentence, unless it already has a price.
+  void _askDarAi(String sentence) {
     if (_isBusy || !_isBudgetValid()) return;
-    if (!widget.isSignedIn) {
-      Navigator.of(context).pop(ExploreSearchOutcome.signInNeeded);
-      return;
-    }
-    _textController.text = sentence;
-    setState(() {
-      _isBusy = true;
-      _isThinking = true;
-      _error = null;
-    });
-    final error = await widget.controller.askDarAi(
-      sentence,
-      minPrice: _minPrice,
-      maxPrice: _maxPrice,
-    );
-    if (!mounted) return;
-    if (error == null) {
-      Navigator.of(context).pop(ExploreSearchOutcome.done);
-    } else {
-      setState(() {
-        _isBusy = false;
-        _isThinking = false;
-        _error = error;
-      });
-    }
+    final min = _minPrice;
+    final max = _maxPrice;
+    final budget = _amountInSentence.hasMatch(sentence)
+        ? ''
+        : min != null && max != null
+            ? ', entre $min et $max DH'
+            : max != null
+                ? ', maximum $max DH'
+                : min != null
+                    ? ', minimum $min DH'
+                    : '';
+    Navigator.of(context)
+        .pop<ExploreSearchOutcome>((sentence: '$sentence$budget'));
   }
 
   @override
@@ -171,11 +161,7 @@ class _ExploreSearchSheetState extends State<ExploreSearchSheet> {
               child: FilledButton(
                 onPressed: _isBusy ? null : _submit,
                 child: Text(
-                  _isThinking
-                      ? 'DarAI réfléchit…'
-                      : _isBusy
-                          ? 'Recherche du lieu…'
-                          : 'Voir les offres',
+                  _isBusy ? 'Recherche du lieu…' : 'Voir les offres',
                 ),
               ),
             ),

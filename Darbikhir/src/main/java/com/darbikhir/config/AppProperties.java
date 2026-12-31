@@ -11,7 +11,6 @@ public class AppProperties {
     private final Cors cors = new Cors();
     private final Security security = new Security();
     private final Storage storage = new Storage();
-    private final Ai ai = new Ai();
     private final Chat chat = new Chat();
     private final Limits limits = new Limits();
     private final Deal deal = new Deal();
@@ -28,10 +27,6 @@ public class AppProperties {
 
     public Storage getStorage() {
         return storage;
-    }
-
-    public Ai getAi() {
-        return ai;
     }
 
     public Chat getChat() {
@@ -158,7 +153,6 @@ public class AppProperties {
         private int messagesPerHour = 200;
         private int proposalsPerHour = 20;
         private int documentsPerHour = 20;
-        private int aiSearchesPerHour = 30;
         private int chatMessagesPerHour = 40;
         private int placeSearchesPerHour = 300;
         private int reportsBeforeHiding = 50;
@@ -241,14 +235,6 @@ public class AppProperties {
 
         public void setDocumentsPerHour(int documentsPerHour) {
             this.documentsPerHour = documentsPerHour;
-        }
-
-        public int getAiSearchesPerHour() {
-            return aiSearchesPerHour;
-        }
-
-        public void setAiSearchesPerHour(int aiSearchesPerHour) {
-            this.aiSearchesPerHour = aiSearchesPerHour;
         }
 
         public int getChatMessagesPerHour() {
@@ -345,54 +331,6 @@ public class AppProperties {
 
         public void setModel(String model) {
             this.model = model;
-        }
-
-        public Duration getTimeout() {
-            return timeout;
-        }
-
-        public void setTimeout(Duration timeout) {
-            this.timeout = timeout;
-        }
-    }
-
-    public static class Ai {
-        private String provider = "rule-based";
-        private String llmEndpoint = "";
-        private String llmApiKey = "";
-        private String llmModel = "";
-        private Duration timeout = Duration.ofSeconds(4);
-
-        public String getProvider() {
-            return provider;
-        }
-
-        public void setProvider(String provider) {
-            this.provider = provider;
-        }
-
-        public String getLlmEndpoint() {
-            return llmEndpoint;
-        }
-
-        public void setLlmEndpoint(String llmEndpoint) {
-            this.llmEndpoint = llmEndpoint;
-        }
-
-        public String getLlmApiKey() {
-            return llmApiKey;
-        }
-
-        public void setLlmApiKey(String llmApiKey) {
-            this.llmApiKey = llmApiKey;
-        }
-
-        public String getLlmModel() {
-            return llmModel;
-        }
-
-        public void setLlmModel(String llmModel) {
-            this.llmModel = llmModel;
         }
 
         public Duration getTimeout() {

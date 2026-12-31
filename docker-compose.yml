@@ -117,11 +117,6 @@ services:
       CHAT_MODEL: ${CHAT_MODEL:-qwen3.5:4b}
       CHAT_TIMEOUT: ${CHAT_TIMEOUT:-90s}
       CHAT_MESSAGES_PER_HOUR: ${CHAT_MESSAGES_PER_HOUR:-40}
-      AI_PROVIDER: ${AI_PROVIDER:-rule-based}
-      AI_LLM_ENDPOINT: ${AI_LLM_ENDPOINT:-}
-      AI_LLM_API_KEY: ${AI_LLM_API_KEY:-}
-      AI_LLM_MODEL: ${AI_LLM_MODEL:-}
-      AI_TIMEOUT: ${AI_TIMEOUT:-4s}
     volumes:
       - darbikhir_storage:/app/storage
     ports:

@@ -1,4 +1,4 @@
-package com.darbikhir.ai.service;
+package com.darbikhir.chat.service;
 
 import com.darbikhir.listing.dto.ListingSearchRequest;
 import com.darbikhir.listing.dto.ListingSort;

@@ -7,7 +7,6 @@ import 'package:flutter_map/flutter_map.dart' show LatLngBounds;
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/errors/app_exception.dart';
-import '../../ai/data/ai_repository.dart';
 import '../../listings/models/listing.dart';
 import '../../listings/models/listing_filter.dart';
 import '../data/explore_sources.dart';
@@ -28,7 +27,6 @@ class CameraTarget {
 class ExploreMapController extends ChangeNotifier {
   ExploreMapController({
     required this._sources,
-    required this._aiRepository,
   });
 
   static const defaultRadiusKm = 3.0;
@@ -40,7 +38,6 @@ class ExploreMapController extends ChangeNotifier {
   static const radiusChoices = [0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0, 50.0];
 
   final ExploreSources _sources;
-  final AiRepository _aiRepository;
 
   /// Where the offers are searched. It only moves when the member chooses another place or area.
   final anchor = ValueNotifier<LatLng>(casablancaCenter);
@@ -63,7 +60,6 @@ class ExploreMapController extends ChangeNotifier {
   ListingFilter _filter = const ListingFilter();
   ExploreResult _result = const ExploreResult();
   ExplorePin? _selected;
-  List<String> _ignoredWords = const [];
   String? _notice;
   String? _errorMessage;
   bool _isStarted = false;
@@ -90,9 +86,6 @@ class ExploreMapController extends ChangeNotifier {
   ExploreResult get result => _result;
   ExplorePin? get selected => _selected;
 
-  /// Words of the sentence that match no offer, so they were left out.
-  List<String> get ignoredWords => _ignoredWords;
-
   /// Something to know about the zone shown, for example that no city is known around the member.
   String? get notice => _notice;
   String? get errorMessage => _errorMessage;
@@ -107,7 +100,7 @@ class ExploreMapController extends ChangeNotifier {
   /// The member moved the map: the area shown can be searched.
   bool get canSearchShownArea => _shownArea != null;
 
-  /// Only the listings chosen by the assistant are shown, see [showSelection].
+  /// Only the listings chosen by DarAI are shown, see [showSelection].
   bool get isShowingSelection => _isShowingSelection;
 
   ExploreZone? get chosenZone => _chosenZone;
@@ -142,7 +135,7 @@ class ExploreMapController extends ChangeNotifier {
   }
 
   String get zoneName => _isShowingSelection
-      ? 'Choix de l’assistant'
+      ? 'Choix de DarAI'
       : isSearchingArea
       ? 'Zone affichée'
       : _chosenZone?.name ?? _result.zoneName ?? 'Autour de ce point';
@@ -217,7 +210,6 @@ class ExploreMapController extends ChangeNotifier {
     _filter = const ListingFilter();
     _result = const ExploreResult();
     _selected = null;
-    _ignoredWords = const [];
     _notice = null;
     _errorMessage = null;
     _recentKeys = const [];
@@ -378,7 +370,6 @@ class ExploreMapController extends ChangeNotifier {
   Future<void> applyFilter(ListingFilter filter) {
     _hasActed = true;
     _filter = filter;
-    _ignoredWords = const [];
     _selected = null;
     return _load();
   }
@@ -392,7 +383,6 @@ class ExploreMapController extends ChangeNotifier {
     _hasActed = true;
     route.close();
     _filter = filter;
-    _ignoredWords = const [];
     _chosenRadiusKm = radiusKm;
     if (zone != null) _remember(zone);
     _placeAnchor(zone?.center ?? anchor.value, zone ?? _chosenZone);
@@ -419,104 +409,6 @@ class ExploreMapController extends ChangeNotifier {
       radiusChoices.where((choice) => choice > radiusKm).firstOrNull;
 
   Future<void> clearCriteria() => applyFilter(const ListingFilter());
-
-  /// Lets DarAI understand the sentence, then shows its criteria on the map.
-  /// Returns null on success, or the reason of the failure.
-  ///
-  /// The amounts typed next to the sentence are used when it has none.
-  Future<String?> askDarAi(
-    String sentence, {
-    int? minPrice,
-    int? maxPrice,
-  }) async {
-    final session = _session;
-    final trimmed = sentence.trim();
-    if (trimmed.length < 2) {
-      return 'Décrivez votre recherche en quelques mots.';
-    }
-    try {
-      final answer = await _aiRepository.search(trimmed);
-      if (session != _session) return null;
-      final criteria = answer.criteria;
-
-      // The place moves the map instead of filtering the text, so the close offers appear too.
-      // Only the words left by DarAI count: "salam" or "riad" may also be a district.
-      final textWords = {
-        ...ZoneDirectory.normalize(criteria.q ?? '').split(' '),
-        ...answer.ignoredWords.map(ZoneDirectory.normalize),
-      }..remove('');
-      final place = _directory.extract(
-        textWords.join(' '),
-        city: criteria.city,
-        around: anchor.value,
-      );
-      final remaining = place.rest.split(' ').where((word) => word.isNotEmpty);
-      final ignored = answer.ignoredWords.map(ZoneDirectory.normalize).toSet();
-
-      final hasPrice = criteria.minPrice != null || criteria.maxPrice != null;
-
-      _hasActed = true;
-      route.close();
-      _ignoredWords = remaining.where(ignored.contains).toList();
-      _filter = _withPlaceOnMap(
-        criteria.toListingFilter(),
-        remaining.where((word) => !ignored.contains(word)).join(' '),
-        // A city that is not on the map stays a criterion.
-        city: place.zone == null ? criteria.city : null,
-        minPrice: hasPrice ? criteria.minPrice : minPrice,
-        maxPrice: hasPrice ? criteria.maxPrice : maxPrice,
-      );
-      final zone = place.zone;
-      if (zone != null) _remember(zone);
-      _placeAnchor(zone?.center ?? anchor.value, zone ?? _chosenZone);
-      await _load();
-
-      if (_filter.query.isNotEmpty &&
-          _errorMessage == null &&
-          _result.primary.isEmpty &&
-          _result.nearby.isEmpty) {
-        _ignoredWords = [..._ignoredWords, ..._filter.query.split(' ')];
-        _filter = _filter.withQuery('');
-        await _load();
-      }
-      if (session == _session &&
-          zone == null &&
-          _errorMessage == null &&
-          _filter.isEmpty &&
-          _ignoredWords.isNotEmpty) {
-        // Nothing was understood: the same offers without a word would look like an answer.
-        _notice = 'Aucun lieu connu ni aucune offre pour '
-            '« ${_ignoredWords.join(' ')} ». La carte n’a pas bougé.';
-        _ignoredWords = const [];
-        _notify();
-      }
-      return null;
-    } on AppException catch (e) {
-      return e.message;
-    } catch (_) {
-      return 'Impossible de lancer la recherche DarAI.';
-    }
-  }
-
-  static ListingFilter _withPlaceOnMap(
-    ListingFilter filter,
-    String query, {
-    required String? city,
-    required int? minPrice,
-    required int? maxPrice,
-  }) =>
-      ListingFilter(
-        query: query,
-        city: city ?? '',
-        propertyType: filter.propertyType,
-        minPrice: minPrice,
-        maxPrice: maxPrice,
-        rentalType: filter.rentalType,
-        minBedrooms: filter.minBedrooms,
-        furnished: filter.furnished,
-        availableOn: filter.availableOn,
-        features: filter.features,
-      );
 
   // --- Route ---
 
@@ -583,7 +475,6 @@ class ExploreMapController extends ChangeNotifier {
     _placeAnchor(area.center, null);
     _searchedArea = area;
     _filter = const ListingFilter();
-    _ignoredWords = const [];
     _errorMessage = null;
     _result = ExploreResult(primary: pins, totalInZone: pins.length);
     _isShowingSelection = true;

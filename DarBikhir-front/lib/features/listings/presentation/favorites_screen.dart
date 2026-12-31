@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/paged_list_view.dart';
-import '../../assistant/presentation/assistant_button.dart';
+import '../../dar_ai/presentation/dar_ai_button.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/listing_repository.dart';
 import '../models/listing.dart';
@@ -72,7 +72,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mes favoris'),
-        actions: [AssistantButton(authController: widget.authController)],
+        actions: [const DarAiButton()],
       ),
       body: SafeArea(
         child: widget.authController.state.isAuthenticated

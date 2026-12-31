@@ -1,10 +1,10 @@
 import 'package:dio/dio.dart' show CancelToken;
 
 import '../../../core/network/api_client.dart';
-import '../models/assistant.dart';
+import '../models/dar_ai.dart';
 
-class AssistantRepository {
-  AssistantRepository({required this._apiClient});
+class DarAiRepository {
+  DarAiRepository({required this._apiClient});
 
   static const _path = '/api/v1/chat';
 
@@ -13,7 +13,7 @@ class AssistantRepository {
   /// Without [conversationId], a new conversation starts.
   ///
   /// [isSuggested] is for the buttons of the app: their French does not change the language of the answers.
-  Stream<AssistantEvent> ask(
+  Stream<DarAiEvent> ask(
     String text, {
     String? conversationId,
     bool isSuggested = false,
@@ -29,9 +29,9 @@ class AssistantRepository {
             },
             cancelToken: cancelToken,
           )
-          .map((event) => AssistantEvent.fromJson(event.name, event.data))
+          .map((event) => DarAiEvent.fromJson(event.name, event.data))
           .where((event) => event != null)
-          .cast<AssistantEvent>();
+          .cast<DarAiEvent>();
 
   /// Returns the conversation with the owner when a message was sent.
   Future<String?> decide(

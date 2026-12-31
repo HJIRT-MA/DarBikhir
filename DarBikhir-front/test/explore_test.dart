@@ -13,9 +13,9 @@ import 'package:latlong2/latlong.dart';
 import 'package:darbikhir_front/app/app.dart';
 import 'package:darbikhir_front/app/router.dart';
 import 'package:darbikhir_front/core/errors/app_exception.dart';
-import 'package:darbikhir_front/features/ai/models/ai_search.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart';
+import 'package:darbikhir_front/features/dar_ai/presentation/dar_ai_screen.dart';
 import 'package:darbikhir_front/features/deal/models/deal.dart';
 import 'package:darbikhir_front/features/explore/data/explore_repository.dart';
 import 'package:darbikhir_front/features/explore/data/location_source.dart';
@@ -89,18 +89,15 @@ class _Controllers {
     FakeExploreRepository? repository,
     FakeLocationSource? location,
     FakeRecentPlaces? recent,
-    FakeAiRepository? ai,
   })  : repository = repository ?? FakeExploreRepository(zones: _zones),
         location = location ?? FakeLocationSource(),
-        recent = recent ?? FakeRecentPlaces(),
-        ai = ai ?? FakeAiRepository() {
+        recent = recent ?? FakeRecentPlaces() {
     map = ExploreMapController(
       sources: fakeExploreSources(
         repository: this.repository,
         location: this.location,
         recentPlaces: this.recent,
       ),
-      aiRepository: this.ai,
     );
     addTearDown(map.dispose);
   }
@@ -108,7 +105,6 @@ class _Controllers {
   final FakeExploreRepository repository;
   final FakeLocationSource location;
   final FakeRecentPlaces recent;
-  final FakeAiRepository ai;
   late final ExploreMapController map;
 }
 
@@ -117,7 +113,7 @@ class _App {
     FakeExploreRepository? explore,
     FakeDealRepository? deals,
     FakeListingRepository? listings,
-    FakeAiRepository? ai,
+    FakeDarAiRepository? darAi,
     FakeNotificationRepository? notifications,
     FakeLocationSource? location,
     FakeRouteSource? routes,
@@ -126,7 +122,7 @@ class _App {
             FakeExploreRepository(primary: [testPin()], zones: _zones),
         deals = deals ?? FakeDealRepository(isStarted: false),
         listings = listings ?? FakeListingRepository([testListing()]),
-        ai = ai ?? FakeAiRepository(),
+        darAi = darAi ?? FakeDarAiRepository(),
         notifications = notifications ?? FakeNotificationRepository(),
         location = location ?? FakeLocationSource(),
         routes = routes ?? FakeRouteSource(),
@@ -137,7 +133,7 @@ class _App {
   final FakeExploreRepository explore;
   final FakeDealRepository deals;
   final FakeListingRepository listings;
-  final FakeAiRepository ai;
+  final FakeDarAiRepository darAi;
   final FakeNotificationRepository notifications;
   final FakeLocationSource location;
   final recent = FakeRecentPlaces();
@@ -162,8 +158,7 @@ class _App {
         dealRepository: deals,
         notificationRepository: notifications,
         proRepository: FakeProRepository(),
-        aiRepository: ai,
-        assistantRepository: FakeAssistantRepository(),
+        darAiRepository: darAi,
         exploreSources: fakeExploreSources(
           repository: explore,
           location: location,
@@ -284,30 +279,6 @@ void main() {
       expect(directory.matching('center').single.name, 'Twin Center');
       expect(directory.matching('  '), isEmpty);
       expect(directory.matching('paris'), isEmpty);
-    });
-
-    test('a district is separated from the other words of a sentence', () {
-      const directory = ZoneDirectory(_zones);
-      final inCasablanca =
-          directory.extract('terrasse lissassfa', around: casablancaCenter);
-      expect(inCasablanca.zone?.name, 'Lissasfa');
-      expect(inCasablanca.rest, 'terrasse');
-
-      // The same name in two cities: the city of the sentence, else the closest.
-      expect(
-        directory.extract('agdal', city: 'Fès', around: _rabat).zone,
-        _agdalFes,
-      );
-      expect(directory.extract('agdal', around: _rabat).zone, _agdalRabat);
-      expect(
-        directory.extract('', city: 'Rabat', around: casablancaCenter).zone,
-        _rabatZone,
-      );
-      // Part of a word is not a place.
-      expect(
-        directory.extract('anfaoui', around: casablancaCenter).zone,
-        isNull,
-      );
     });
 
     test('each active criterion can be removed alone', () {
@@ -450,7 +421,6 @@ void main() {
           repository: repository,
           location: _SlowLocation(position.future),
         ),
-        aiRepository: FakeAiRepository(),
       );
       addTearDown(map.dispose);
       final started = map.start();
@@ -630,95 +600,6 @@ void main() {
       expect(app.map.result.primary, isEmpty);
       expect(app.map.recentZones, isEmpty);
       expect(app.recent.keys, isEmpty);
-    });
-
-    test('DarAI moves the map instead of searching the name of the district',
-        () async {
-      final app = _Controllers(
-        ai: FakeAiRepository(
-          criteria: const AiCriteria(
-            q: 'lissassfa',
-            maxPrice: 3500,
-            propertyType: PropertyType.apartment,
-          ),
-        ),
-      );
-      await app.map.start();
-      expect(
-        await app.map.askDarAi(' chi appartement f Lissassfa b 3500 dh '),
-        isNull,
-      );
-      expect(app.ai.queries, ['chi appartement f Lissassfa b 3500 dh']);
-      final request = app.repository.requests.last;
-      expect(request.anchor, casablancaZones[2].center);
-      expect(request.filter.toQueryParameters()..remove('sort'), {
-        'propertyType': 'APARTMENT',
-        'maxPrice': 3500,
-      });
-      expect(app.map.zoneName, 'Lissasfa');
-    });
-
-    test('DarAI: a district without offers is an ignored word, still found',
-        () async {
-      final app = _Controllers(
-        ai: FakeAiRepository(
-          criteria: const AiCriteria(city: 'Rabat'),
-          ignoredWords: ['agdal', 'piscine'],
-        ),
-      );
-      await app.map.start();
-      await app.map.askDarAi('agdal rabat piscine');
-      expect(app.map.anchor.value, _agdalRabat.center);
-      expect(app.map.ignoredWords, ['piscine']);
-      expect(app.map.filter.city, isEmpty);
-    });
-
-    test('DarAI: an unknown place is said, and the map does not move', () async {
-      final app = _Controllers(
-        ai: FakeAiRepository(criteria: const AiCriteria(q: 'bayt al maarifa')),
-      );
-      await app.map.start();
-      await app.map.askDarAi('bayt al maarifa');
-      expect(app.map.anchor.value, casablancaCenter);
-      expect(app.map.notice, contains('« bayt al maarifa »'));
-      expect(app.map.ignoredWords, isEmpty);
-      expect(app.map.filter.isEmpty, isTrue);
-
-      await app.map.chooseZone(_rabatZone);
-      expect(app.map.notice, isNull);
-    });
-
-    test('DarAI: a city out of the map stays a criterion', () async {
-      final app = _Controllers(
-        ai: FakeAiRepository(criteria: const AiCriteria(city: 'Tiznit')),
-      );
-      await app.map.start();
-      await app.map.askDarAi('maison à Tiznit', maxPrice: 6000);
-      expect(app.map.filter.city, 'Tiznit');
-      expect(app.map.filter.maxPrice, 6000);
-    });
-
-    test('DarAI: the price of the sentence is stronger than the form',
-        () async {
-      final app = _Controllers(
-        ai: FakeAiRepository(criteria: const AiCriteria(maxPrice: 4000)),
-      );
-      await app.map.askDarAi('studio 4000 dh', minPrice: 5000, maxPrice: 9000);
-      expect(app.map.filter.minPrice, isNull);
-      expect(app.map.filter.maxPrice, 4000);
-    });
-
-    test('DarAI: a failure is explained and changes nothing', () async {
-      final app = _Controllers();
-      app.ai.error = AppException.network();
-      expect(
-        await app.map.askDarAi('studio à Maârif'),
-        AppException.network().message,
-      );
-      expect(await app.map.askDarAi('a'), isNotNull);
-      expect(app.ai.queries, hasLength(1));
-      expect(app.map.filter.isEmpty, isTrue);
-      expect(app.repository.requests, isEmpty);
     });
   });
 
@@ -1035,40 +916,65 @@ void main() {
       final request = app.explore.requests.last;
       expect(request.anchor, casablancaZones[3].center);
       expect(request.filter.maxPrice, 4000);
-      expect(app.ai.queries, isEmpty);
+      expect(app.darAi.questions, isEmpty);
       expect(app.recent.keys, ['casablanca/anfa']);
       expect(find.text('Max 4\u00A0000\u00A0DH'), findsOneWidget);
     });
 
-    testWidgets('a sentence goes to DarAI, only for members', (tester) async {
+    testWidgets('a sentence is asked to DarAI, with the budget of the form',
+        (tester) async {
       final app = _App();
       await app.open(tester, profile: testProfile());
-      await _tap(tester, find.text('Lancer DarAI'));
-      app.ai.error = AppException.network();
+      await _tap(tester, find.text('Où et pour combien ?'));
+      await tester.enterText(find.byType(TextField).at(2), '5000');
       await tester.enterText(
         find.byType(TextField).first,
         'chi appartement f Lissasfa',
       );
+      await tester.pumpAndSettle();
       await _tap(tester, find.text('Voir les offres'));
-      expect(find.text(AppException.network().message), findsOneWidget);
-
-      app.ai.error = null;
-      await _tap(tester, find.text('Voir les offres'));
-      expect(app.ai.queries, hasLength(2));
-      expect(find.text('Voir les offres'), findsNothing);
-      expect(app.explore.requests.last.filter.maxPrice, 5000);
+      expect(
+        app.darAi.questions.single.text,
+        'chi appartement f Lissasfa, maximum 5000 DH',
+      );
+      expect(find.byType(DarAiScreen), findsOneWidget);
     });
 
-    testWidgets('a visitor is invited to sign in for DarAI', (tester) async {
+    testWidgets('the price of the sentence is stronger than the form',
+        (tester) async {
+      final app = _App();
+      await app.open(tester, profile: testProfile());
+      await _tap(tester, find.text('Où et pour combien ?'));
+      await tester.enterText(find.byType(TextField).at(2), '9000');
+      await tester.enterText(find.byType(TextField).first, 'studio 4000 dh');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Voir les offres'));
+      expect(app.darAi.questions.single.text, 'studio 4000 dh');
+    });
+
+    testWidgets('the banner and the drawer open the same DarAI',
+        (tester) async {
+      final app = _App();
+      await app.open(tester, profile: testProfile());
+      await _tap(tester, find.text('Lancer DarAI'));
+      expect(find.byType(DarAiScreen), findsOneWidget);
+      GoRouter.of(tester.element(find.byType(DarAiScreen)))
+          .go(AppRoutes.explore);
+      await tester.pumpAndSettle();
+      await _tap(tester, find.byTooltip('Menu'));
+      expect(find.text('Assistant'), findsNothing);
+      await _tap(tester, find.widgetWithText(ListTile, 'DarAI'));
+      expect(find.byType(DarAiScreen), findsOneWidget);
+    });
+
+    testWidgets('a visitor signs in, then DarAI continues with the question',
+        (tester) async {
       final app = _App();
       await app.open(tester);
-      await _tap(tester, find.text('Lancer DarAI'));
+      await _tap(tester, find.text('Où et pour combien ?'));
       await _tap(tester, find.text('studio Maârif 4000 DH'));
-      expect(
-        find.text('Connectez-vous pour utiliser la recherche DarAI.'),
-        findsOneWidget,
-      );
-      expect(app.ai.queries, isEmpty);
+      expect(find.text('Connectez-vous pour continuer'), findsOneWidget);
+      expect(app.darAi.questions, isEmpty);
     });
 
     testWidgets('an empty zone is widened with one touch', (tester) async {
@@ -1161,7 +1067,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(app.explore.requests.last.anchor, _school.center);
-      expect(app.ai.queries, isEmpty);
+      expect(app.darAi.questions, isEmpty);
       final pin = tester.widget<AnchorPin>(find.byType(AnchorPin));
       expect(pin.title, 'École Hassania');
       expect(pin.placeIcon, Icons.school_outlined);
@@ -1182,12 +1088,12 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       expect(app.explore.requests.last.anchor, _school.center);
-      expect(app.ai.queries, isEmpty);
+      expect(app.darAi.questions, isEmpty);
 
       await _tap(tester, find.text('Où et pour combien ?'));
       await tester.enterText(find.byType(TextField).first, 'villa calme');
       await _tap(tester, find.text('Voir les offres'));
-      expect(app.ai.queries, ['villa calme']);
+      expect(app.darAi.questions.single.text, 'villa calme');
     });
 
     testWidgets('a visitor searches the known districts only', (tester) async {
