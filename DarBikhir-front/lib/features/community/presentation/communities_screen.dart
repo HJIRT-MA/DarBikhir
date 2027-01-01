@@ -6,6 +6,7 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/sign_in_prompt.dart';
 import '../data/community_repository.dart';
+import 'community_actions.dart';
 import 'community_controllers.dart';
 import 'widgets/community_list_view.dart';
 import 'widgets/post_list_view.dart';
@@ -95,26 +96,31 @@ class _CommunitiesScreenState extends State<CommunitiesScreen>
             tooltip: 'Rechercher',
             icon: const Icon(Icons.search_rounded),
           ),
-          if (userId != null)
-            PopupMenuButton<String>(
-              tooltip: 'Mon espace',
-              icon: const Icon(Icons.more_vert_rounded),
-              onSelected: (route) => context.push(route),
-              itemBuilder: (_) => [
+          PopupMenuButton<VoidCallback>(
+            tooltip: 'Plus d’options',
+            icon: const Icon(Icons.more_vert_rounded),
+            onSelected: (open) => open(),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: () => startCommunity(context, widget.authController),
+                child: const Text(startCommunityLabel),
+              ),
+              if (userId != null) ...[
                 PopupMenuItem(
-                  value: AppRoutes.member(userId),
+                  value: () => context.push(AppRoutes.member(userId)),
                   child: const Text('Mon activité'),
                 ),
-                const PopupMenuItem(
-                  value: AppRoutes.savedPosts,
-                  child: Text('Publications enregistrées'),
+                PopupMenuItem(
+                  value: () => context.push(AppRoutes.savedPosts),
+                  child: const Text('Publications enregistrées'),
                 ),
-                const PopupMenuItem(
-                  value: AppRoutes.blockedMembers,
-                  child: Text('Membres bloqués'),
+                PopupMenuItem(
+                  value: () => context.push(AppRoutes.blockedMembers),
+                  child: const Text('Membres bloqués'),
                 ),
               ],
-            ),
+            ],
+          ),
         ],
         bottom: TabBar(
           controller: _tabs,

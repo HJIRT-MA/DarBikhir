@@ -68,13 +68,10 @@ class _CommunityListViewState extends State<CommunityListView> {
     }
   }
 
-  void _create() {
-    if (requireSignIn(
-      context,
-      widget.authController,
-      'Connectez-vous pour créer une communauté.',
-    )) {
-      _open(AppRoutes.newCommunity);
+  Future<void> _create() async {
+    await startCommunity(context, widget.authController);
+    if (mounted) {
+      await _load();
     }
   }
 
@@ -165,7 +162,7 @@ class _CommunityListViewState extends State<CommunityListView> {
                   OutlinedButton.icon(
                     onPressed: _create,
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Créer une communauté'),
+                    label: const Text(startCommunityLabel),
                   ),
                 ],
               ],

@@ -13,6 +13,7 @@ import 'package:darbikhir_front/features/community/models/post.dart';
 import 'package:darbikhir_front/features/community/presentation/widgets/post_parts.dart';
 import 'package:darbikhir_front/features/dar_ai/models/dar_ai.dart';
 import 'package:darbikhir_front/features/explore/presentation/explore_theme.dart';
+import 'package:darbikhir_front/features/explore/presentation/widgets/explore_drawer.dart';
 
 import 'fakes.dart';
 
@@ -26,6 +27,7 @@ final _barSurface =
 void main() {
   late FakeListingRepository listings;
   late FakeDarAiRepository darAi;
+  late FakeCommunityRepository community;
 
   setUp(() {
     listings = FakeListingRepository([
@@ -43,6 +45,7 @@ void main() {
     double textScale = 1,
     List<Post>? posts,
   }) async {
+    community = FakeCommunityRepository(posts: posts ?? [testPost()]);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.view.padding = FakeViewPadding(top: 24, bottom: gestureLine);
@@ -52,11 +55,11 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
       DarBikhirApp(
-        authController:
-            AuthController(repository: FakeAuthRepository(profile: profile)),
+        authController: AuthController(
+            repository: FakeAuthRepository(profile: profile)
+              ..member = testProfile()),
         listingRepository: listings,
-        communityRepository:
-            FakeCommunityRepository(posts: posts ?? [testPost()]),
+        communityRepository: community,
         moderationRepository: FakeModerationRepository(),
         dealRepository: FakeDealRepository(),
         notificationRepository: FakeNotificationRepository(),
@@ -361,6 +364,91 @@ void main() {
 
     await openTab(tester, AppRoutes.profile);
     expect(find.text('Logement 1'), findsOneWidget);
+  });
+
+  final ways = <String, Future<void> Function(WidgetTester)>{
+    'the drawer': (tester) async {
+      await openTab(tester, AppRoutes.explore);
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Créer une communauté'),
+        80,
+        scrollable: find.descendant(
+          of: find.byType(ExploreDrawer),
+          matching: find.byType(Scrollable),
+        ),
+      );
+    },
+    'the three-dot menu': (tester) async {
+      await openTab(tester, AppRoutes.community);
+      await tester.tap(find.byTooltip('Plus d’options'));
+      await tester.pumpAndSettle();
+    },
+  };
+  for (final MapEntry(key: way, value: openMenu) in ways.entries) {
+    testWidgets('a member starts a community from $way', (tester) async {
+      await open(tester, profile: testProfile());
+      await openMenu(tester);
+      await tester.ensureVisible(find.text('Créer une communauté'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Créer une communauté'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nouvelle communauté'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nom'),
+        'Stagiaires',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Description'),
+        'Entraide entre stagiaires',
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Créer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Créer'));
+      await tester.pumpAndSettle();
+      expect(community.communities.last.name, 'Stagiaires');
+      expect(find.text('Entraide entre stagiaires'), findsOneWidget);
+    });
+
+    testWidgets('a visitor signs in, then arrives on the form: $way',
+        (tester) async {
+      final router = await open(tester);
+      await go(tester, router, AppRoutes.explore);
+      await openMenu(tester);
+      await tester.ensureVisible(find.text('Créer une communauté'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Créer une communauté'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nouvelle communauté'), findsNothing);
+      expect(
+        find.text('Connectez-vous pour créer une communauté.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(SnackBarAction, 'Se connecter'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Se connecter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Se connecter'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, AppRoutes.newCommunity);
+      expect(find.text('Nouvelle communauté'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a suspended member is not offered to start a community',
+      (tester) async {
+    final router = await open(
+      tester,
+      profile: testProfile(status: 'SUSPENDED'),
+    );
+    await go(tester, router, AppRoutes.explore);
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Communautés'), findsWidgets);
+    expect(find.text('Créer une communauté'), findsNothing);
   });
 
   testWidgets('a message appears above the bar', (tester) async {

@@ -3,8 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
-import '../../../dar_ai/presentation/open_dar_ai.dart';
 import '../../../auth/presentation/auth_controller.dart';
+import '../../../community/presentation/community_actions.dart';
+import '../../../dar_ai/presentation/open_dar_ai.dart';
 import '../../../notifications/presentation/notification_controllers.dart';
 import '../explore_theme.dart';
 
@@ -127,6 +128,14 @@ class ExploreDrawer extends StatelessWidget {
           'Communautés',
           () => context.go(AppRoutes.community),
         ),
+        // A suspended member only sees the status of the account.
+        if (profile == null || !profile.isSuspended)
+          _entry(
+            context,
+            Icons.group_add_outlined,
+            startCommunityLabel,
+            () => startCommunity(context, authController),
+          ),
         if (profile != null && !profile.isSuspended) ...[
           const Divider(color: ExploreColors.outline),
           _entry(

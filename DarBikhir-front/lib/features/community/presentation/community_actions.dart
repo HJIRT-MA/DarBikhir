@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../core/config/web_link.dart';
@@ -38,7 +39,8 @@ const _refusals = {
       'Le nom doit contenir au moins 3 lettres ou chiffres.',
 };
 
-String communityErrorMessage(AppException e) => _refusals[e.message] ?? e.message;
+String communityErrorMessage(AppException e) =>
+    _refusals[e.message] ?? e.message;
 
 void showMessage(BuildContext context, String message) =>
     ScaffoldMessenger.of(context)
@@ -108,6 +110,23 @@ Future<void> showLink(BuildContext context, String link) => showDialog<void>(
         ],
       ),
     );
+
+const startCommunityLabel = 'Créer une communauté';
+
+/// The same creation screen for every button. A visitor signs in first, then arrives on it.
+Future<void> startCommunity(
+  BuildContext context,
+  AuthController authController,
+) async {
+  if (requireSignIn(
+    context,
+    authController,
+    'Connectez-vous pour créer une communauté.',
+    next: AppRoutes.newCommunity,
+  )) {
+    await context.push(AppRoutes.newCommunity);
+  }
+}
 
 /// Returns true once the member is blocked.
 Future<bool> blockMember(

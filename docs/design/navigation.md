@@ -26,4 +26,8 @@ Une seule barre, flottante et arrondie, sur toutes les pages. Code : `lib/app/ap
 | Couleurs | Celles du thème : claires partout, sombres sur la carte. Un thème sombre complet suffirait à la changer partout |
 | Accessibilité | Icône et nom sur chaque onglet, onglet actif annoncé, zones d'au moins 48 points, contraste vérifié par un test |
 
+## Créer une communauté
+
+Le bouton « Créer une communauté » est dans le menu de la carte, dans le menu à trois points de « Communautés » et en haut de l'onglet « Découvrir ». Tous ouvrent le même écran (`/new-community`), que le bouton « Modifier » d'une carte de DarAI ouvre aussi, déjà rempli. Un visiteur est invité à se connecter, puis arrive sur cet écran. Un compte suspendu ne voit pas le bouton.
+
 Les tests sont dans `test/navigation_test.dart` : chaque page sur un petit téléphone (320 × 568, grands textes) et sur un grand avec navigation par gestes.

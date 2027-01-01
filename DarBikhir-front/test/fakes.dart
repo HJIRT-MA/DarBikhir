@@ -47,12 +47,16 @@ Future<void> openTab(WidgetTester tester, String route) async {
   await tester.pumpAndSettle();
 }
 
-UserProfile testProfile({List<String> roles = const ['USER']}) => UserProfile(
+UserProfile testProfile({
+  List<String> roles = const ['USER'],
+  String status = 'ACTIVE',
+}) =>
+    UserProfile(
       id: '11111111-1111-1111-1111-111111111111',
       keycloakId: 'kc-1',
       fullName: 'Amina El Fassi',
       email: 'amina@darbikhir.ma',
-      status: 'ACTIVE',
+      status: status,
       roles: roles,
     );
 

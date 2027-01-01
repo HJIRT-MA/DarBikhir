@@ -148,7 +148,7 @@ Branch `feat/j6-ai-staging`, from `main`.
 - [x] Actions from the chat, each one approved on a card.
 - [x] Answers in real darija, with suggestions that always give a result.
 - [x] One floating navigation bar on every screen.
-- [ ] "Créer une communauté" in the drawer and in the menus.
+- [x] "Créer une communauté" in the drawer and in the menus.
 
 **Security and quality**
 
