@@ -13,7 +13,7 @@ Work through the tasks in order and tick each box in the same commit as the work
 | J3 Community and moderation | 18 – 31 Jan | Done, tagged `v0.3-j3` |
 | J4 Messages, offers, visits, notifications | 1 – 14 Feb | Done, tagged `v0.4-j4` |
 | J5 Semsar verification and CRM | 15 – 28 Feb | Built, waiting for the approval of the pull request and the developer's own test |
-| J6 DarAI, staging, demo | 1 – 14 Mar | To do |
+| J6 DarAI, staging, demo | 1 – 14 Mar | Features done, tagged `v1.0-mvp`; staging and the open boxes of section 4 remain |
 
 ## Closing a milestone
 
@@ -166,7 +166,7 @@ Branch `feat/j6-ai-staging`, from `main`.
 - [ ] Deploy with HTTPS, then run an OWASP ZAP baseline scan and fix the important findings.
 - [ ] Script that fills an empty environment with fictional demo data. It must refuse to run in production.
 - [ ] `docs/demo.md`: a 10-minute scenario, from the search to an accepted offer, including a commit blocked by the pipeline.
-- [ ] Close the milestone: tag `v1.0-mvp`.
+- [x] Tag `v1.0-mvp` (asked by the developer on 1 January 2027, before staging and the last security tasks).
 
 ---
 
