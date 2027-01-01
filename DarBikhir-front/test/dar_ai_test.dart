@@ -20,6 +20,7 @@ import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart';
 import 'package:darbikhir_front/features/explore/models/explore.dart';
 import 'package:darbikhir_front/features/explore/presentation/explore_map_controller.dart';
+import 'package:darbikhir_front/features/explore/presentation/widgets/explore_sheet.dart';
 import 'package:darbikhir_front/features/listings/data/photo_picker.dart';
 import 'package:darbikhir_front/features/listings/models/listing.dart';
 import 'package:darbikhir_front/features/listings/models/listing_filter.dart';
@@ -200,32 +201,6 @@ void main() {
       expect(find.text('Bonjour !'), findsOneWidget);
     });
 
-    testWidgets('every main screen has the button', (tester) async {
-      final router = await open(
-        tester,
-        profile: testProfile(roles: ['USER', 'OWNER']),
-        route: AppRoutes.explore,
-      );
-      for (final route in [
-        AppRoutes.explore,
-        AppRoutes.listings,
-        AppRoutes.community,
-        AppRoutes.favorites,
-        AppRoutes.myListings,
-        AppRoutes.profile,
-      ]) {
-        router.go(route);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('DarAI'));
-        await tester.pumpAndSettle();
-        expect(
-          find.text('Comment puis-je vous aider ?'),
-          findsOneWidget,
-          reason: route,
-        );
-      }
-    });
-
     testWidgets('a suggested question shows real cards and what was understood',
         (tester) async {
       repository.answers.add(
@@ -288,14 +263,22 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Choix de DarAI · 2 offres'), findsOneWidget);
-      expect(find.text('Appartement calme'), findsOneWidget);
-      expect(find.byKey(const ValueKey('offer-other')), findsNothing);
       // Nothing covers the prices.
       expect(find.text('Lancer DarAI'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Appartement calme'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(ExploreSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.byKey(const ValueKey('offer-other')), findsNothing);
 
       // The conversation is still there.
-      await tester.tap(find.byTooltip('DarAI'));
-      await tester.pumpAndSettle();
+      await openTab(tester, AppRoutes.darAi);
       expect(find.text('La carte est ouverte.'), findsOneWidget);
       expect(find.text('Revoir les 2 annonces sur la carte'), findsOneWidget);
     });
@@ -540,6 +523,32 @@ void main() {
       final router = await open(tester, profile: testProfile());
       await ask(tester, 'ouvre mes favoris');
       expect(location(router), AppRoutes.favorites);
+    });
+
+    testWidgets('an answer never takes the member away from another tab',
+        (tester) async {
+      final events = StreamController<DarAiEvent>();
+      repository.answers.add(events.stream);
+      final router = await open(tester, profile: testProfile());
+      await tester.enterText(find.byType(TextField).last, 'ouvre mes favoris');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Envoyer'));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('tab-/community')));
+      await tester.pumpAndSettle();
+      events
+        ..add(const AnswerStarted('c'))
+        ..add(
+          const PartAdded(
+            ScreenPart('Mes favoris', AppRoutes.favorites, opens: true),
+          ),
+        )
+        ..add(const AnswerFinished());
+      await events.close();
+      await tester.pumpAndSettle();
+      expect(location(router), AppRoutes.community);
+      await openTab(tester, AppRoutes.darAi);
+      expect(find.text('Mes favoris'), findsOneWidget);
     });
 
     testWidgets('when the service is down, the search stays one tap away',

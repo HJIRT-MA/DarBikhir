@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router.dart';
 import '../../../app/theme.dart';
 import '../../../shared/periodic_refresh.dart';
+import '../../../shared/tab_scope.dart';
 import '../../../shared/widgets/back_or_home_button.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/error_message.dart';
@@ -64,8 +65,9 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _onTick() {
-    // Under another screen, new messages must not be marked as read.
-    if (ModalRoute.of(context)?.isCurrent ?? true) {
+    // Under another screen or in another tab, new messages must not be marked as read.
+    if (TabScope.isActiveIn(context) &&
+        (ModalRoute.of(context)?.isCurrent ?? true)) {
       _controller.refreshIfIdle();
     }
   }
@@ -194,8 +196,7 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  constraints:
-                      const BoxConstraints(maxWidth: _maxContentWidth),
+                  constraints: const BoxConstraints(maxWidth: _maxContentWidth),
                   child: Column(
                     children: [
                       if (error != null)
@@ -260,9 +261,8 @@ class _ChatScreenState extends State<ChatScreen> {
               key: key,
               visit: entry,
               canConfirm: conversation.canPropose,
-              onConfirm: isBusy
-                  ? null
-                  : () => _run(_controller.confirmVisit(entry)),
+              onConfirm:
+                  isBusy ? null : () => _run(_controller.confirmVisit(entry)),
               onCancel: isBusy ? null : () => _cancelVisit(entry),
             ),
         };

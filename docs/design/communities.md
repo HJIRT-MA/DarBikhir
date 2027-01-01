@@ -54,7 +54,7 @@ Le serveur vérifie le rôle à chaque requête. Cacher un bouton dans l'applica
 
 | Écran | Route | Accès |
 |---|---|---|
-| Accueil, Populaire, Communautés (onglets) | `/community` | Public, sauf le fil d'accueil |
+| Accueil, Populaire, Découvrir (onglets) | `/community` | Public, sauf le fil d'accueil |
 | Recherche | `/community-search` | Public |
 | Communauté | `/community/:slug` | Public |
 | Création et modification d'une communauté | `/new-community`, `/community/:slug/edit` | Connecté, modérateur |

@@ -35,6 +35,9 @@ class DarBikhirTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: DarBikhirColors.background,
+      // Above the navigation bar.
+      snackBarTheme:
+          const SnackBarThemeData(behavior: SnackBarBehavior.floating),
       appBarTheme: const AppBarTheme(
         backgroundColor: DarBikhirColors.surface,
         foregroundColor: DarBikhirColors.darkGreen,
@@ -67,7 +70,8 @@ class DarBikhirTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: DarBikhirColors.primaryGreen,
-          side: const BorderSide(color: DarBikhirColors.primaryGreen, width: 1.4),
+          side:
+              const BorderSide(color: DarBikhirColors.primaryGreen, width: 1.4),
           minimumSize: const Size(double.infinity, 52),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),

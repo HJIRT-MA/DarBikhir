@@ -13,35 +13,35 @@
     },
     "steps": {
       "FRENCH": [
-        "Ouvrez « Mes annonces », puis touchez « Nouvelle annonce ».",
+        "Ouvrez « Compte », puis « Mes annonces », puis touchez « Nouvelle annonce ».",
         "Remplissez le titre, la description, le prix, le type de bien et les autres informations.",
         "Choisissez l’emplacement sur la carte : les visiteurs ne voient qu’une position approximative.",
         "Ajoutez au moins une photo (8 au maximum, JPEG ou PNG).",
         "Touchez « Publier l’annonce »."
       ],
       "ENGLISH": [
-        "Open « Mes annonces », then tap « Nouvelle annonce ».",
+        "Open « Compte », then « Mes annonces », then tap « Nouvelle annonce ».",
         "Fill in the title, the description, the price, the type of property and the other details.",
         "Choose the position on the map: visitors only see an approximate one.",
         "Add at least one photo (8 at most, JPEG or PNG).",
         "Tap « Publier l’annonce »."
       ],
       "ARABIC": [
-        "افتح « Mes annonces » ثم اضغط على « Nouvelle annonce ».",
+        "افتح « Compte » ثم « Mes annonces » ثم اضغط على « Nouvelle annonce ».",
         "املأ العنوان والوصف والثمن ونوع السكن وباقي المعلومات.",
         "اختر الموقع على الخريطة: الزوار يرون موقعا تقريبيا فقط.",
         "أضف صورة واحدة على الأقل (8 كحد أقصى، JPEG أو PNG).",
         "اضغط على « Publier l’annonce »."
       ],
       "DARIJA": [
-        "7ell « Mes annonces », w wrek 3la « Nouvelle annonce ».",
+        "7ell « Compte », w mn b3d « Mes annonces », w wrek 3la « Nouvelle annonce ».",
         "Kteb l3ounwan, lwesf, taman, naw3 ddar w lma3loumat lkhrin.",
         "Khtar lblassa f la carte: nnas kaychoufou ghir blassa ta9ribiya.",
         "Zid 3la l2a9al tswira w7da (7tta l 8, JPEG wla PNG).",
         "Wrek 3la « Publier l’annonce »."
       ],
       "DARIJA_ARABIC": [
-        "حل « Mes annonces » وورك على « Nouvelle annonce ».",
+        "حل « Compte » ومن بعد « Mes annonces » وورك على « Nouvelle annonce ».",
         "كتب العنوان والوصف والثمن ونوع الدار والمعلومات لخرين.",
         "ختار البلاصة فالخريطة: الناس كيشوفو غير بلاصة تقريبية.",
         "زيد على الأقل تصويرة وحدة (حتى ل 8، JPEG ولا PNG).",
@@ -63,23 +63,23 @@
     },
     "steps": {
       "FRENCH": [
-        "Ouvrez « Mes annonces ».",
+        "Ouvrez « Compte », puis « Mes annonces ».",
         "Touchez « Modifier » pour changer une annonce, « Publier » pour la mettre en ligne ou « Archiver » pour la retirer."
       ],
       "ENGLISH": [
-        "Open « Mes annonces ».",
+        "Open « Compte », then « Mes annonces ».",
         "Tap « Modifier » to change a listing, « Publier » to put it online or « Archiver » to take it down."
       ],
       "ARABIC": [
-        "افتح « Mes annonces ».",
+        "افتح « Compte » ثم « Mes annonces ».",
         "اضغط على « Modifier » لتعديل الإعلان، أو « Publier » لنشره، أو « Archiver » لسحبه."
       ],
       "DARIJA": [
-        "7ell « Mes annonces ».",
+        "7ell « Compte », w mn b3d « Mes annonces ».",
         "Wrek 3la « Modifier » bach tbddel annonce, « Publier » bach tnchrha wla « Archiver » bach t7eyydha."
       ],
       "DARIJA_ARABIC": [
-        "حل « Mes annonces ».",
+        "حل « Compte » ومن بعد « Mes annonces ».",
         "ورك على « Modifier » باش تبدل إعلان، « Publier » باش تنشرو ولا « Archiver » باش تحيدو."
       ]
     }
@@ -97,23 +97,23 @@
     },
     "steps": {
       "FRENCH": [
-        "Ouvrez « Profil ».",
+        "Ouvrez « Compte ».",
         "Touchez « Devenir propriétaire », puis « Confirmer »."
       ],
       "ENGLISH": [
-        "Open « Profil ».",
+        "Open « Compte ».",
         "Tap « Devenir propriétaire », then « Confirmer »."
       ],
       "ARABIC": [
-        "افتح « Profil ».",
+        "افتح « Compte ».",
         "اضغط على « Devenir propriétaire » ثم « Confirmer »."
       ],
       "DARIJA": [
-        "7ell « Profil ».",
+        "7ell « Compte ».",
         "Wrek 3la « Devenir propriétaire », w mn b3d « Confirmer »."
       ],
       "DARIJA_ARABIC": [
-        "حل « Profil ».",
+        "حل « Compte ».",
         "ورك على « Devenir propriétaire » ومن بعد « Confirmer »."
       ]
     }
@@ -210,23 +210,23 @@
     "steps": {
       "FRENCH": [
         "Touchez le cœur d’une annonce pour l’enregistrer.",
-        "Retrouvez vos annonces dans « Favoris »."
+        "Retrouvez vos annonces dans « Compte », puis « Mes favoris »."
       ],
       "ENGLISH": [
         "Tap the heart of a listing to save it.",
-        "Find your saved listings in « Favoris »."
+        "Find your saved listings in « Compte », then « Mes favoris »."
       ],
       "ARABIC": [
         "اضغط على القلب في الإعلان لحفظه.",
-        "تجد إعلاناتك المحفوظة في « Favoris »."
+        "تجد إعلاناتك المحفوظة في « Compte » ثم « Mes favoris »."
       ],
       "DARIJA": [
         "Wrek 3la l9elb dyal l’annonce bach tsjjelha.",
-        "Ghadi tl9a les annonces dyalek f « Favoris »."
+        "Ghadi tl9a les annonces dyalek f « Compte », w mn b3d « Mes favoris »."
       ],
       "DARIJA_ARABIC": [
         "ورك على القلب ديال الإعلان باش تسجلو.",
-        "غادي تلقى الإعلانات ديالك ف « Favoris »."
+        "غادي تلقى الإعلانات ديالك ف « Compte » ومن بعد « Mes favoris »."
       ]
     }
   },
@@ -245,27 +245,27 @@
       "FRENCH": [
         "Ouvrez une annonce et touchez « Contacter ».",
         "Écrivez votre message, puis touchez « Envoyer ».",
-        "Suivez la réponse dans « Messages », depuis le profil."
+        "Suivez la réponse dans « Messages »."
       ],
       "ENGLISH": [
         "Open a listing and tap « Contacter ».",
         "Write your message, then tap « Envoyer ».",
-        "Follow the answer in « Messages », from the profile."
+        "Follow the answer in « Messages »."
       ],
       "ARABIC": [
         "افتح إعلانا واضغط على « Contacter ».",
         "اكتب رسالتك ثم اضغط على « Envoyer ».",
-        "تابع الجواب في « Messages » من صفحة الملف الشخصي."
+        "تابع الجواب في « Messages »."
       ],
       "DARIJA": [
         "7ell annonce w wrek 3la « Contacter ».",
         "Kteb lmessage dyalek, w wrek 3la « Envoyer ».",
-        "Tbe3 ljawab f « Messages », mn l profil."
+        "Tbe3 ljawab f « Messages »."
       ],
       "DARIJA_ARABIC": [
         "حل إعلان وورك على « Contacter ».",
         "كتب الميساج ديالك وورك على « Envoyer ».",
-        "تبع الجواب ف « Messages »، من البروفيل."
+        "تبع الجواب ف « Messages »."
       ]
     }
   },
@@ -326,19 +326,19 @@
     },
     "steps": {
       "FRENCH": [
-        "Ouvrez « Profil », puis « Notifications »."
+        "Ouvrez « Compte », puis « Notifications »."
       ],
       "ENGLISH": [
-        "Open « Profil », then « Notifications »."
+        "Open « Compte », then « Notifications »."
       ],
       "ARABIC": [
-        "افتح « Profil » ثم « Notifications »."
+        "افتح « Compte » ثم « Notifications »."
       ],
       "DARIJA": [
-        "7ell « Profil », w mn b3d « Notifications »."
+        "7ell « Compte », w mn b3d « Notifications »."
       ],
       "DARIJA_ARABIC": [
-        "حل « Profil » ومن بعد « Notifications »."
+        "حل « Compte » ومن بعد « Notifications »."
       ]
     }
   },
@@ -355,28 +355,28 @@
     },
     "steps": {
       "FRENCH": [
-        "Ouvrez « Communauté ».",
-        "Choisissez une communauté dans l’onglet « Communautés », puis touchez « Rejoindre ».",
+        "Ouvrez « Communautés ».",
+        "Choisissez une communauté dans l’onglet « Découvrir », puis touchez « Rejoindre ».",
         "Ses publications apparaissent ensuite dans l’onglet « Accueil »."
       ],
       "ENGLISH": [
-        "Open « Communauté ».",
-        "Choose a community in the « Communautés » tab, then tap « Rejoindre ».",
+        "Open « Communautés ».",
+        "Choose a community in the « Découvrir » tab, then tap « Rejoindre ».",
         "Its posts then appear in the « Accueil » tab."
       ],
       "ARABIC": [
-        "افتح « Communauté ».",
-        "اختر مجموعة من « Communautés » ثم اضغط على « Rejoindre ».",
+        "افتح « Communautés ».",
+        "اختر مجموعة من « Découvrir » ثم اضغط على « Rejoindre ».",
         "تظهر منشوراتها بعد ذلك في « Accueil »."
       ],
       "DARIJA": [
-        "7ell « Communauté ».",
-        "Khtar communauté f « Communautés », w wrek 3la « Rejoindre ».",
+        "7ell « Communautés ».",
+        "Khtar communauté f « Découvrir », w wrek 3la « Rejoindre ».",
         "Mn b3d, les posts dyalha kaybanou f « Accueil »."
       ],
       "DARIJA_ARABIC": [
-        "حل « Communauté ».",
-        "ختار مجموعة ف « Communautés » وورك على « Rejoindre ».",
+        "حل « Communautés ».",
+        "ختار مجموعة ف « Découvrir » وورك على « Rejoindre ».",
         "من بعد، البوستات ديالها كيبانو ف « Accueil »."
       ]
     }
@@ -394,31 +394,31 @@
     },
     "steps": {
       "FRENCH": [
-        "Ouvrez « Communauté » et touchez « Publier ».",
+        "Ouvrez « Communautés » et touchez « Publier ».",
         "Choisissez la communauté, puis écrivez un titre et votre message.",
         "Ajoutez si vous voulez une étiquette, un lien, des photos ou une annonce.",
         "Touchez « Publier »."
       ],
       "ENGLISH": [
-        "Open « Communauté » and tap « Publier ».",
+        "Open « Communautés » and tap « Publier ».",
         "Choose the community, then write a title and your message.",
         "Add a tag, a link, photos or a listing if you want.",
         "Tap « Publier »."
       ],
       "ARABIC": [
-        "افتح « Communauté » واضغط على « Publier ».",
+        "افتح « Communautés » واضغط على « Publier ».",
         "اختر المجموعة ثم اكتب العنوان ورسالتك.",
         "أضف إن شئت وسما أو رابطا أو صورا أو إعلانا.",
         "اضغط على « Publier »."
       ],
       "DARIJA": [
-        "7ell « Communauté » w wrek 3la « Publier ».",
+        "7ell « Communautés » w wrek 3la « Publier ».",
         "Khtar lcommunauté, w kteb l3ounwan w lmessage.",
         "Ila bghiti, zid étiquette, lien, tsawer wla annonce.",
         "Wrek 3la « Publier »."
       ],
       "DARIJA_ARABIC": [
-        "حل « Communauté » وورك على « Publier ».",
+        "حل « Communautés » وورك على « Publier ».",
         "ختار المجموعة، وكتب العنوان والميساج.",
         "إلا بغيتي، زيد وسم، رابط، تصاور ولا إعلان.",
         "ورك على « Publier »."
@@ -438,27 +438,27 @@
     },
     "steps": {
       "FRENCH": [
-        "Dans « Communauté », ouvrez l’onglet « Communautés » et touchez « Créer une communauté ».",
+        "Dans « Communautés », ouvrez l’onglet « Découvrir » et touchez « Créer une communauté ».",
         "Choisissez ville, quartier ou thème, puis écrivez le nom, la description et les règles.",
         "Touchez « Créer » : vous devenez modérateur."
       ],
       "ENGLISH": [
-        "In « Communauté », open the « Communautés » tab and tap « Créer une communauté ».",
+        "In « Communautés », open the « Découvrir » tab and tap « Créer une communauté ».",
         "Choose city, district or topic, then write the name, the description and the rules.",
         "Tap « Créer »: you become its moderator."
       ],
       "ARABIC": [
-        "في « Communauté »، افتح « Communautés » واضغط على « Créer une communauté ».",
+        "في « Communautés »، افتح « Découvrir » واضغط على « Créer une communauté ».",
         "اختر مدينة أو حيا أو موضوعا، ثم اكتب الاسم والوصف والقواعد.",
         "اضغط على « Créer »: تصبح مشرفا عليها."
       ],
       "DARIJA": [
-        "F « Communauté », 7ell « Communautés » w wrek 3la « Créer une communauté ».",
+        "F « Communautés », 7ell « Découvrir » w wrek 3la « Créer une communauté ».",
         "Khtar mdina, 7ay wla mawdou3, w kteb smiya, lwesf w l9awa3id.",
         "Wrek 3la « Créer »: katwelli modérateur."
       ],
       "DARIJA_ARABIC": [
-        "ف « Communauté »، حل « Communautés » وورك على « Créer une communauté ».",
+        "ف « Communautés »، حل « Découvrir » وورك على « Créer une communauté ».",
         "ختار مدينة، حي ولا موضوع، وكتب السمية والوصف والقواعد.",
         "ورك على « Créer »: كتولي المشرف ديالها."
       ]
@@ -516,23 +516,23 @@
     },
     "steps": {
       "FRENCH": [
-        "Ouvrez « Profil ».",
+        "Ouvrez « Compte ».",
         "Touchez « Modifier le profil », changez vos informations, puis « Enregistrer »."
       ],
       "ENGLISH": [
-        "Open « Profil ».",
+        "Open « Compte ».",
         "Tap « Modifier le profil », change your details, then « Enregistrer »."
       ],
       "ARABIC": [
-        "افتح « Profil ».",
+        "افتح « Compte ».",
         "اضغط على « Modifier le profil » وغير معلوماتك ثم « Enregistrer »."
       ],
       "DARIJA": [
-        "7ell « Profil ».",
+        "7ell « Compte ».",
         "Wrek 3la « Modifier le profil », bddel lma3loumat dyalek, w mn b3d « Enregistrer »."
       ],
       "DARIJA_ARABIC": [
-        "حل « Profil ».",
+        "حل « Compte ».",
         "ورك على « Modifier le profil »، بدل المعلومات ديالك، ومن بعد « Enregistrer »."
       ]
     }
@@ -550,27 +550,27 @@
     },
     "steps": {
       "FRENCH": [
-        "Ouvrez « Profil », puis « Vérification semsar ».",
+        "Ouvrez « Compte », puis « Vérification semsar ».",
         "Touchez « Commencer ma demande » et ajoutez les documents demandés.",
         "Touchez « Envoyer la demande » : un administrateur la vérifie."
       ],
       "ENGLISH": [
-        "Open « Profil », then « Vérification semsar ».",
+        "Open « Compte », then « Vérification semsar ».",
         "Tap « Commencer ma demande » and add the documents asked for.",
         "Tap « Envoyer la demande »: an administrator checks it."
       ],
       "ARABIC": [
-        "افتح « Profil » ثم « Vérification semsar ».",
+        "افتح « Compte » ثم « Vérification semsar ».",
         "اضغط على « Commencer ma demande » وأضف الوثائق المطلوبة.",
         "اضغط على « Envoyer la demande »: يراجعها أحد المشرفين."
       ],
       "DARIJA": [
-        "7ell « Profil », w mn b3d « Vérification semsar ».",
+        "7ell « Compte », w mn b3d « Vérification semsar ».",
         "Wrek 3la « Commencer ma demande » w zid lwra9 li mtloubin.",
         "Wrek 3la « Envoyer la demande »: wa7d l’admin kaychoufha."
       ],
       "DARIJA_ARABIC": [
-        "حل « Profil » ومن بعد « Vérification semsar ».",
+        "حل « Compte » ومن بعد « Vérification semsar ».",
         "ورك على « Commencer ma demande » وزيد الوراق المطلوبين.",
         "ورك على « Envoyer la demande »: واحد المشرف كيشوفها."
       ]
@@ -590,23 +590,23 @@
     },
     "steps": {
       "FRENCH": [
-        "Ouvrez « Profil », puis « Espace pro ».",
+        "Ouvrez « Compte », puis « Espace pro ».",
         "Touchez « Prospect » pour ajouter un contact, puis changez son étape au fil du suivi."
       ],
       "ENGLISH": [
-        "Open « Profil », then « Espace pro ».",
+        "Open « Compte », then « Espace pro ».",
         "Tap « Prospect » to add a contact, then change their stage as you go."
       ],
       "ARABIC": [
-        "افتح « Profil » ثم « Espace pro ».",
+        "افتح « Compte » ثم « Espace pro ».",
         "اضغط على « Prospect » لإضافة زبون، ثم غير مرحلته مع تقدم المتابعة."
       ],
       "DARIJA": [
-        "7ell « Profil », w mn b3d « Espace pro ».",
+        "7ell « Compte », w mn b3d « Espace pro ».",
         "Wrek 3la « Prospect » bach tzid klyan, w bddel lmer7ala dyalo m3a lwe9t."
       ],
       "DARIJA_ARABIC": [
-        "حل « Profil » ومن بعد « Espace pro ».",
+        "حل « Compte » ومن بعد « Espace pro ».",
         "ورك على « Prospect » باش تزيد كليان، وبدل المرحلة ديالو مع الوقت."
       ]
     }
@@ -624,23 +624,23 @@
     },
     "steps": {
       "FRENCH": [
-        "Ouvrez « Profil ».",
+        "Ouvrez « Compte ».",
         "Touchez « Se déconnecter » en bas de la page."
       ],
       "ENGLISH": [
-        "Open « Profil ».",
+        "Open « Compte ».",
         "Tap « Se déconnecter » at the bottom of the page."
       ],
       "ARABIC": [
-        "افتح « Profil ».",
+        "افتح « Compte ».",
         "اضغط على « Se déconnecter » أسفل الصفحة."
       ],
       "DARIJA": [
-        "7ell « Profil ».",
+        "7ell « Compte ».",
         "Wrek 3la « Se déconnecter » lta7t f la page."
       ],
       "DARIJA_ARABIC": [
-        "حل « Profil ».",
+        "حل « Compte ».",
         "ورك على « Se déconnecter » لتحت فالصفحة."
       ]
     }

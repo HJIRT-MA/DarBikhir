@@ -19,6 +19,7 @@ class ApiClient {
     required AppConfig config,
     required this._tokenStorage,
     required this._onRefreshToken,
+    this._onChanged,
     Dio? dio,
   })  : _config = config,
         _dio = dio ??
@@ -40,6 +41,14 @@ class ApiClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: _handleRequest,
+        onResponse: (response, handler) {
+          final request = response.requestOptions;
+          // A question to DarAI changes nothing; what it does is announced by its own card.
+          if (request.method != 'GET' && !request.path.contains('/chat/')) {
+            _onChanged?.call();
+          }
+          handler.next(response);
+        },
         onError: _handleError,
       ),
     );
@@ -50,6 +59,9 @@ class ApiClient {
   final AppConfig _config;
   final TokenStorage _tokenStorage;
   final TokenRefreshCallback _onRefreshToken;
+
+  /// Called after each request that changed something on the server.
+  final void Function()? _onChanged;
   final Dio _dio;
   late final Uri? _configuredOrigin;
 
@@ -85,7 +97,8 @@ class ApiClient {
         if (refreshedAccessToken != null && refreshedAccessToken.isNotEmpty) {
           final retryOptions = err.requestOptions;
           retryOptions.extra[_retriedKey] = true;
-          retryOptions.headers['Authorization'] = 'Bearer $refreshedAccessToken';
+          retryOptions.headers['Authorization'] =
+              'Bearer $refreshedAccessToken';
           final data = retryOptions.data;
           if (data is FormData) {
             // The body of an upload can be read only once.
@@ -315,7 +328,8 @@ class ApiClient {
     }
   }
 
-  Map<String, dynamic> _requireJsonBody(Response<Map<String, dynamic>> response) {
+  Map<String, dynamic> _requireJsonBody(
+      Response<Map<String, dynamic>> response) {
     final data = response.data;
     if (data == null) {
       throw AppException.backendUnavailable(
@@ -358,7 +372,8 @@ class ApiClient {
     if (status == 400 || status == 422) {
       final data = e.response?.data;
       if (data is Map && data['error'] == 'FILE_TOO_LARGE') {
-        return AppException.unknown('Le fichier dépasse la taille maximale de 5 Mo.');
+        return AppException.unknown(
+            'Le fichier dépasse la taille maximale de 5 Mo.');
       }
       final serverMessage = _extractErrorMessage(data);
       return AppException.unknown(

@@ -5,7 +5,7 @@ import '../../../app/router.dart';
 import '../../../app/theme.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/paged_list_view.dart';
-import '../../dar_ai/presentation/dar_ai_button.dart';
+import '../../dar_ai/presentation/open_dar_ai.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../notifications/presentation/notification_controllers.dart';
 import '../../notifications/presentation/widgets/member_actions.dart';
@@ -67,6 +67,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Future<void> _openFilters() async {
     final filter = await showModalBottomSheet<ListingFilter>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => ListingFilterSheet(
@@ -84,7 +85,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
       appBar: AppBar(
         title: const Text('DarBikhir'),
         actions: [
-          const DarAiButton(),
           MemberActions(
             authController: widget.authController,
             unreadController: widget.unreadController,
@@ -201,7 +201,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final type in <PropertyType?>[null, ...PropertyType.values])
+                  for (final type in <PropertyType?>[
+                    null,
+                    ...PropertyType.values
+                  ])
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:darbikhir_front/app/app.dart';
+import 'package:darbikhir_front/app/router.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart';
 import 'package:darbikhir_front/features/explore/models/explore.dart';
@@ -190,12 +191,13 @@ void main() {
     );
     expect(repository.listings.single.isFavorite, isFalse);
 
-    await tester.tap(find.text('Favoris'));
+    GoRouter.of(tester.element(find.byType(Scaffold).last))
+        .go(AppRoutes.favorites);
     await tester.pumpAndSettle();
     expect(find.text('Vos favoris sont vides'), findsOneWidget);
   });
 
-  testWidgets('A member saves a favorite and finds it in the favorites tab',
+  testWidgets('A member saves a favorite and finds it in the favorites',
       (WidgetTester tester) async {
     final repository = FakeListingRepository([testListing()]);
     await _openExplore(tester, repository, profile: testProfile());
@@ -204,8 +206,8 @@ void main() {
     expect(repository.listings.single.isFavorite, isTrue);
     expect(find.byTooltip('Retirer des favoris'), findsOneWidget);
 
-    await tester.tap(find.text('Favoris'));
-    await tester.pumpAndSettle();
+    await openTab(tester, AppRoutes.profile);
+    await _tapVisible(tester, find.text('Mes favoris'));
     await _tapVisible(tester, find.byTooltip('Retirer des favoris'));
     expect(find.text('Vos favoris sont vides'), findsOneWidget);
     expect(repository.listings.single.isFavorite, isFalse);
@@ -229,8 +231,8 @@ void main() {
         FakeListingRepository([testListing(ownerId: profile.id)]);
     await _openExplore(tester, repository, profile: profile);
 
-    await tester.tap(find.text('Annonces'));
-    await tester.pumpAndSettle();
+    await openTab(tester, AppRoutes.profile);
+    await _tapVisible(tester, find.text('Mes annonces'));
     expect(find.text('Publiée'), findsOneWidget);
 
     await _tapVisible(tester, find.text('Archiver'));
@@ -253,8 +255,8 @@ void main() {
       ),
     ]);
     await _openExplore(tester, repository, profile: profile);
-    await tester.tap(find.text('Annonces'));
-    await tester.pumpAndSettle();
+    await openTab(tester, AppRoutes.profile);
+    await _tapVisible(tester, find.text('Mes annonces'));
 
     expect(find.text('Masquée'), findsOneWidget);
     expect(find.textContaining('Photos trompeuses'), findsOneWidget);

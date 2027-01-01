@@ -180,15 +180,22 @@ class _CommunityPostsScreenState extends State<CommunityPostsScreen> {
                 ],
                 Text(community.description),
                 const SizedBox(height: 8),
-                Row(
+                // On a small phone with large texts, the button goes under the count.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
                   children: [
-                    const Icon(Icons.people_outline_rounded, size: 18),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        community.memberLabel,
-                        style: theme.textTheme.bodySmall,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.people_outline_rounded, size: 18),
+                        const SizedBox(width: 6),
+                        Text(
+                          community.memberLabel,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
                     ),
                     MembershipButton(
                       community: community,

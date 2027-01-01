@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
-import '../../../dar_ai/presentation/dar_ai_button.dart';
+import '../../../dar_ai/presentation/open_dar_ai.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../../../notifications/presentation/notification_controllers.dart';
 import '../explore_theme.dart';
@@ -21,10 +22,15 @@ class ExploreDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Drawer(
         backgroundColor: ExploreColors.background,
-        child: SafeArea(
-          child: ListenableBuilder(
-            listenable: Listenable.merge([authController, unreadController]),
-            builder: (context, _) => _buildEntries(context),
+        // The clock of the phone is above this dark menu.
+        child: AnnotatedRegion(
+          value: SystemUiOverlayStyle.light
+              .copyWith(statusBarColor: Colors.transparent),
+          child: SafeArea(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([authController, unreadController]),
+              builder: (context, _) => _buildEntries(context),
+            ),
           ),
         ),
       );
@@ -79,7 +85,7 @@ class ExploreDrawer extends StatelessWidget {
             context,
             Icons.chat_bubble_outline_rounded,
             'Messages, offres et visites',
-            () => context.push(AppRoutes.messages),
+            () => context.go(AppRoutes.messages),
           ),
           _entry(
             context,
@@ -98,27 +104,27 @@ class ExploreDrawer extends StatelessWidget {
         ),
         _entry(
           context,
-          DarAiButton.icon,
-          DarAiButton.label,
+          darAiIcon,
+          darAiName,
           () => openDarAi(context),
         ),
         _entry(
           context,
           Icons.favorite_border_rounded,
           'Favoris',
-          () => context.go(AppRoutes.favorites),
+          () => context.push(AppRoutes.favorites),
         ),
         if (profile != null && profile.canPublishListings)
           _entry(
             context,
             Icons.home_work_outlined,
             'Mes annonces',
-            () => context.go(AppRoutes.myListings),
+            () => context.push(AppRoutes.myListings),
           ),
         _entry(
           context,
           Icons.forum_outlined,
-          'Communauté',
+          'Communautés',
           () => context.go(AppRoutes.community),
         ),
         if (profile != null && !profile.isSuspended) ...[

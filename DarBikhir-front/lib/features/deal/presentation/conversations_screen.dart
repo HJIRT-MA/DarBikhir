@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme.dart';
-import '../../../shared/widgets/back_or_home_button.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/paged_list_view.dart';
 import '../../listings/models/listing.dart' show formatDate;
@@ -47,11 +46,6 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: const Text('Messages'),
-          leading: backOrHomeButton(
-            context,
-            route: AppRoutes.explore,
-            tooltip: 'Explorer les annonces',
-          ),
         ),
         body: SafeArea(
           child: PagedListView<Conversation>(
@@ -86,8 +80,7 @@ class _ConversationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final weight =
-        conversation.hasNews ? FontWeight.w700 : FontWeight.normal;
+    final weight = conversation.hasNews ? FontWeight.w700 : FontWeight.normal;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,

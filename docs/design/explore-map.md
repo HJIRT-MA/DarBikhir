@@ -24,7 +24,7 @@ Branche `feat/explore-map`, empilée sur `feat/j6-ai-staging`, puis `feat/map-se
 
 | Élément | Comportement |
 |---|---|
-| Panneau | Trois hauteurs : 22 %, 48 % (au départ) et 90 %. Se tire au doigt ou à la souris ; un appui sur la poignée change la hauteur. À partir de 900 px de large, il devient un panneau fixe à gauche de la carte, avec l'aperçu ou l'itinéraire en haut |
+| Panneau | Trois hauteurs : 22 %, 48 % (au départ) et 90 %, plus une part de la barre de navigation. La liste s'arrête au-dessus de la barre. Se tire au doigt ou à la souris ; un appui sur la poignée change la hauteur. À partir de 900 px de large, il devient un panneau fixe à gauche de la carte, avec l'aperçu ou l'itinéraire en haut |
 | Repère | Au centre de la zone cherchée. Il ne bouge pas avec la carte. Un appui long le pose n'importe où. La pastille donne la distance depuis le membre, sinon le rayon. Un lieu trouvé par la recherche ou un lieu connu a un repère orange avec l'icône de son type |
 | « Rechercher dans cette zone » | Apparaît quand le membre déplace ou zoome la carte ; rien n'est cherché avant. Cherche toute la partie visible (« Zone affichée »). Un lieu choisi garde son repère s'il est encore visible. Une nouvelle recherche annule la précédente (`CancelToken`) et une réponse tardive est ignorée |
 | Rayon | De 500 m à 50 km, avec les boutons − et + au-dessus des offres. Le lieu et les critères sont gardés |
@@ -52,7 +52,7 @@ Couleurs dans `explore_theme.dart` ; un test vérifie que chaque texte a un cont
 | Sans position | Centre de Casablanca et bouton « Choisir un quartier » |
 | Déconnexion | Efface filtres, sélection, position et lieux récents |
 | Compte suspendu | Arrive sur son profil, qui explique son état |
-| DarAI | La phrase passe par `/api/v1/ai/search`. Le quartier compris déplace la carte ; les autres critères filtrent. « b 3500 » est compris comme un prix, même sans « dh ». Si le lieu est inconnu et que rien d'autre n'est compris, un message le dit et la carte ne bouge pas. Réservé aux membres |
+| DarAI | Une phrase écrite dans la recherche de la carte ouvre la conversation de DarAI, qui cherche et propose d'afficher les annonces sur la carte : voir [`chatbot.md`](chatbot.md). Réservé aux membres |
 | Recherche de lieux | Réservée aux membres actifs, 300 par heure ; un visiteur trouve les villes et quartiers connus. Le texte et la position ne sont jamais écrits dans les journaux. La position est arrondie à environ 1 km |
 | Fautes et langues | Accents, majuscules, arabe et fautes de frappe acceptés. Pour un nom court comme « NARSA », les noms seulement ressemblants sont cachés dès que le vrai est trouvé |
 | Mot introuvable | Si aucun lieu n'a tous les mots, un mot est retiré et l'application dit lequel. Un numéro de rue absent d'OpenStreetMap est signalé : la rue n'est pas présentée comme l'adresse exacte |

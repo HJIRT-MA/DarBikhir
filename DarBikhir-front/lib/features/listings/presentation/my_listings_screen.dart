@@ -3,11 +3,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../shared/widgets/back_or_home_button.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/hidden_notice.dart';
 import '../../../shared/widgets/paged_list_view.dart';
-import '../../dar_ai/presentation/dar_ai_button.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/listing_repository.dart';
 import '../models/listing.dart';
@@ -108,7 +108,11 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mes annonces'),
-        actions: [const DarAiButton()],
+        leading: backOrHomeButton(
+          context,
+          route: AppRoutes.profile,
+          tooltip: 'Mon compte',
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _open(AppRoutes.newListing),

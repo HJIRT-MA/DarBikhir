@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../shared/widgets/empty_state.dart';
-import '../../dar_ai/presentation/dar_ai_button.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/sign_in_prompt.dart';
 import '../data/community_repository.dart';
@@ -89,9 +88,8 @@ class _CommunitiesScreenState extends State<CommunitiesScreen>
     final userId = widget.authController.state.profile?.id;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Communauté'),
+        title: const Text('Communautés'),
         actions: [
-          const DarAiButton(),
           IconButton(
             onPressed: () => context.push(AppRoutes.communitySearch),
             tooltip: 'Rechercher',
@@ -124,7 +122,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen>
           tabs: const [
             Tab(text: 'Accueil'),
             Tab(text: 'Populaire'),
-            Tab(text: 'Communautés'),
+            Tab(text: 'Découvrir'),
           ],
         ),
       ),
@@ -182,10 +180,12 @@ class _CommunitiesScreenState extends State<CommunitiesScreen>
           EmptyState(
             icon: Icons.diversity_3_rounded,
             title: 'Votre fil personnel',
-            message: 'Connectez-vous et rejoignez des communautés pour retrouver '
+            message:
+                'Connectez-vous et rejoignez des communautés pour retrouver '
                 'leurs publications ici.',
             action: FilledButton(
-              onPressed: () => context.go(AppRoutes.welcome),
+              onPressed: () =>
+                  context.go(AppRoutes.signIn(AppRoutes.community)),
               child: const Text('Se connecter'),
             ),
           ),

@@ -41,13 +41,11 @@ Future<void> _openApp(
   if (profile == null) {
     await _tapVisible(tester, find.text('Continuer en tant que visiteur'));
   }
-  // The navigation bar is on the list, not on the map.
-  await _tapVisible(tester, find.byTooltip('Voir en liste'));
 }
 
 Future<void> _openCommunity(WidgetTester tester) async {
-  await _tapVisible(tester, find.text('Communauté'));
-  await _tapVisible(tester, find.text('Communautés'));
+  await openTab(tester, AppRoutes.community);
+  await _tapVisible(tester, find.text('Découvrir'));
   await _tapVisible(tester, find.text('Casablanca'));
 }
 

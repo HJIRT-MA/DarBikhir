@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../../../shared/widgets/back_or_home_button.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/paged_list_view.dart';
-import '../../dar_ai/presentation/dar_ai_button.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/listing_repository.dart';
 import '../models/listing.dart';
@@ -72,12 +72,18 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mes favoris'),
-        actions: [const DarAiButton()],
+        leading: backOrHomeButton(
+          context,
+          route: widget.authController.state.isAuthenticated
+              ? AppRoutes.profile
+              : AppRoutes.explore,
+          tooltip: 'Retour',
+        ),
       ),
       body: SafeArea(
         child: widget.authController.state.isAuthenticated
             ? PagedListView<Listing>(
-          moreLabel: 'Afficher plus d’annonces',
+                moreLabel: 'Afficher plus d’annonces',
                 controller: _controller,
                 emptyState: const EmptyState(
                   icon: Icons.favorite_outline_rounded,
@@ -101,7 +107,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     message:
                         'Connectez-vous pour enregistrer des annonces et les retrouver ici.',
                     action: FilledButton.icon(
-                      onPressed: () => context.go(AppRoutes.welcome),
+                      onPressed: () =>
+                          context.go(AppRoutes.signIn(AppRoutes.favorites)),
                       icon: const Icon(Icons.login_rounded, size: 18),
                       label: const Text('Se connecter'),
                     ),

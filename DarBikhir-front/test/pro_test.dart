@@ -178,10 +178,12 @@ void main() {
     expect(find.textContaining('version Web'), findsOneWidget);
     expect(pro.actions, isEmpty);
 
+    // The message above the bar goes away by itself.
+    await tester.pump(const Duration(seconds: 5));
     await _tap(tester, find.text('Supprimer la demande et les documents'));
     await _tap(tester, find.text('Supprimer'));
     expect(pro.actions, ['delete']);
-    expect(find.text('Commencer ma demande'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Commencer ma demande'), 200);
   });
 
   testWidgets('A refusal shows its reason and allows a new application',

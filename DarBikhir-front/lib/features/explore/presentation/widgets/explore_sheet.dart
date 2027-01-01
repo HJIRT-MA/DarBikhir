@@ -30,6 +30,7 @@ class ExploreSheet extends StatelessWidget {
   final ScrollController scrollController;
   final ExploreActions actions;
   final VoidCallback onSearch;
+
   /// Null in the side panel of a computer, which has a fixed height.
   final VoidCallback? onHandleTap;
   final ValueChanged<ExplorePin> onSelect;
@@ -63,75 +64,85 @@ class ExploreSheet extends StatelessWidget {
       onSelect: onSelect,
     );
     final isSparse = result.primary.length < _sparse;
-    return CustomScrollView(
-      controller: scrollController,
-      slivers: [
-        SliverList.list(
-          children: [
-            if (onHandleTap case final onTap?)
-              _Handle(onTap: onTap)
-            else
-              const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: _SearchBar(controller: controller, onTap: onSearch),
-            ),
-            _Criteria(controller: controller),
-            _Notices(controller: controller, onChooseZone: onSearch),
-            // The choice of DarAI comes first; the search bar still leaves it.
-            if (!controller.isShowingSelection) ...[
-              _Places(controller: controller),
-              _Categories(controller: controller, onBudget: onSearch),
-            ],
-            if (!isSparse) nearby,
-            _ZoneTitle(controller: controller),
-            if (!controller.isSearchingArea) _Radius(controller: controller),
-          ],
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: SliverList.builder(
-            itemCount: result.primary.length,
-            itemBuilder: (context, index) {
-              final pin = result.primary[index];
-              return OfferTile(
-                key: ValueKey('offer-${pin.id}'),
-                pin: pin,
-                photoUrl: actions.photoUrl(pin),
-                onTap: () => onSelect(pin),
-                onFavorite: () => actions.toggleFavorite(context, pin),
-              );
-            },
-          ),
-        ),
-        SliverList.list(
-          children: [
-            if (!controller.isLoaded && controller.isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [OfferSkeleton(), OfferSkeleton(), OfferSkeleton()],
-                ),
-              ),
-            if (controller.isLoaded && result.primary.isEmpty)
-              _EmptyZone(controller: controller),
-            if (result.hasMore)
+    return Padding(
+      // The list ends above the navigation bar, and does not show around it.
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewPaddingOf(context).bottom,
+      ),
+      child: CustomScrollView(
+        controller: scrollController,
+        slivers: [
+          SliverList.list(
+            children: [
+              if (onHandleTap case final onTap?)
+                _Handle(onTap: onTap)
+              else
+                const SizedBox(height: 16),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: OutlinedButton(
-                  onPressed:
-                      controller.isLoadingMore ? null : controller.loadMore,
-                  child: Text(
-                    'Afficher plus d’offres '
-                    '(${result.primary.length} sur ${result.totalInZone})',
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: _SearchBar(controller: controller, onTap: onSearch),
+              ),
+              _Criteria(controller: controller),
+              _Notices(controller: controller, onChooseZone: onSearch),
+              // The choice of DarAI comes first; the search bar still leaves it.
+              if (!controller.isShowingSelection) ...[
+                _Places(controller: controller),
+                _Categories(controller: controller, onBudget: onSearch),
+              ],
+              if (!isSparse) nearby,
+              _ZoneTitle(controller: controller),
+              if (!controller.isSearchingArea) _Radius(controller: controller),
+            ],
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverList.builder(
+              itemCount: result.primary.length,
+              itemBuilder: (context, index) {
+                final pin = result.primary[index];
+                return OfferTile(
+                  key: ValueKey('offer-${pin.id}'),
+                  pin: pin,
+                  photoUrl: actions.photoUrl(pin),
+                  onTap: () => onSelect(pin),
+                  onFavorite: () => actions.toggleFavorite(context, pin),
+                );
+              },
+            ),
+          ),
+          SliverList.list(
+            children: [
+              if (!controller.isLoaded && controller.isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    children: [
+                      OfferSkeleton(),
+                      OfferSkeleton(),
+                      OfferSkeleton()
+                    ],
                   ),
                 ),
-              ),
-            if (isSparse) nearby,
-            SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
-          ],
-        ),
-      ],
+              if (controller.isLoaded && result.primary.isEmpty)
+                _EmptyZone(controller: controller),
+              if (result.hasMore)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: OutlinedButton(
+                    onPressed:
+                        controller.isLoadingMore ? null : controller.loadMore,
+                    child: Text(
+                      'Afficher plus d’offres '
+                      '(${result.primary.length} sur ${result.totalInZone})',
+                    ),
+                  ),
+                ),
+              if (isSparse) nearby,
+              const SizedBox(height: 24),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -675,7 +686,8 @@ class _NearbyStrip extends StatelessWidget {
       children: [
         const Padding(
           padding: EdgeInsets.fromLTRB(18, 8, 18, 8),
-          child: Text('Offres proches aux alentours', style: _sectionTitleStyle),
+          child:
+              Text('Offres proches aux alentours', style: _sectionTitleStyle),
         ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -770,8 +782,7 @@ class _EmptyZone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canWiden =
-        !controller.isSearchingArea && controller.radiusKm < 50;
+    final canWiden = !controller.isSearchingArea && controller.radiusKm < 50;
     final wider = (controller.radiusKm * 2).clamp(1, 50) * 1000;
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),

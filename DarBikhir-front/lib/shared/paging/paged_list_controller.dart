@@ -40,6 +40,30 @@ abstract class PagedListController<T> extends ChangeNotifier {
 
   Future<void> refresh() => _load(0);
 
+  /// Reads again the pages already shown, and replaces them at once: the list keeps its position.
+  Future<void> reload() async {
+    if (!_isLoaded || _isLoading) return;
+    final requestId = ++_requestId;
+    final items = <T>[];
+    try {
+      ResultPage<T> result;
+      var page = 0;
+      do {
+        result = await fetchPage(page++);
+        if (requestId != _requestId) return;
+        items.addAll(result.items);
+      } while (page < _nextPage && !result.isLast);
+      _items = items;
+      _total = result.total;
+      _hasMore = !result.isLast;
+      _nextPage = page;
+      _errorMessage = null;
+      _notify();
+    } catch (_) {
+      // What is on the screen is better than an error that nobody asked for.
+    }
+  }
+
   Future<void> loadMore() async {
     if (_hasMore && !_isLoading) {
       await _load(_nextPage);

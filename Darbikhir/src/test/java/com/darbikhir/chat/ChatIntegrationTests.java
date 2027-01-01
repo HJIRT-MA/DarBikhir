@@ -97,7 +97,7 @@ class ChatIntegrationTests extends ChatTestBase {
         calls("explain_app", "{\"topic\": \"PUBLISH_LISTING\"}");
         List<Event> events = ask(owner, "How do I publish a listing?");
         assertThat(only(events, "screen").path("route").asString()).isEqualTo("/my-listings/new");
-        assertThat(textOf(events)).startsWith("Here is how:\n1. Open «\u00A0Mes annonces\u00A0»")
+        assertThat(textOf(events)).startsWith("Here is how:\n1. Open «\u00A0Compte\u00A0», then «\u00A0Mes annonces\u00A0»")
                 .contains("Publier l’annonce").doesNotContain("Devenir propriétaire");
 
         conversationId = null;
@@ -109,7 +109,7 @@ class ChatIntegrationTests extends ChatTestBase {
         conversationId = null;
         calls("explain_app", "{\"topic\": \"PUBLISH_LISTING\"}");
         assertThat(textOf(ask("Comment publier une annonce ?")))
-                .startsWith("Voici comment faire :\n1. Ouvrez «\u00A0Profil\u00A0».").contains("Publier l’annonce");
+                .startsWith("Voici comment faire :\n1. Ouvrez «\u00A0Compte\u00A0».").contains("Publier l’annonce");
     }
 
     @Test

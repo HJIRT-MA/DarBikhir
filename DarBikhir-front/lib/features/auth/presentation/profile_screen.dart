@@ -5,7 +5,6 @@ import '../../../app/router.dart';
 import '../../../app/theme.dart';
 import '../../../shared/widgets/error_message.dart';
 import '../../../shared/widgets/primary_button.dart';
-import '../../dar_ai/presentation/dar_ai_button.dart';
 import '../models/user_profile.dart';
 import 'auth_controller.dart';
 
@@ -31,7 +30,6 @@ class ProfileScreen extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Mon profil'),
             actions: [
-              const DarAiButton(),
               IconButton(
                 onPressed: state.isBusy ? null : controller.refreshProfile,
                 icon: const Icon(Icons.refresh_rounded),
@@ -79,10 +77,18 @@ class ProfileScreen extends StatelessWidget {
                         ],
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
-                          onPressed: () => context.push(AppRoutes.messages),
-                          icon: const Icon(Icons.chat_bubble_outline_rounded),
-                          label: const Text('Messages'),
+                          onPressed: () => context.push(AppRoutes.favorites),
+                          icon: const Icon(Icons.favorite_border_rounded),
+                          label: const Text('Mes favoris'),
                         ),
+                        if (profile.canPublishListings) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => context.push(AppRoutes.myListings),
+                            icon: const Icon(Icons.home_work_outlined),
+                            label: const Text('Mes annonces'),
+                          ),
+                        ],
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: () =>
@@ -126,7 +132,7 @@ class ProfileScreen extends StatelessWidget {
                         OutlinedButton.icon(
                           onPressed: state.isBusy
                               ? null
-                              : () => context.go(AppRoutes.publicProfile),
+                              : () => context.push(AppRoutes.publicProfile),
                           icon: const Icon(Icons.public_outlined),
                           label: const Text('Voir mon profil public'),
                         ),
@@ -134,7 +140,7 @@ class ProfileScreen extends StatelessWidget {
                         OutlinedButton.icon(
                           onPressed: state.isBusy
                               ? null
-                              : () => context.go(AppRoutes.session),
+                              : () => context.push(AppRoutes.session),
                           icon: const Icon(Icons.verified_user_outlined),
                           label: const Text('Session & Accès'),
                         ),
@@ -145,7 +151,8 @@ class ProfileScreen extends StatelessWidget {
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
                                 )
                               : const Icon(Icons.logout_rounded),
                           label: const Text('Se déconnecter'),
@@ -194,6 +201,7 @@ class ProfileScreen extends StatelessWidget {
   Future<void> _openEditSheet(BuildContext context, UserProfile profile) async {
     final updated = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: DarBikhirColors.surface,
@@ -228,8 +236,9 @@ class _HeaderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayName =
-        profile.fullName.isNotEmpty ? profile.fullName : 'Utilisateur DarBikhir';
+    final displayName = profile.fullName.isNotEmpty
+        ? profile.fullName
+        : 'Utilisateur DarBikhir';
 
     return Card(
       child: Padding(

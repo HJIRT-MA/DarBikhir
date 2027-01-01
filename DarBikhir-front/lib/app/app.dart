@@ -83,6 +83,9 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
   late final DarAiController _darAiController;
   late final UnreadCountController _unreadController;
   late final GoRouter _router;
+
+  /// The tabs stay alive: they read their lists again after a change made in another tab.
+  final _changes = ValueNotifier(0);
   bool _ownsController = false;
   String? _signedInUserId;
 
@@ -126,6 +129,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       exploreMapController: _exploreMapController,
       exploreSources: _exploreSources,
       unreadController: _unreadController,
+      changes: _changes,
     );
     _authController.addListener(_onAuthChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -148,6 +152,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       config: config,
       tokenStorage: tokenStorage,
       onRefreshToken: repository.refreshSession,
+      onChanged: () => _changes.value++,
     );
     _authController = AuthController(repository: repository);
     _listingRepository = ListingRepository(apiClient: apiClient);
@@ -168,9 +173,11 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
 
   /// DarAI acts through the server, so the app reads again what changed.
   void _onDarAiAction(String action) {
+    _changes.value++;
     if (action == 'BECOME_OWNER' || action == 'EDIT_PROFILE') {
       _authController.refreshProfile();
-    } else if (action.endsWith('_LISTING') || action.endsWith('_DRAFT') ||
+    } else if (action.endsWith('_LISTING') ||
+        action.endsWith('_DRAFT') ||
         action.endsWith('_FAVORITE')) {
       _exploreController.markStale();
     }
@@ -196,6 +203,7 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
     _exploreMapController.dispose();
     _darAiController.dispose();
     _unreadController.dispose();
+    _changes.dispose();
     if (_ownsController) {
       _authController.dispose();
     }

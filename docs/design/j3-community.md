@@ -88,4 +88,4 @@ stateDiagram-v2
 | Signalement (boîte de dialogue) | depuis une publication, un commentaire ou une annonce | Connecté |
 | Modération (signalements, contenus masqués) | `/moderation`, depuis le profil | `ADMIN` |
 
-La barre de navigation compte cinq onglets au maximum : Explorer, Communauté, Favoris, Annonces, Profil.
+La barre de navigation a changé depuis : voir [`navigation.md`](navigation.md).

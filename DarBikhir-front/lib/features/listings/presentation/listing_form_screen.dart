@@ -626,6 +626,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       padding: const EdgeInsets.only(bottom: 14),
       child: DropdownButtonFormField<T>(
         initialValue: value,
+        isExpanded: true,
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),

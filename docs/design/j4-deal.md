@@ -81,8 +81,8 @@ Toutes les routes demandent un compte actif.
 | Écran | Route |
 |---|---|
 | Contacter (depuis le détail d'une annonce) | boîte de dialogue, puis conversation |
-| Messages | `/messages`, icône en haut de l'écran Explorer et entrée du profil |
+| Messages | `/messages`, onglet de la barre de navigation |
 | Conversation, offres et visites | `/messages/:id` |
 | Notifications, avec badge | `/notifications`, mêmes accès |
 
-La barre de navigation garde ses cinq onglets.
+La barre de navigation a changé depuis : « Messages » est un onglet, voir [`navigation.md`](navigation.md).

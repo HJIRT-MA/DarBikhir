@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme.dart';
-import '../../../shared/widgets/back_or_home_button.dart';
+import '../../../shared/tab_scope.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_message.dart';
 import '../../community/models/community.dart';
@@ -16,7 +16,7 @@ import '../../listings/data/photo_picker.dart';
 import '../../listings/models/listing.dart';
 import '../../listings/presentation/listing_form_screen.dart';
 import '../models/dar_ai.dart';
-import 'dar_ai_button.dart';
+import 'open_dar_ai.dart';
 import 'dar_ai_controller.dart';
 import 'dar_ai_words.dart';
 import 'text_side.dart';
@@ -56,13 +56,12 @@ class _DarAiScreenState extends State<DarAiScreen> {
     'Comment contacter un propriétaire ?',
   ];
 
-  /// The screens of the bottom bar replace the current one; the others open above it.
+  /// The first page of a tab is opened in its tab; the others open above the conversation.
   static const _tabs = {
     AppRoutes.explore,
     AppRoutes.listings,
     AppRoutes.community,
-    AppRoutes.favorites,
-    AppRoutes.myListings,
+    AppRoutes.messages,
     AppRoutes.profile,
   };
 
@@ -143,8 +142,11 @@ class _DarAiScreenState extends State<DarAiScreen> {
     _controller.startNewConversation();
   }
 
+  /// An answer that arrives while the member is in another tab does not take them away.
+  bool get _isOnScreen => mounted && TabScope.isActiveIn(context);
+
   void _showOnMap(List<ExplorePin> pins) {
-    if (!mounted || pins.isEmpty) return;
+    if (!_isOnScreen || pins.isEmpty) return;
     widget.mapController.showSelection(pins);
     context.go(AppRoutes.explore);
   }
@@ -159,7 +161,7 @@ class _DarAiScreenState extends State<DarAiScreen> {
 
   /// A screen that the member asked for in the chat.
   void _openRequested(String route) {
-    if (mounted) _open(route);
+    if (_isOnScreen) _open(route);
   }
 
   Future<void> _edit(ConfirmationPart card) async {
@@ -228,12 +230,7 @@ class _DarAiScreenState extends State<DarAiScreen> {
           final waiting = _controller.waitingQuestion;
           return Scaffold(
             appBar: AppBar(
-              title: const Text(DarAiButton.label),
-              leading: backOrHomeButton(
-                context,
-                route: AppRoutes.explore,
-                tooltip: 'Explorer',
-              ),
+              title: const Text(darAiName),
               actions: [
                 if (exchanges.isNotEmpty)
                   IconButton(
@@ -280,7 +277,7 @@ class _DarAiScreenState extends State<DarAiScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           const EmptyState(
-            icon: DarAiButton.icon,
+            icon: darAiIcon,
             title: 'Comment puis-je vous aider ?',
             message: 'Écrivez comme vous parlez, en français, en arabe, en '
                 'darija ou en anglais. Je cherche des annonces, je trouve des '
@@ -311,7 +308,7 @@ class _DarAiScreenState extends State<DarAiScreen> {
             child: _Bubble(text: question, isMine: true),
           ),
           const EmptyState(
-            icon: DarAiButton.icon,
+            icon: darAiIcon,
             title: 'Connectez-vous pour continuer',
             message: 'DarAI répond aux membres. Votre question est gardée : '
                 'DarAI la reprend dès que vous êtes connecté.',

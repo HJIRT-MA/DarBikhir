@@ -42,4 +42,4 @@ stateDiagram-v2
 | Mes annonces | `/my-listings` | `OWNER`, `SEMSAR` |
 | Formulaire et photos | `/my-listings/new`, `/my-listings/:id/edit` | `OWNER`, `SEMSAR` |
 
-La barre de navigation (`AppShell`) est commune aux visiteurs et aux membres. L'onglet « Annonces » apparaît dès que le rôle propriétaire est activé.
+La barre de navigation est commune aux visiteurs et aux membres : voir [`navigation.md`](navigation.md). Les favoris et « Mes annonces » s'ouvrent depuis « Compte » et depuis le menu de la carte.

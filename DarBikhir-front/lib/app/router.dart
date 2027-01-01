@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -94,8 +95,7 @@ class AppRoutes {
 
   static String editCommunity(String slug) => '/community/$slug/edit';
 
-  static String moderateCommunity(String slug) =>
-      '/community/$slug/moderation';
+  static String moderateCommunity(String slug) => '/community/$slug/moderation';
 
   static String newPost(String slug) => '/community/$slug/new';
 
@@ -174,6 +174,7 @@ GoRouter createAppRouter({
   required ExploreMapController exploreMapController,
   required ExploreSources exploreSources,
   required UnreadCountController unreadController,
+  required ValueListenable<int> changes,
 }) {
   Future<ChosenPlace?> pickPlace(
     BuildContext context, {
@@ -254,273 +255,311 @@ GoRouter createAppRouter({
       ),
       GoRoute(
         path: AppRoutes.welcome,
-        builder: (context, state) => WelcomeScreen(controller: authController),
+        builder: (context, state) => PopScope(
+          // A visitor who does not sign in goes back to the map, not out of the app.
+          canPop: _nextOf(state.uri) == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) context.go(AppRoutes.explore);
+          },
+          child: WelcomeScreen(controller: authController),
+        ),
       ),
       GoRoute(
         path: AppRoutes.about,
         builder: (context, state) => const AboutScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.explore,
-        builder: (context, state) => ExploreMapScreen(
-          controller: exploreMapController,
-          places: exploreSources.places,
-          actions: ExploreActions(
-            authController: authController,
-            listingRepository: listingRepository,
-            dealRepository: dealRepository,
-            mapController: exploreMapController,
-            listController: exploreController,
-          ),
+      // A page opened from another one stays in the tab where it was opened.
+      StatefulShellRoute(
+        builder: (context, state, navigation) => AppShell(
+          location: state.uri.path,
+          navigation: navigation,
           authController: authController,
           unreadController: unreadController,
         ),
-      ),
-      ShellRoute(
-        builder: (context, state, child) => AppShell(
-          currentLocation: state.matchedLocation,
-          authController: authController,
-          child: child,
+        navigatorContainerBuilder: (context, navigation, children) => AppTabs(
+          currentIndex: navigation.currentIndex,
+          changes: changes,
+          children: children,
         ),
-        routes: [
-          GoRoute(
-            path: AppRoutes.listings,
-            builder: (context, state) => ExploreScreen(
-              controller: exploreController,
-              repository: listingRepository,
-              authController: authController,
-              unreadController: unreadController,
-            ),
+        branches: [
+          // Explorer
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.explore,
+                builder: (context, state) => ExploreMapScreen(
+                  controller: exploreMapController,
+                  places: exploreSources.places,
+                  actions: ExploreActions(
+                    authController: authController,
+                    listingRepository: listingRepository,
+                    dealRepository: dealRepository,
+                    mapController: exploreMapController,
+                    listController: exploreController,
+                  ),
+                  authController: authController,
+                  unreadController: unreadController,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.listings,
+                builder: (context, state) => ExploreScreen(
+                  controller: exploreController,
+                  repository: listingRepository,
+                  authController: authController,
+                  unreadController: unreadController,
+                ),
+              ),
+              GoRoute(
+                path: '/listings/:id',
+                builder: (context, state) => ListingDetailScreen(
+                  listingId: state.pathParameters['id']!,
+                  repository: listingRepository,
+                  exploreController: exploreController,
+                  authController: authController,
+                  moderationRepository: moderationRepository,
+                  dealRepository: dealRepository,
+                ),
+              ),
+              GoRoute(
+                path: '/semsars/:id',
+                builder: (context, state) => SemsarPageScreen(
+                  key: ValueKey(state.pathParameters['id']),
+                  userId: state.pathParameters['id']!,
+                  repository: proRepository,
+                ),
+              ),
+            ],
           ),
-          GoRoute(
-            path: AppRoutes.community,
-            builder: (context, state) => CommunitiesScreen(
-              repository: communityRepository,
-              authController: authController,
-            ),
+          // Communautés
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.community,
+                builder: (context, state) => CommunitiesScreen(
+                  repository: communityRepository,
+                  authController: authController,
+                ),
+              ),
+              GoRoute(
+                path: '${AppRoutes.community}/:slug',
+                builder: (context, state) => CommunityPostsScreen(
+                  slug: state.pathParameters['slug']!,
+                  repository: communityRepository,
+                  authController: authController,
+                ),
+              ),
+              GoRoute(
+                path: '${AppRoutes.community}/:slug/new',
+                builder: (context, state) => PostFormScreen.create(
+                  slug: state.pathParameters['slug']!,
+                  repository: communityRepository,
+                  listingRepository: listingRepository,
+                ),
+              ),
+              GoRoute(
+                path: '${AppRoutes.community}/:slug/edit',
+                builder: (context, state) => CommunityFormScreen(
+                  slug: state.pathParameters['slug']!,
+                  repository: communityRepository,
+                ),
+              ),
+              GoRoute(
+                path: '${AppRoutes.community}/:slug/moderation',
+                builder: (context, state) => CommunityModerationScreen(
+                  slug: state.pathParameters['slug']!,
+                  repository: communityRepository,
+                  moderationRepository: moderationRepository,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.newCommunity,
+                builder: (context, state) => CommunityFormScreen(
+                  draft: state.extra as CommunityDraft?,
+                  repository: communityRepository,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.newPostAnywhere,
+                builder: (context, state) => PostFormScreen.create(
+                  listingId: state.uri.queryParameters['listing'],
+                  repository: communityRepository,
+                  listingRepository: listingRepository,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.communitySearch,
+                builder: (context, state) => CommunitySearchScreen(
+                  repository: communityRepository,
+                  authController: authController,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.savedPosts,
+                builder: (context, state) => SavedPostsScreen(
+                  repository: communityRepository,
+                  authController: authController,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.blockedMembers,
+                builder: (context, state) =>
+                    BlockedMembersScreen(repository: communityRepository),
+              ),
+              GoRoute(
+                path: '/members/:id',
+                builder: (context, state) => MemberScreen(
+                  // Opening another member from this screen starts a new one.
+                  key: ValueKey(state.pathParameters['id']),
+                  memberId: state.pathParameters['id']!,
+                  repository: communityRepository,
+                  authController: authController,
+                ),
+              ),
+              GoRoute(
+                path: '/posts/:id',
+                builder: (context, state) => PostDetailScreen(
+                  postId: state.pathParameters['id']!,
+                  repository: communityRepository,
+                  moderationRepository: moderationRepository,
+                  authController: authController,
+                ),
+              ),
+              GoRoute(
+                path: '/posts/:id/edit',
+                builder: (context, state) => PostFormScreen.edit(
+                  postId: state.pathParameters['id']!,
+                  repository: communityRepository,
+                  listingRepository: listingRepository,
+                ),
+              ),
+            ],
           ),
-          GoRoute(
-            path: AppRoutes.favorites,
-            builder: (context, state) => FavoritesScreen(
-              repository: listingRepository,
-              exploreController: exploreController,
-              authController: authController,
-            ),
+          // DarAI
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.darAi,
+                builder: (context, state) => DarAiScreen(
+                  controller: darAiController,
+                  firstQuestion: state.extra as String?,
+                  listingRepository: listingRepository,
+                  mapController: exploreMapController,
+                  pickPlace: pickPlace,
+                ),
+              ),
+            ],
           ),
-          GoRoute(
-            path: AppRoutes.myListings,
-            builder: (context, state) => MyListingsScreen(
-              repository: listingRepository,
-              exploreController: exploreController,
-              authController: authController,
-            ),
+          // Messages
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.messages,
+                builder: (context, state) =>
+                    ConversationsScreen(repository: dealRepository),
+              ),
+              GoRoute(
+                path: '${AppRoutes.messages}/:id',
+                builder: (context, state) => ChatScreen(
+                  key: ValueKey(state.pathParameters['id']),
+                  conversationId: state.pathParameters['id']!,
+                  repository: dealRepository,
+                  unreadController: unreadController,
+                ),
+              ),
+            ],
           ),
-          GoRoute(
-            path: AppRoutes.profile,
-            builder: (context, state) =>
-                ProfileScreen(controller: authController),
-          ),
-          GoRoute(
-            path: AppRoutes.publicProfile,
-            builder: (context, state) =>
-                PublicProfileScreen(controller: authController),
-          ),
-          GoRoute(
-            path: AppRoutes.session,
-            builder: (context, state) =>
-                SessionSecurityScreen(controller: authController),
+          // Compte
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.profile,
+                builder: (context, state) =>
+                    ProfileScreen(controller: authController),
+              ),
+              GoRoute(
+                path: AppRoutes.publicProfile,
+                builder: (context, state) =>
+                    PublicProfileScreen(controller: authController),
+              ),
+              GoRoute(
+                path: AppRoutes.session,
+                builder: (context, state) =>
+                    SessionSecurityScreen(controller: authController),
+              ),
+              GoRoute(
+                path: AppRoutes.notifications,
+                builder: (context, state) => NotificationsScreen(
+                  repository: notificationRepository,
+                  unreadController: unreadController,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.favorites,
+                builder: (context, state) => FavoritesScreen(
+                  repository: listingRepository,
+                  exploreController: exploreController,
+                  authController: authController,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.myListings,
+                builder: (context, state) => MyListingsScreen(
+                  repository: listingRepository,
+                  exploreController: exploreController,
+                  authController: authController,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.newListing,
+                builder: (context, state) => ListingFormScreen(
+                  repository: listingRepository,
+                  exploreController: exploreController,
+                  pickPlace: pickPlace,
+                ),
+              ),
+              GoRoute(
+                path: '${AppRoutes.myListings}/:id/edit',
+                builder: (context, state) => ListingFormScreen(
+                  listingId: state.pathParameters['id']!,
+                  repository: listingRepository,
+                  exploreController: exploreController,
+                  pickPlace: pickPlace,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.semsarApplication,
+                builder: (context, state) => SemsarApplicationScreen(
+                  repository: proRepository,
+                  authController: authController,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.pro,
+                builder: (context, state) => ProScreen(
+                  repository: proRepository,
+                  listingRepository: listingRepository,
+                  dealRepository: dealRepository,
+                ),
+              ),
+              GoRoute(
+                path: AppRoutes.proProfile,
+                builder: (context, state) =>
+                    ProfessionalProfileScreen(repository: proRepository),
+              ),
+              GoRoute(
+                path: AppRoutes.moderation,
+                builder: (context, state) =>
+                    ModerationScreen(repository: moderationRepository),
+              ),
+              GoRoute(
+                path: AppRoutes.verifications,
+                builder: (context, state) =>
+                    VerificationsScreen(repository: proRepository),
+              ),
+            ],
           ),
         ],
-      ),
-      GoRoute(
-        path: AppRoutes.newListing,
-        builder: (context, state) => ListingFormScreen(
-          repository: listingRepository,
-          exploreController: exploreController,
-          pickPlace: pickPlace,
-        ),
-      ),
-      GoRoute(
-        path: '${AppRoutes.myListings}/:id/edit',
-        builder: (context, state) => ListingFormScreen(
-          listingId: state.pathParameters['id']!,
-          repository: listingRepository,
-          exploreController: exploreController,
-          pickPlace: pickPlace,
-        ),
-      ),
-      GoRoute(
-        path: '/listings/:id',
-        builder: (context, state) => ListingDetailScreen(
-          listingId: state.pathParameters['id']!,
-          repository: listingRepository,
-          exploreController: exploreController,
-          authController: authController,
-          moderationRepository: moderationRepository,
-          dealRepository: dealRepository,
-        ),
-      ),
-      GoRoute(
-        path: '${AppRoutes.community}/:slug',
-        builder: (context, state) => CommunityPostsScreen(
-          slug: state.pathParameters['slug']!,
-          repository: communityRepository,
-          authController: authController,
-        ),
-      ),
-      GoRoute(
-        path: '${AppRoutes.community}/:slug/new',
-        builder: (context, state) => PostFormScreen.create(
-          slug: state.pathParameters['slug']!,
-          repository: communityRepository,
-          listingRepository: listingRepository,
-        ),
-      ),
-      GoRoute(
-        path: '${AppRoutes.community}/:slug/edit',
-        builder: (context, state) => CommunityFormScreen(
-          slug: state.pathParameters['slug']!,
-          repository: communityRepository,
-        ),
-      ),
-      GoRoute(
-        path: '${AppRoutes.community}/:slug/moderation',
-        builder: (context, state) => CommunityModerationScreen(
-          slug: state.pathParameters['slug']!,
-          repository: communityRepository,
-          moderationRepository: moderationRepository,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.newCommunity,
-        builder: (context, state) =>
-            CommunityFormScreen(
-          draft: state.extra as CommunityDraft?,
-          repository: communityRepository,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.newPostAnywhere,
-        builder: (context, state) => PostFormScreen.create(
-          listingId: state.uri.queryParameters['listing'],
-          repository: communityRepository,
-          listingRepository: listingRepository,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.communitySearch,
-        builder: (context, state) => CommunitySearchScreen(
-          repository: communityRepository,
-          authController: authController,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.savedPosts,
-        builder: (context, state) => SavedPostsScreen(
-          repository: communityRepository,
-          authController: authController,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.blockedMembers,
-        builder: (context, state) =>
-            BlockedMembersScreen(repository: communityRepository),
-      ),
-      GoRoute(
-        path: '/members/:id',
-        builder: (context, state) => MemberScreen(
-          // Opening another member from this screen starts a new one.
-          key: ValueKey(state.pathParameters['id']),
-          memberId: state.pathParameters['id']!,
-          repository: communityRepository,
-          authController: authController,
-        ),
-      ),
-      GoRoute(
-        path: '/posts/:id',
-        builder: (context, state) => PostDetailScreen(
-          postId: state.pathParameters['id']!,
-          repository: communityRepository,
-          moderationRepository: moderationRepository,
-          authController: authController,
-        ),
-      ),
-      GoRoute(
-        path: '/posts/:id/edit',
-        builder: (context, state) => PostFormScreen.edit(
-          postId: state.pathParameters['id']!,
-          repository: communityRepository,
-          listingRepository: listingRepository,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.moderation,
-        builder: (context, state) =>
-            ModerationScreen(repository: moderationRepository),
-      ),
-      GoRoute(
-        path: AppRoutes.messages,
-        builder: (context, state) =>
-            ConversationsScreen(repository: dealRepository),
-      ),
-      GoRoute(
-        path: '${AppRoutes.messages}/:id',
-        builder: (context, state) => ChatScreen(
-          key: ValueKey(state.pathParameters['id']),
-          conversationId: state.pathParameters['id']!,
-          repository: dealRepository,
-          unreadController: unreadController,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.notifications,
-        builder: (context, state) => NotificationsScreen(
-          repository: notificationRepository,
-          unreadController: unreadController,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.semsarApplication,
-        builder: (context, state) => SemsarApplicationScreen(
-          repository: proRepository,
-          authController: authController,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.verifications,
-        builder: (context, state) =>
-            VerificationsScreen(repository: proRepository),
-      ),
-      GoRoute(
-        path: AppRoutes.pro,
-        builder: (context, state) => ProScreen(
-          repository: proRepository,
-          listingRepository: listingRepository,
-          dealRepository: dealRepository,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.proProfile,
-        builder: (context, state) =>
-            ProfessionalProfileScreen(repository: proRepository),
-      ),
-      GoRoute(
-        path: '/semsars/:id',
-        builder: (context, state) => SemsarPageScreen(
-          key: ValueKey(state.pathParameters['id']),
-          userId: state.pathParameters['id']!,
-          repository: proRepository,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.darAi,
-        builder: (context, state) => DarAiScreen(
-          controller: darAiController,
-          firstQuestion: state.extra as String?,
-          listingRepository: listingRepository,
-          mapController: exploreMapController,
-          pickPlace: pickPlace,
-        ),
       ),
     ],
   );

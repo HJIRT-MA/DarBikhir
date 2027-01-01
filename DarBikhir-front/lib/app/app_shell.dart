@@ -1,118 +1,168 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/auth/presentation/auth_controller.dart';
+import '../features/dar_ai/presentation/open_dar_ai.dart';
+import '../features/explore/presentation/explore_theme.dart';
+import '../features/explore/presentation/widgets/explore_drawer.dart';
+import '../features/notifications/presentation/notification_controllers.dart';
+import '../shared/tab_scope.dart';
+import 'app_navigation_bar.dart';
 import 'router.dart';
-import 'theme.dart';
 
-/// Bottom navigation of the main screens, for visitors and signed-in users.
+/// Around every page except the sign-in ones: the navigation bar, the menu and the messages.
 class AppShell extends StatelessWidget {
   const AppShell({
     super.key,
-    required this.currentLocation,
+    required this.location,
+    required this.navigation,
     required this.authController,
-    required this.child,
+    required this.unreadController,
   });
 
-  final String currentLocation;
-  final AuthController authController;
-  final Widget child;
+  /// In the order of the branches of the router.
+  static const tabs = [
+    AppTab(
+      route: AppRoutes.explore,
+      label: 'Explorer',
+      icon: Icons.explore_outlined,
+      selectedIcon: Icons.explore_rounded,
+    ),
+    AppTab(
+      route: AppRoutes.community,
+      label: 'Communautés',
+      icon: Icons.forum_outlined,
+      selectedIcon: Icons.forum_rounded,
+    ),
+    AppTab(
+      route: AppRoutes.darAi,
+      label: darAiName,
+      icon: Icons.auto_awesome_outlined,
+      selectedIcon: darAiIcon,
+    ),
+    AppTab(
+      route: AppRoutes.messages,
+      label: 'Messages',
+      icon: Icons.chat_bubble_outline_rounded,
+      selectedIcon: Icons.chat_bubble_rounded,
+    ),
+    AppTab(
+      route: AppRoutes.profile,
+      label: 'Compte',
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+    ),
+  ];
 
-  List<_Destination> _destinations() {
-    final profile = authController.state.profile;
-    return [
-      const _Destination(
-        route: AppRoutes.explore,
-        icon: Icons.explore_outlined,
-        selectedIcon: Icons.explore_rounded,
-        label: 'Explorer',
-      ),
-      const _Destination(
-        route: AppRoutes.community,
-        icon: Icons.forum_outlined,
-        selectedIcon: Icons.forum_rounded,
-        label: 'Communauté',
-      ),
-      const _Destination(
-        route: AppRoutes.favorites,
-        icon: Icons.favorite_border_rounded,
-        selectedIcon: Icons.favorite_rounded,
-        label: 'Favoris',
-      ),
-      if (profile != null && profile.canPublishListings)
-        const _Destination(
-          route: AppRoutes.myListings,
-          icon: Icons.home_work_outlined,
-          selectedIcon: Icons.home_work_rounded,
-          label: 'Annonces',
-        ),
-      if (profile != null)
-        const _Destination(
-          route: AppRoutes.profile,
-          icon: Icons.person_outline_rounded,
-          selectedIcon: Icons.person_rounded,
-          label: 'Profil',
-        )
-      else
-        const _Destination(
-          route: AppRoutes.welcome,
-          icon: Icons.login_rounded,
-          selectedIcon: Icons.login_rounded,
-          label: 'Connexion',
-        ),
-    ];
+  final String location;
+  final StatefulNavigationShell navigation;
+  final AuthController authController;
+  final UnreadCountController unreadController;
+
+  /// The back button of the phone: the first page of the tab, then the map, then out of the app.
+  void _goBack() {
+    final index = navigation.currentIndex;
+    navigation.goBranch(
+      location == tabs[index].route ? 0 : index,
+      initialLocation: location != tabs[index].route,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: authController,
-      builder: (context, _) {
-        final destinations = _destinations();
-        // The list is the other view of the map.
-        final location = currentLocation == AppRoutes.listings
-            ? AppRoutes.explore
-            : currentLocation;
-        final index = destinations
-            .indexWhere((destination) => destination.route == location);
+    final screen = MediaQuery.of(context);
+    final isTyping = screen.viewInsets.bottom > 0;
+    final space = AppNavigationBar.spaceOn(screen);
+    final isMap = location == AppRoutes.explore;
 
-        return Scaffold(
-          body: child,
-          bottomNavigationBar: NavigationBar(
-            // The public profile and the session screens belong to the last tab.
-            selectedIndex: index == -1 ? destinations.length - 1 : index,
-            backgroundColor: DarBikhirColors.surface,
-            indicatorColor: DarBikhirColors.lightGreen,
-            onDestinationSelected: (selected) =>
-                context.go(destinations[selected].route),
-            destinations: [
-              for (final destination in destinations)
-                NavigationDestination(
-                  icon: Icon(destination.icon),
-                  selectedIcon: Icon(
-                    destination.selectedIcon,
-                    color: DarBikhirColors.primaryGreen,
+    return PopScope(
+      canPop: isMap,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goBack();
+      },
+      // Short messages appear above the bar, or above the keyboard.
+      child: MediaQuery(
+        data: screen.copyWith(
+          viewPadding: screen.viewPadding.copyWith(
+            bottom: isTyping ? screen.viewInsets.bottom : space,
+          ),
+        ),
+        child: Scaffold(
+          resizeToAvoidBottomInset: false,
+          // A swipe from the edge moves the map.
+          drawerEnableOpenDragGesture: false,
+          drawer: Theme(
+            data: exploreTheme(),
+            child: ExploreDrawer(
+              authController: authController,
+              unreadController: unreadController,
+            ),
+          ),
+          body: Stack(
+            alignment: Alignment.bottomCenter,
+            children: [
+              SizedBox.expand(
+                // For a page, the bar is like the buttons of the phone: nothing goes under it.
+                child: MediaQuery(
+                  data: screen.copyWith(
+                    padding: isTyping
+                        ? null
+                        : screen.padding.copyWith(bottom: space),
+                    viewPadding: screen.viewPadding.copyWith(bottom: space),
                   ),
-                  label: destination.label,
+                  child: navigation,
+                ),
+              ),
+              if (!isTyping)
+                MediaQuery(
+                  data: screen,
+                  child: Theme(
+                    // The map is dark, the rest of the app is light.
+                    data: isMap ? exploreTheme() : Theme.of(context),
+                    child: AppNavigationBar(
+                      tabs: tabs,
+                      selectedIndex: navigation.currentIndex,
+                      // A second touch goes back to the first page of the tab.
+                      onSelected: (index) => navigation.goBranch(
+                        index,
+                        initialLocation: index == navigation.currentIndex,
+                      ),
+                    ),
+                  ),
                 ),
             ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
-class _Destination {
-  const _Destination({
-    required this.route,
-    required this.icon,
-    required this.selectedIcon,
-    required this.label,
+/// Every tab stays alive with its pages, its texts and its position; only one is on the screen.
+class AppTabs extends StatelessWidget {
+  const AppTabs({
+    super.key,
+    required this.currentIndex,
+    required this.changes,
+    required this.children,
   });
 
-  final String route;
-  final IconData icon;
-  final IconData selectedIcon;
-  final String label;
+  final int currentIndex;
+  final ValueListenable<int> changes;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => IndexedStack(
+        index: currentIndex,
+        sizing: StackFit.expand,
+        children: [
+          for (final (index, child) in children.indexed)
+            TabScope(
+              isActive: index == currentIndex,
+              changes: changes,
+              child: TickerMode(enabled: index == currentIndex, child: child),
+            ),
+        ],
+      );
 }

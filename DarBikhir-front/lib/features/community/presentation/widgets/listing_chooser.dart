@@ -13,6 +13,7 @@ Future<Listing?> chooseListing(
 }) =>
     showModalBottomSheet<Listing>(
       context: context,
+      useRootNavigator: true,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => FractionallySizedBox(

@@ -78,7 +78,7 @@ void main() {
   testWidgets('User can activate the owner role after confirmation',
       (WidgetTester tester) async {
     final controller = await _pumpApp(tester, profile: testProfile());
-    expect(find.text('Annonces'), findsNothing);
+    expect(find.text('Mes annonces'), findsNothing);
 
     await tester.ensureVisible(find.text('Devenir propriétaire'));
     await tester.pumpAndSettle();
@@ -89,7 +89,7 @@ void main() {
 
     expect(controller.state.profile?.roles, contains('OWNER'));
     expect(find.text('Devenir propriétaire'), findsNothing);
-    // The owner space appears in the navigation bar.
-    expect(find.text('Annonces'), findsOneWidget);
+    // The owner space appears on the page of the account.
+    expect(find.text('Mes annonces'), findsOneWidget);
   });
 }

@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart' show LatLngBounds;
+import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:darbikhir_front/core/errors/app_exception.dart';
@@ -39,6 +40,12 @@ import 'package:darbikhir_front/features/pro/models/prospect.dart';
 import 'package:darbikhir_front/features/pro/models/semsar_application.dart';
 import 'package:darbikhir_front/features/pro/models/semsar_page.dart';
 import 'package:darbikhir_front/shared/paging/result_page.dart';
+
+/// Touches the navigation bar: [route] is the first page of the tab.
+Future<void> openTab(WidgetTester tester, String route) async {
+  await tester.tap(find.byKey(ValueKey('tab-$route')));
+  await tester.pumpAndSettle();
+}
 
 UserProfile testProfile({List<String> roles = const ['USER']}) => UserProfile(
       id: '11111111-1111-1111-1111-111111111111',
@@ -98,6 +105,7 @@ Post testPost({
   bool canModerate = false,
   bool isHidden = false,
   String? hiddenReason,
+  List<PostImage> images = const [],
 }) =>
     Post(
       id: id,
@@ -117,6 +125,7 @@ Post testPost({
       isLocked: isLocked,
       canModerate: canModerate,
       isHidden: isHidden,
+      images: images,
       hiddenReason: hiddenReason,
     );
 

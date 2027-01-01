@@ -28,11 +28,6 @@ class MemberActions extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                onPressed: () => context.push(AppRoutes.messages),
-                tooltip: 'Messages',
-                icon: const Icon(Icons.chat_bubble_outline_rounded),
-              ),
-              IconButton(
                 onPressed: () => context.push(AppRoutes.notifications),
                 tooltip: count == 0
                     ? 'Notifications'

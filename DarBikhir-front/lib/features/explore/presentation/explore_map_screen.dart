@@ -9,7 +9,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../app/router.dart';
 import '../../../core/config/map_config.dart';
-import '../../dar_ai/presentation/dar_ai_button.dart';
+import '../../dar_ai/presentation/open_dar_ai.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../notifications/presentation/notification_controllers.dart';
 import '../data/place_repository.dart';
@@ -21,7 +21,6 @@ import 'explore_theme.dart';
 import 'route_controller.dart';
 import 'widgets/anchor_pin.dart';
 import 'widgets/dar_ai_banner.dart';
-import 'widgets/explore_drawer.dart';
 import 'widgets/explore_search_sheet.dart';
 import 'widgets/explore_sheet.dart';
 import 'widgets/map_buttons.dart';
@@ -53,8 +52,6 @@ class ExploreMapScreen extends StatefulWidget {
 
 class _ExploreMapScreenState extends State<ExploreMapScreen>
     with SingleTickerProviderStateMixin {
-  static const _peek = 0.22;
-  static const _half = 0.48;
   static const _full = 0.9;
 
   /// Above this height, the sheet covers the floating elements: they disappear.
@@ -70,20 +67,25 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
   /// Offer preview or route panel.
   static const _previewHeight = 246.0;
 
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _mapController = MapController();
   final _sheetController = DraggableScrollableController();
-  final _sheetExtent = ValueNotifier<double>(_half);
+  final _sheetExtent = ValueNotifier<double>(0);
   final _panelScroll = ScrollController();
   late final _cameraAnimation = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 500),
   );
 
+  /// Part of the height under the navigation bar: the sheet goes up as much.
+  double get _barShare =>
+      _mapSize.isEmpty ? 0 : math.min(0.2, _barSpace / _mapSize.height);
+  double get _barSpace => MediaQuery.viewPaddingOf(context).bottom;
+  double get _peek => 0.22 + _barShare * 0.75;
+  double get _half => 0.48 + _barShare * 0.4;
+
   /// Without the side panel.
   Size _mapSize = Size.zero;
   bool _isWide = false;
-  bool _isMenuOpen = false;
   bool _isMapReady = false;
   VoidCallback? _cameraStep;
   late CameraTarget _shownTarget = widget.controller.cameraTarget;
@@ -308,6 +310,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
   Future<void> _openSearch() async {
     final outcome = await showModalBottomSheet<ExploreSearchOutcome>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
@@ -335,10 +338,8 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion(
-        // The clock of the phone is above the light map, or above the dark menu.
-        value: (_isMenuOpen
-                ? SystemUiOverlayStyle.light
-                : SystemUiOverlayStyle.dark)
+        // The clock of the phone is above the light map.
+        value: SystemUiOverlayStyle.dark
             .copyWith(statusBarColor: Colors.transparent),
         child: _buildScreen(),
       );
@@ -346,15 +347,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
   Widget _buildScreen() => Theme(
         data: exploreTheme(),
         child: Scaffold(
-          key: _scaffoldKey,
           resizeToAvoidBottomInset: false,
-          drawer: ExploreDrawer(
-            authController: widget.authController,
-            unreadController: widget.unreadController,
-          ),
-          onDrawerChanged: (isOpen) => setState(() => _isMenuOpen = isOpen),
-          // A swipe from the edge moves the map.
-          drawerEnableOpenDragGesture: false,
           body: LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth >= _wideLayout;
@@ -362,13 +355,14 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                 constraints.maxWidth - (isWide ? _sidePanelWidth : 0),
                 constraints.maxHeight,
               );
-              if (_isWide != isWide) {
-                _isWide = isWide;
+              final hasChanged = _mapSize != size;
+              final isNew = _mapSize.isEmpty || _isWide != isWide;
+              _mapSize = size;
+              _isWide = isWide;
+              if (isNew) {
                 // The panel hides nothing, and the sheet comes back at half height.
                 _sheetExtent.value = isWide ? 0 : _half;
               }
-              final hasChanged = _mapSize != size;
-              _mapSize = size;
               if (hasChanged && _isMapReady) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) {
@@ -393,8 +387,8 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                           Align(
                             alignment: Alignment.bottomCenter,
                             child: ConstrainedBox(
-                              constraints:
-                                  const BoxConstraints(maxWidth: _maxPanelWidth),
+                              constraints: const BoxConstraints(
+                                  maxWidth: _maxPanelWidth),
                               child: _buildSheet(),
                             ),
                           ),
@@ -506,7 +500,8 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                     height: AnchorPin.height,
                     alignment: AnchorPin.alignment,
                     child: AnchorPin(
-                      title: _controller.chosenZone?.name ?? _controller.zoneName,
+                      title:
+                          _controller.chosenZone?.name ?? _controller.zoneName,
                       placeIcon: switch (_controller.chosenZone) {
                         final zone? when zone.isExactPlace => placeIcon(zone),
                         _ => null,
@@ -515,7 +510,8 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                           ? 'Recherche des offres'
                           : offersLabel(_controller.result.totalInZone),
                       distance: formatDistance(
-                        _controller.metersFromUser ?? _controller.radiusKm * 1000,
+                        _controller.metersFromUser ??
+                            _controller.radiusKm * 1000,
                       ),
                       onTap: _openSearch,
                     ),
@@ -587,7 +583,8 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
               MapMenuButton(
                 authController: widget.authController,
                 unreadController: widget.unreadController,
-                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                // The menu belongs to the whole app, above the navigation bar.
+                onPressed: () => Scaffold.of(context).openDrawer(),
               ),
               Expanded(
                 child: Align(heightFactor: 1, child: _buildAreaButton()),
@@ -696,8 +693,10 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
           return Positioned(
             left: 0,
             right: 0,
-            bottom: math.min(extent, _floatingLimit) * size.height -
-                (hasBanner && !_isWide ? DarAiBanner.overlap : 0),
+            bottom: _isWide
+                ? _barSpace
+                : math.min(extent, _floatingLimit) * size.height -
+                    (hasBanner ? DarAiBanner.overlap : 0),
             child: IgnorePointer(
               ignoring: !isVisible,
               child: AnimatedOpacity(
@@ -730,12 +729,6 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
                                 ),
                                 const SizedBox(height: 10),
                               ],
-                              MapCircleButton(
-                                icon: DarAiButton.icon,
-                                tooltip: DarAiButton.label,
-                                onPressed: () => openDarAi(context),
-                              ),
-                              const SizedBox(height: 10),
                               MapCircleButton(
                                 icon: Icons.my_location_rounded,
                                 tooltip: 'Revenir à ma position',
@@ -777,7 +770,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen>
           minChildSize: _peek,
           maxChildSize: _full,
           snap: true,
-          snapSizes: const [_half],
+          snapSizes: [_half],
           expand: false,
           builder: (context, scrollController) => ExploreSheet(
             controller: _controller,

@@ -120,7 +120,7 @@ void main() {
     await _tap(tester, find.text('Accueil'));
     expect(find.text('Se connecter'), findsOneWidget);
 
-    await _tap(tester, find.text('Communautés'));
+    await _tap(tester, find.text('Découvrir'));
     await _tap(tester, find.text('Rejoindre').first);
     expect(
       find.text('Connectez-vous pour rejoindre une communauté.'),
@@ -350,7 +350,7 @@ void main() {
       'c1:REMOVE:Insultes',
       'post-1:REMOVE:Hors sujet',
     ]);
-    expect(find.text('Communautés'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Communautés'), findsOneWidget);
   });
 
   testWidgets('Nobody can comment a closed post', (WidgetTester tester) async {
@@ -601,7 +601,7 @@ void main() {
     expect(community.searches, ['arnaque']);
     expect(find.text('Quel quartier choisir ?'), findsOneWidget);
 
-    await _tap(tester, find.text('Communautés'));
+    await _tap(tester, find.widgetWithText(Tab, 'Communautés'));
     expect(find.text('Arnaques'), findsOneWidget);
     expect(find.text('Casablanca'), findsNothing);
   });
