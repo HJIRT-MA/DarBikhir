@@ -6,14 +6,20 @@ import '../../../app/theme.dart';
 import '../../../shared/widgets/back_or_home_button.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_message.dart';
+import '../../community/models/community.dart';
 import '../../explore/models/explore.dart';
 import '../../explore/presentation/explore_map_controller.dart';
+import '../../explore/presentation/place_picker_screen.dart';
 import '../../explore/presentation/widgets/place_suggestions.dart';
 import '../../listings/data/listing_repository.dart';
+import '../../listings/data/photo_picker.dart';
 import '../../listings/models/listing.dart';
+import '../../listings/presentation/listing_form_screen.dart';
 import '../models/dar_ai.dart';
 import 'dar_ai_button.dart';
 import 'dar_ai_controller.dart';
+import 'text_side.dart';
+import 'widgets/action_editor.dart';
 import 'widgets/chat_listing_card.dart';
 import 'widgets/confirmation_card.dart';
 
@@ -24,6 +30,8 @@ class DarAiScreen extends StatefulWidget {
     this.firstQuestion,
     required this.listingRepository,
     required this.mapController,
+    required this.pickPlace,
+    this.pickPhotos = pickPhotosFromGallery,
   });
 
   final DarAiController controller;
@@ -32,6 +40,8 @@ class DarAiScreen extends StatefulWidget {
   final String? firstQuestion;
   final ListingRepository listingRepository;
   final ExploreMapController mapController;
+  final PlacePicker pickPlace;
+  final PhotoPicker pickPhotos;
 
   @override
   State<DarAiScreen> createState() => _DarAiScreenState();
@@ -65,7 +75,8 @@ class _DarAiScreenState extends State<DarAiScreen> {
     super.initState();
     _controller
       ..addListener(_scrollToEnd)
-      ..onMapRequested = _showOnMap;
+      ..onMapRequested = _showOnMap
+      ..onScreenRequested = _openRequested;
     if (_controller.exchanges.isNotEmpty) _scrollToEnd();
     _askFirst();
   }
@@ -91,6 +102,9 @@ class _DarAiScreenState extends State<DarAiScreen> {
     // The next screen may already have taken its place.
     if (_controller.onMapRequested == _showOnMap) {
       _controller.onMapRequested = null;
+    }
+    if (_controller.onScreenRequested == _openRequested) {
+      _controller.onScreenRequested = null;
     }
     _textController.dispose();
     _scrollController.dispose();
@@ -141,6 +155,61 @@ class _DarAiScreenState extends State<DarAiScreen> {
 
   void _open(String route) =>
       _tabs.contains(route) ? context.go(route) : context.push(route);
+
+  /// A screen that the member asked for in the chat.
+  void _openRequested(String route) {
+    if (mounted) _open(route);
+  }
+
+  Future<void> _edit(ConfirmationPart card) async {
+    if (card.action != ConfirmationPart.createCommunity) {
+      await editAction(
+        context,
+        confirmation: card,
+        pickPlace: widget.pickPlace,
+        onSave: (values) => _controller.edit(card.id, values),
+      );
+      return;
+    }
+    // The same screen as everywhere else, already filled in.
+    final changed = await context.push<CommunityDraft>(
+      AppRoutes.newCommunity,
+      extra: (
+        kind: CommunityKind.values.firstWhere(
+          (kind) => kind.code == card.valueOf('kind'),
+          orElse: () => CommunityKind.theme,
+        ),
+        name: card.valueOf('name'),
+        description: card.valueOf('description'),
+        rules: card.valueOf('rules'),
+      ),
+    );
+    if (changed == null) return;
+    final problems = await _controller.edit(card.id, {
+      'kind': changed.kind.code,
+      'name': changed.name,
+      'description': changed.description,
+      'rules': changed.rules,
+    });
+    if (!mounted || problems.isEmpty) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(problems.values.join('\n'))));
+  }
+
+  Future<void> _pickPhotos(ConfirmationPart card) async {
+    try {
+      final photos = await widget.pickPhotos();
+      _controller.choosePhotos(
+        card.id,
+        photos.take(ListingFormScreen.maxPhotos).toList(),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible d’ouvrir vos photos.')),
+      );
+    }
+  }
 
   String? _photoUrl(ExplorePin pin) {
     final path = pin.thumbnailUrl;
@@ -365,6 +434,15 @@ class _DarAiScreenState extends State<DarAiScreen> {
               label: Text(label),
             ),
           ),
+        ItemsPart(:final items, :final isChoice) => Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final (index, item) in items.indexed)
+                  _buildItem(index, item, isChoice: isChoice, isLast: isLast),
+              ],
+            ),
+          ),
         // An older suggestion would change another search than the one it was made for.
         SuggestionsPart(:final suggestions) => isLast && !exchange.isWriting
             ? Wrap(
@@ -381,12 +459,46 @@ class _DarAiScreenState extends State<DarAiScreen> {
         ConfirmationPart() => ConfirmationCard(
             key: ValueKey(part.id),
             confirmation: part,
-            controller: _controller,
-            photoUrl: _photoUrl(part.pin),
-            onOpenConversation: (id) =>
-                context.push(AppRoutes.conversation(id)),
+            photoUrl: part.pin == null ? null : _photoUrl(part.pin!),
+            onDecide: (isAccepted) =>
+                _controller.decide(part.id, isAccepted: isAccepted),
+            onEdit: () => _edit(part),
+            onPickPhotos: () => _pickPhotos(part),
+            onPublishAgain: () => _controller.publishAgain(part.id),
+            onOpen: _open,
           ),
       };
+
+  Widget _buildItem(
+    int index,
+    DarAiItem item, {
+    required bool isChoice,
+    required bool isLast,
+  }) {
+    final route = item.route;
+    final canChoose = isChoice && isLast && !_controller.isAnswering;
+    return ListTile(
+      onTap: canChoose
+          ? () => _ask('${index + 1}', isSuggested: true)
+          : route == null
+              ? null
+              : () => _open(route),
+      title: Text(
+        item.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textDirection: sideOf(item.title),
+      ),
+      subtitle: switch (item.subtitle) {
+        final text? when text.isNotEmpty =>
+          Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
+        _ => null,
+      },
+      trailing: route == null && !canChoose
+          ? null
+          : const Icon(Icons.chevron_right_rounded),
+    );
+  }
 
   Widget _buildListings(ListingsPart part) {
     final theme = Theme.of(context);
@@ -469,19 +581,8 @@ class _DarAiScreenState extends State<DarAiScreen> {
 class _Bubble extends StatelessWidget {
   const _Bubble({required this.text, required this.isMine});
 
-  static final _firstLetter = RegExp(r'\p{L}', unicode: true);
-  static final _arabic = RegExp(r'\p{Script=Arabic}', unicode: true);
-
   final String text;
   final bool isMine;
-
-  /// The app is in French, but an answer in Arabic is read from right to left.
-  TextDirection get _direction {
-    final first = _firstLetter.firstMatch(text)?.group(0);
-    return first != null && _arabic.hasMatch(first)
-        ? TextDirection.rtl
-        : TextDirection.ltr;
-  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -499,7 +600,7 @@ class _Bubble extends StatelessWidget {
         ),
         child: SelectableText(
           text,
-          textDirection: _direction,
+          textDirection: sideOf(text),
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: isMine ? Colors.white : null,
                 height: 1.4,
@@ -518,8 +619,15 @@ class _Working extends StatelessWidget {
         'get_listing_details' => 'Lecture de l’annonce…',
         'find_place' => 'Recherche du lieu…',
         'search_communities' => 'Recherche des communautés…',
-        'save_favorite' || 'contact_owner' => 'Préparation…',
-        _ => 'DarAI réfléchit…',
+        'my_listings' ||
+        'my_favorites' ||
+        'my_conversations' ||
+        'my_notifications' ||
+        'my_prospects' ||
+        'search_posts' =>
+          'Lecture…',
+        null || 'explain_app' || 'open_screen' => 'DarAI réfléchit…',
+        _ => 'Préparation…',
       };
 
   @override

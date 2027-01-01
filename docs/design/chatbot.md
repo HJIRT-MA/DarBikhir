@@ -37,11 +37,38 @@ Application  ──question──▶  ChatService  ──messages + outils──
 | `get_listing_details` | Équipements, surface et disponibilité d'une annonce affichée | `ListingService` |
 | `show_on_map` | Ouvre la carte avec exactement les annonces affichées | Écran de la carte |
 | `find_place` | Ville, quartier, rue, école ou autre lieu | Recherche de lieux (OpenStreetMap) |
-| `save_favorite`, `contact_owner` | **Prépare** l'action, le membre confirme | `ListingService`, `ConversationService` |
 | `search_communities` | Communautés par ville, quartier ou thème | `CommunityService` |
+| `search_posts`, `my_listings`, `my_favorites`, `my_conversations`, `my_notifications`, `my_prospects` | Affichent ce que le membre peut déjà voir | Services de chaque domaine |
+| `open_screen` | Ouvre tout de suite un écran permis par le rôle | `chat/app-guide.json` |
+| Actions (tableau suivant) | **Préparent** une carte, le membre confirme | Services de chaque domaine |
 | `explain_app` | Étapes réelles en français, anglais et arabe, et bouton vers l'écran, selon le rôle | `chat/app-guide.json` |
 
 Un test compare `app-guide.json` au code de l'application : chaque écran et chaque nom de bouton cité doit exister.
+
+Le modèle ne reçoit que les outils du sujet de la conversation (`ActionTools.Topic`) : moins d'outils, moins d'erreurs et une réponse plus rapide.
+
+## Actions avec accord
+
+| Domaine | Depuis le chat, avec une carte | Reste manuel |
+|---|---|---|
+| Annonces | Créer et publier (photo obligatoire, choisie sur la carte), modifier, publier un brouillon, archiver, ajouter et retirer un favori, signaler | Supprimer une photo |
+| Contact | Écrire au propriétaire, répondre, offre, contre-offre, accepter, refuser ou annuler une offre, proposer, confirmer ou annuler une visite, bloquer | Débloquer |
+| Communautés | Créer, modifier (modérateur), rejoindre, quitter | Modération |
+| Publications | Écrire, modifier, supprimer, commenter, voter, enregistrer, signaler | Photos d'une publication |
+| Compte | Modifier le profil, devenir propriétaire | Mot de passe, déconnexion |
+| Semsar | Ajouter, modifier, déplacer un prospect | Documents de la demande |
+| Administration | Rien | Tout |
+
+Déroulement :
+
+1. `ActionReader` reconnaît sans modèle les ordres les plus importants (créer une communauté, écrire une publication, publier une annonce) ; le modèle choisit l'outil pour les autres.
+2. `ActionDesk` demande ce qui manque, une question à la fois, et propose une valeur pour ce qui est facultatif.
+3. La carte montre tous les détails, avec Confirmer, Modifier et Annuler. Modifier crée une nouvelle carte et annule l'ancienne.
+4. Confirmer retire la carte de la mémoire **avant** d'agir : un second appui reçoit `404`. Le serveur exécute les détails qu'il a gardés, pas ceux que l'application enverrait.
+5. `ActionRunner` appelle le service habituel, avec sa validation, ses droits et ses limites. En cas d'échec, la carte revient avec la raison et « Réessayer ».
+6. Seul le serveur annonce une réussite : `AnswerGuard` retire les phrases où le modèle prétend avoir agi.
+
+Les textes des cartes sont dans `chat/actions.json`, en cinq langues ; un test vérifie qu'aucun ne manque. Le journal `SECURITY_AUDIT event=CHAT_ACTION_DONE` note le membre et l'action, jamais le contenu.
 
 ## Règles
 
@@ -52,7 +79,7 @@ Un test compare `app-guide.json` au code de l'application : chaque écran et cha
 | Mémoire | 6 derniers échanges et 9 000 caractères au plus envoyés au modèle ; la recherche et les annonces affichées sont gardées à part |
 | Conservation | En mémoire une heure au plus, ni base de données ni journal ; « Nouvelle conversation » efface tout de suite |
 | Langue | Détectée par le serveur : français, anglais, arabe, darija en lettres arabes ou latines. Un bouton de suggestion ne change pas la langue |
-| Actions | Rien n'est fait sans le bouton de confirmation. Le message au propriétaire peut être corrigé avant l'envoi. Une confirmation ne sert qu'une fois |
+| Actions | Rien n'est fait sans le bouton de confirmation. Chaque détail peut être corrigé avant. Une confirmation ne sert qu'une fois |
 | Chiffres | Une phrase qui contient un nombre de trois chiffres ou plus, absent de la question et des résultats, n'est pas envoyée |
 | Texte des membres | La description n'est jamais envoyée au modèle : pendant les essais, il répétait un faux prix qui y était caché. Le titre est une donnée. Une instruction cachée dans une annonce ne peut au pire que proposer une confirmation, que le membre refuse |
 | Aucun résultat | Le serveur essaie un critère à la fois (budget, rayon, chambres, type…) et ne propose que les changements qui donnent au moins une annonce |

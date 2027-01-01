@@ -1,0 +1,42 @@
+package com.darbikhir.chat.dto;
+
+/** Everything DarAI can prepare. None of them runs before the member confirms its card. */
+public enum ActionType {
+    CREATE_COMMUNITY,
+    EDIT_COMMUNITY,
+    JOIN_COMMUNITY,
+    LEAVE_COMMUNITY,
+    WRITE_POST,
+    EDIT_POST,
+    DELETE_POST,
+    COMMENT_POST,
+    SAVE_POST,
+    UNSAVE_POST,
+    UPVOTE_POST,
+    DOWNVOTE_POST,
+    REPORT_POST,
+    SAVE_FAVORITE,
+    REMOVE_FAVORITE,
+    CONTACT_OWNER,
+    REPORT_LISTING,
+    /** A new listing, created as a draft: the application then sends its photos and publishes it. */
+    PUBLISH_LISTING,
+    EDIT_LISTING,
+    PUBLISH_DRAFT,
+    ARCHIVE_LISTING,
+    REPLY,
+    MAKE_OFFER,
+    COUNTER_OFFER,
+    ACCEPT_OFFER,
+    REFUSE_OFFER,
+    CANCEL_OFFER,
+    PROPOSE_VISIT,
+    CONFIRM_VISIT,
+    CANCEL_VISIT,
+    BLOCK_CONTACT,
+    EDIT_PROFILE,
+    BECOME_OWNER,
+    ADD_PROSPECT,
+    EDIT_PROSPECT,
+    MOVE_PROSPECT
+}

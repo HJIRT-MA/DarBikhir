@@ -2,8 +2,10 @@ package com.darbikhir.chat.service;
 
 import com.darbikhir.chat.dto.ChatDecisionRequest;
 import com.darbikhir.chat.dto.ChatDecisionResponse;
+import com.darbikhir.chat.dto.ChatDecisionResponse.Next;
+import com.darbikhir.chat.dto.ChatEditRequest;
+import com.darbikhir.chat.dto.ChatEditResponse;
 import com.darbikhir.chat.dto.ChatEvent;
-import com.darbikhir.chat.dto.ChatEvent.Confirmation;
 import com.darbikhir.chat.dto.ChatEvent.Failed.Reason;
 import com.darbikhir.chat.dto.ChatMessageRequest;
 import com.darbikhir.chat.model.ChatModel;
@@ -11,22 +13,22 @@ import com.darbikhir.chat.model.ChatModelException;
 import com.darbikhir.chat.model.ModelMessage;
 import com.darbikhir.chat.model.ModelReply;
 import com.darbikhir.chat.model.ToolCall;
+import com.darbikhir.chat.model.ToolSpec;
+import com.darbikhir.common.exception.BusinessRuleException;
 import com.darbikhir.common.exception.ConflictException;
+import com.darbikhir.common.exception.ForbiddenOperationException;
 import com.darbikhir.common.exception.ResourceNotFoundException;
 import com.darbikhir.common.exception.ServiceUnavailableException;
+import com.darbikhir.common.exception.TooManyRequestsException;
 import com.darbikhir.common.limit.MemberAction;
 import com.darbikhir.common.limit.MemberRateLimiter;
 import com.darbikhir.common.text.PlainText;
-import com.darbikhir.deal.dto.ConversationRequest;
-import com.darbikhir.deal.service.ConversationService;
-import com.darbikhir.listing.service.ListingService;
 import com.darbikhir.user.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -38,11 +40,13 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * Answers the member with a language model that can only act through {@link ChatTools}.
@@ -65,8 +69,9 @@ public class ChatService {
     private final SentenceReader sentenceReader;
     private final ChatConversations conversations;
     private final UserService userService;
-    private final ListingService listingService;
-    private final ConversationService dealConversations;
+    private final ActionReader actionReader;
+    private final ActionDesk desk;
+    private final ReadyAnswers answers;
     private final MemberRateLimiter rateLimiter;
     private final ObjectMapper objectMapper;
     private final String rules;
@@ -78,8 +83,9 @@ public class ChatService {
             SentenceReader sentenceReader,
             ChatConversations conversations,
             UserService userService,
-            ListingService listingService,
-            ConversationService dealConversations,
+            ActionReader actionReader,
+            ActionDesk desk,
+            ReadyAnswers answers,
             MemberRateLimiter rateLimiter,
             ObjectMapper objectMapper) {
         this.model = model;
@@ -87,8 +93,9 @@ public class ChatService {
         this.sentenceReader = sentenceReader;
         this.conversations = conversations;
         this.userService = userService;
-        this.listingService = listingService;
-        this.dealConversations = dealConversations;
+        this.actionReader = actionReader;
+        this.desk = desk;
+        this.answers = answers;
         this.rateLimiter = rateLimiter;
         this.objectMapper = objectMapper;
         try {
@@ -116,11 +123,16 @@ public class ChatService {
     public Question ask(ChatMessageRequest request, Jwt jwt) {
         UUID userId = userService.requireActiveUser(jwt).getId();
         String text = PlainText.require(request.text(), "Text");
-        if (!model.isConfigured() && sentenceReader.search(text, jwt).isEmpty()) {
+        ChatConversation conversation = request.conversationId() == null
+                ? null : conversations.require(request.conversationId(), userId);
+        boolean isAnswer = conversation != null && conversation.pending() != null;
+        if (!model.isConfigured() && !isAnswer && ActionReader.typeOf(text).isEmpty()
+                && sentenceReader.search(text, jwt).isEmpty()) {
             throw new ServiceUnavailableException("DarAI is not available");
         }
-        ChatConversation conversation = request.conversationId() == null
-                ? conversations.start(userId) : conversations.require(request.conversationId(), userId);
+        if (conversation == null) {
+            conversation = conversations.start(userId);
+        }
         if (!conversation.tryStart()) {
             throw new ConflictException("DarAI is still answering");
         }
@@ -130,7 +142,8 @@ public class ChatService {
             conversation.finish();
             throw ex;
         }
-        if (!Boolean.TRUE.equals(request.suggested())) {
+        // A name or a text given as an answer may be in another language.
+        if (!Boolean.TRUE.equals(request.suggested()) && !isAnswer) {
             ReplyLanguage.of(text).ifPresent(conversation::speak);
         }
         return new Question(new ChatConversationHandle(conversation), text, jwt);
@@ -147,7 +160,9 @@ public class ChatService {
                 events.accept(new ChatEvent.Failed(Reason.ASSISTANT_BUSY));
                 return;
             }
-            converse(conversation, question.text(), question.jwt(), events);
+            if (!prepareAction(conversation, question.text(), question.jwt(), events)) {
+                converse(conversation, question.text(), question.jwt(), events);
+            }
             events.accept(new ChatEvent.Finished());
         } catch (ChatModelException ex) {
             log.warn("DarAI did not answer: {}", ex.getMessage());
@@ -163,6 +178,38 @@ public class ChatService {
         }
     }
 
+    /** An answer to a question of DarAI, or an order that needs no model to be understood. */
+    private boolean prepareAction(
+            ChatConversation conversation, String text, Jwt jwt, Consumer<ChatEvent> events) {
+        ActionDesk.Pending pending = conversation.pending();
+        Optional<ActionReader.Order> order = pending == null || ActionReader.typeOf(text)
+                .filter(type -> type != pending.draft().type()).isPresent()
+                ? actionReader.read(text, jwt) : Optional.empty();
+        ActionDesk.Reply reply;
+        try {
+            if (order.isPresent()) {
+                ActionDraft draft = order.get().draft();
+                reply = order.get().targetName() == null ? desk.prepare(draft, conversation, jwt)
+                        : desk.prepareFor(draft, order.get().targetName(), conversation, jwt);
+            } else if (pending != null) {
+                reply = desk.answer(pending, text, conversation, jwt);
+            } else {
+                return false;
+            }
+        } catch (ResourceNotFoundException | ForbiddenOperationException | BusinessRuleException
+                | TooManyRequestsException ex) {
+            conversation.await(null);
+            reply = new ActionDesk.Reply(desk.explained(ex, null, conversation.language()).getMessage(), List.of());
+        }
+        reply.events().forEach(events);
+        events.accept(new ChatEvent.Text(reply.text()));
+        conversation.talkAbout(ActionTools.topicsOf(text));
+        conversation.remember(List.of(
+                ModelMessage.user(text), ModelMessage.assistant(new ModelReply(reply.text(), List.of()))));
+        log(conversation, Set.of());
+        return true;
+    }
+
     private void converse(ChatConversation conversation, String text, Jwt jwt, Consumer<ChatEvent> events) {
         AnswerGuard guard = new AnswerGuard(written -> events.accept(new ChatEvent.Text(written)));
         List<ModelMessage> history = conversation.history();
@@ -172,6 +219,8 @@ public class ChatService {
         List<ModelMessage> turn = new ArrayList<>(List.of(ModelMessage.user(text)));
         Set<String> done = new HashSet<>();
         boolean hasResult = false;
+        conversation.talkAbout(ActionTools.topicsOf(text));
+        List<ToolSpec> offered = tools.specs(conversation.topics());
         for (int round = 1; round <= MAX_ROUNDS; round++) {
             String situation = situation(conversation);
             guard.trust(situation);
@@ -181,7 +230,7 @@ public class ChatService {
             boolean isLast = round == MAX_ROUNDS;
             ModelReply reply;
             try {
-                reply = model.reply(messages, isLast ? List.of() : tools.specs(), guard);
+                reply = model.reply(messages, isLast ? List.of() : offered, guard);
             } catch (ChatModelException ex) {
                 if (round > 1 || !guard.accepted().isEmpty()) {
                     throw ex;
@@ -287,32 +336,66 @@ public class ChatService {
 
     // --- The member confirms ---
 
-    /** The only place where DarAI changes something, on a tap of the member and never on a sentence. */
+    /** Runs what the card showed, on a tap of the member and never on a sentence. A second tap finds nothing. */
     public ChatDecisionResponse decide(
             UUID conversationId, UUID confirmationId, ChatDecisionRequest decision, Jwt jwt) {
         UUID userId = userService.requireActiveUser(jwt).getId();
         ChatConversation conversation = conversations.require(conversationId, userId);
-        Confirmation confirmation = conversation.takeConfirmation(confirmationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Confirmation not found"));
-        UUID listingId = confirmation.listing().id();
-        UUID dealConversationId = null;
-        if (decision.accepted()) {
-            try {
-                switch (confirmation.action()) {
-                    case SAVE_FAVORITE -> listingService.addFavorite(listingId, jwt);
-                    case CONTACT_OWNER -> dealConversationId = dealConversations.contact(new ConversationRequest(
-                            listingId, StringUtils.hasText(decision.message())
-                            ? decision.message().trim() : confirmation.message()), jwt).id();
-                }
-            } catch (RuntimeException ex) {
-                conversation.giveBack(confirmation);
-                throw ex;
-            }
+        ReplyLanguage language = conversation.language();
+        ActionDesk.Prepared prepared = take(conversation, confirmationId);
+        ActionDraft draft = prepared.draft();
+        if (!decision.accepted()) {
+            tell(conversation, "The user refused this action: " + draft.type());
+            return new ChatDecisionResponse(
+                    false, answers.say(language, "card.cancelled"), null, null, null, null, List.of());
         }
-        conversation.remember(List.of(ModelMessage.system("The user "
-                + (decision.accepted() ? "confirmed" : "refused") + " this action: " + confirmation.action()
-                + ", listing " + listingId)));
-        return new ChatDecisionResponse(decision.accepted(), dealConversationId);
+        ActionRunner.Done done;
+        try {
+            done = desk.run(draft, jwt);
+        } catch (RuntimeException ex) {
+            conversation.giveBack(prepared);
+            throw desk.explained(ex, draft.type(), language);
+        }
+        log.info("SECURITY_AUDIT event=CHAT_ACTION_DONE userId={} action={}", userId, draft.type());
+        tell(conversation, "The user confirmed this action and it is done: " + draft.type());
+        return new ChatDecisionResponse(true, answers.say(language, "done." + draft.type()),
+                done.open() == null ? null : answers.say(language, "open." + done.open()), done.route(),
+                done.draftListingId(),
+                done.draftListingId() == null ? null : answers.say(language, "say.draftKept"),
+                following(draft, conversation, jwt));
+    }
+
+    private List<Next> following(ActionDraft done, ChatConversation conversation, Jwt jwt) {
+        return desk.following(done, conversation, jwt).map(reply -> Stream.concat(
+                Stream.of(new ChatEvent.Text(reply.text())), reply.events().stream())
+                .map(event -> new Next(event.name(), event)).toList()).orElse(List.of());
+    }
+
+    /** The changed action gets a new card: what the member confirms is always what they read. */
+    public ChatEditResponse edit(UUID conversationId, UUID confirmationId, ChatEditRequest request, Jwt jwt) {
+        ChatConversation conversation =
+                conversations.require(conversationId, userService.requireActiveUser(jwt).getId());
+        ActionDesk.Prepared prepared = take(conversation, confirmationId);
+        ChatEditResponse changed;
+        try {
+            changed = desk.edit(prepared, request.values(), conversation, jwt);
+        } catch (RuntimeException ex) {
+            conversation.giveBack(prepared);
+            throw ex;
+        }
+        if (changed.confirmation() == null) {
+            conversation.giveBack(prepared);
+        }
+        return changed;
+    }
+
+    private static ActionDesk.Prepared take(ChatConversation conversation, UUID confirmationId) {
+        return conversation.takeConfirmation(confirmationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Confirmation not found"));
+    }
+
+    private static void tell(ChatConversation conversation, String fact) {
+        conversation.remember(List.of(ModelMessage.system(fact)));
     }
 
     public void forget(UUID conversationId, Jwt jwt) {

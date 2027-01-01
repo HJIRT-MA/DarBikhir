@@ -49,6 +49,11 @@ public class ProspectService {
     }
 
     @Transactional
+    public ProspectResponse get(UUID prospectId, Jwt jwt) {
+        return ProspectResponse.from(requireOwn(prospectId, semsarId(jwt)));
+    }
+
+    @Transactional
     public ProspectResponse create(ProspectRequest request, Jwt jwt) {
         UUID semsarId = semsarId(jwt);
         return save(new Prospect(semsarId), request, semsarId);

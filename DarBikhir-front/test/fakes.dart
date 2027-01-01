@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -210,6 +211,7 @@ class FakeListingRepository implements ListingRepository {
   final List<ListingFilter> searches = [];
   ListingDraft? lastDraft;
   bool isOffline = false;
+  AppException? publishError;
 
   Listing _find(String id) =>
       listings.firstWhere((listing) => listing.id == id);
@@ -273,8 +275,11 @@ class FakeListingRepository implements ListingRepository {
   }
 
   @override
-  Future<Listing> publish(String id) async =>
-      _withStatus(id, ListingStatus.published);
+  Future<Listing> publish(String id) async {
+    final error = publishError;
+    if (error != null) throw error;
+    return _withStatus(id, ListingStatus.published);
+  }
 
   @override
   Future<Listing> archive(String id) async =>
@@ -1573,11 +1578,17 @@ class FakeDarAiRepository implements DarAiRepository {
 
   final List<Stream<DarAiEvent>> answers;
   final List<DarAiQuestion> questions = [];
-  final List<({String confirmationId, bool isAccepted, String? message})>
-      decisions = [];
+  final List<({String confirmationId, bool isAccepted})> decisions = [];
+  final List<Map<String, String>> edits = [];
   final List<String> forgotten = [];
   CancelToken? lastCancelToken;
   AppException? decisionError;
+  DarAiOutcome outcome = const DarAiOutcome(text: 'C’est fait.');
+  ConfirmationPart? editedCard;
+  Map<String, String> problems = const {};
+
+  /// Keeps the decision waiting, to tap twice.
+  Completer<void>? decisionGate;
 
   @override
   Stream<DarAiEvent> ask(
@@ -1596,22 +1607,28 @@ class FakeDarAiRepository implements DarAiRepository {
   }
 
   @override
-  Future<String?> decide(
+  Future<DarAiOutcome> decide(
     String conversationId,
     String confirmationId, {
     required bool isAccepted,
-    String? message,
   }) async {
     final error = decisionError;
     if (error != null) throw error;
-    decisions.add(
-      (
-        confirmationId: confirmationId,
-        isAccepted: isAccepted,
-        message: message,
-      ),
-    );
-    return isAccepted && message != null ? dealConversationId : null;
+    decisions.add((confirmationId: confirmationId, isAccepted: isAccepted));
+    await decisionGate?.future;
+    return isAccepted
+        ? outcome
+        : const DarAiOutcome(text: 'Annulé, rien n’a été fait.');
+  }
+
+  @override
+  Future<({ConfirmationPart? card, Map<String, String> problems})> edit(
+    String conversationId,
+    String confirmationId,
+    Map<String, String> values,
+  ) async {
+    edits.add(values);
+    return (card: problems.isEmpty ? editedCard : null, problems: problems);
   }
 
   @override

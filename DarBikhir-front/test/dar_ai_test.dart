@@ -18,6 +18,8 @@ import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart';
 import 'package:darbikhir_front/features/explore/models/explore.dart';
 import 'package:darbikhir_front/features/explore/presentation/explore_map_controller.dart';
+import 'package:darbikhir_front/features/listings/data/photo_picker.dart';
+import 'package:darbikhir_front/features/listings/models/listing.dart';
 import 'package:darbikhir_front/features/listings/models/listing_filter.dart';
 
 import 'fakes.dart';
@@ -47,12 +49,68 @@ ListingsPart _found({int? total, SearchCriteria? criteria}) => ListingsPart(
       criteria: criteria ?? const SearchCriteria(),
     );
 
-ConfirmationPart _contact() => ConfirmationPart(
-      id: 'confirmation-1',
-      action: DarAiAction.contactOwner,
+const _labels = {
+  'confirm': 'Confirmer',
+  'edit': 'Modifier',
+  'cancel': 'Annuler',
+  'save': 'Enregistrer',
+  'retry': 'Réessayer',
+  'running': 'En cours…',
+  'photo': 'Ajouter des photos',
+  'photoNeeded': 'Au moins une photo est nécessaire.',
+};
+
+ConfirmationPart _contact({String id = 'confirmation-1', String? message}) =>
+    ConfirmationPart(
+      id: id,
+      action: 'CONTACT_OWNER',
+      title: 'Envoyer ce message au propriétaire ?',
       pin: _pins.first,
-      message: 'Bonjour, est-il libre ?',
+      fields: [
+        ActionField(
+          name: 'message',
+          label: 'Message',
+          kind: ActionFieldKind.longText,
+          value: message ?? 'Bonjour, est-il libre ?',
+          text: message ?? 'Bonjour, est-il libre ?',
+          isRequired: true,
+          max: 2000,
+        ),
+      ],
+      labels: _labels,
     );
+
+const _community = ConfirmationPart(
+  id: 'community-1',
+  action: ConfirmationPart.createCommunity,
+  title: 'نقاد هاد المجموعة؟',
+  fields: [
+    ActionField(
+      name: 'kind',
+      label: 'النوع',
+      kind: ActionFieldKind.choice,
+      value: 'THEME',
+      text: 'موضوع',
+      options: [(value: 'THEME', label: 'موضوع'), (value: 'CITY', label: 'مدينة')],
+    ),
+    ActionField(
+      name: 'name',
+      label: 'السمية',
+      value: 'stagiaires casa',
+      text: 'stagiaires casa',
+      isRequired: true,
+      max: 60,
+    ),
+    ActionField(
+      name: 'description',
+      label: 'الوصف',
+      kind: ActionFieldKind.longText,
+      value: 'مجموعة ديال stagiaires casa.',
+      text: 'مجموعة ديال stagiaires casa.',
+    ),
+  ],
+  labels: {'confirm': 'أكد', 'edit': 'بدل', 'cancel': 'لغي', 'running': 'بلاتي…'},
+);
 
 void main() {
   late FakeDarAiRepository repository;
@@ -286,21 +344,41 @@ void main() {
       expect(location(router), AppRoutes.newListing);
     });
 
-    testWidgets('the owner is contacted only with the message accepted',
+    testWidgets('a message is changed on the card, and sent only once',
         (tester) async {
-      repository.answers.add(_answer([PartAdded(_contact())]));
+      repository
+        ..answers.add(_answer([PartAdded(_contact())]))
+        ..editedCard = _contact(id: 'confirmation-2', message: 'Libre en mai ?')
+        ..outcome = const DarAiOutcome(
+          text: 'Message envoyé.',
+          openLabel: 'Ouvrir la conversation',
+          route: '/messages/$dealConversationId',
+        )
+        ..decisionGate = Completer();
       final router = await open(tester, profile: testProfile());
       await ask(tester, 'contacte le premier');
       expect(repository.decisions, isEmpty);
 
-      await tester.enterText(find.byType(TextField).first, 'Libre en mai ?');
+      await tapOn(tester, find.text('Modifier'));
+      await tester.enterText(find.byType(TextField).last, 'Libre en mai ?');
       await tester.pumpAndSettle();
-      await tapOn(tester, find.widgetWithText(FilledButton, 'Envoyer'));
-      expect(repository.decisions.single, (
-        confirmationId: 'confirmation-1',
-        isAccepted: true,
-        message: 'Libre en mai ?',
-      ));
+      await tapOn(tester, find.text('Enregistrer'));
+      expect(repository.edits.single, {'message': 'Libre en mai ?'});
+      expect(find.text('Libre en mai ?'), findsOneWidget);
+
+      final confirm = find.text('Confirmer');
+      await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.tap(confirm);
+      await tester.pump();
+      expect(find.text('En cours…'), findsOneWidget);
+      repository.decisionGate!.complete();
+      await tester.pumpAndSettle();
+      expect(
+        repository.decisions.single,
+        (confirmationId: 'confirmation-2', isAccepted: true),
+      );
       expect(find.text('Message envoyé.'), findsOneWidget);
       await tapOn(tester, find.text('Ouvrir la conversation'));
       expect(location(router), AppRoutes.conversation(dealConversationId));
@@ -309,17 +387,123 @@ void main() {
     testWidgets('a refused or failed action changes nothing', (tester) async {
       repository
         ..answers.add(_answer([PartAdded(_contact())]))
-        ..decisionError = AppException.tooManyRequests();
+        ..decisionError = AppException.conflict()
+            .withServerMessage('Ce propriétaire a déjà votre message.');
       await open(tester, profile: testProfile());
       await ask(tester, 'contacte le premier');
-      await tapOn(tester, find.widgetWithText(FilledButton, 'Envoyer'));
-      expect(find.textContaining('trop d’actions'), findsOneWidget);
+      await tapOn(tester, find.text('Confirmer'));
+      expect(
+        find.text('Ce propriétaire a déjà votre message.'),
+        findsOneWidget,
+      );
+      expect(find.text('Réessayer'), findsOneWidget);
 
       repository.decisionError = null;
       await tapOn(tester, find.text('Annuler'));
       expect(repository.decisions.single.isAccepted, isFalse);
       expect(find.text('Annulé, rien n’a été fait.'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Envoyer'), findsNothing);
+      expect(find.text('Confirmer'), findsNothing);
+    });
+
+    testWidgets('a card that the server forgot cannot be confirmed again',
+        (tester) async {
+      repository
+        ..answers.add(_answer([PartAdded(_contact())]))
+        ..decisionError = AppException.notFound()
+            .withServerMessage('Confirmation not found');
+      await open(tester, profile: testProfile());
+      await ask(tester, 'contacte le premier');
+      await tapOn(tester, find.text('Confirmer'));
+      expect(find.textContaining('n’est plus valable'), findsOneWidget);
+      expect(find.text('Confirmer'), findsNothing);
+      expect(find.text('Réessayer'), findsNothing);
+    });
+
+    testWidgets(
+        'a community is prepared in Darija, edited on the usual screen and opened',
+        (tester) async {
+      repository
+        ..answers.add(_answer(const [PartAdded(_community)]))
+        ..editedCard = _community
+        ..outcome = const DarAiOutcome(
+          text: 'المجموعة تقادات.',
+          openLabel: 'حل المجموعة',
+          route: '/community/casablanca',
+        );
+      final router = await open(tester, profile: testProfile());
+      await ask(tester, 'بغيت نقاد تجمع جديد سميتو stagiaires casa');
+      expect(find.text('نقاد هاد المجموعة؟'), findsOneWidget);
+      expect(find.text('stagiaires casa'), findsOneWidget);
+      expect(
+        Directionality.of(tester.element(find.text('السمية'))),
+        TextDirection.rtl,
+      );
+
+      await tapOn(tester, find.text('بدل'));
+      expect(location(router), AppRoutes.newCommunity);
+      expect(
+        find.widgetWithText(TextFormField, 'stagiaires casa'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'stagiaires casa'),
+        'stagiaires casa 2',
+      );
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text('Enregistrer'));
+      expect(location(router), AppRoutes.darAi);
+      expect(repository.edits.single['name'], 'stagiaires casa 2');
+      expect(repository.edits.single['kind'], 'THEME');
+      expect(repository.decisions, isEmpty);
+
+      await tapOn(tester, find.text('أكد'));
+      await tapOn(tester, find.text('حل المجموعة'));
+      expect(location(router), '/community/casablanca');
+    });
+
+    testWidgets('what an action was waiting for comes after it',
+        (tester) async {
+      repository
+        ..answers.add(_answer([PartAdded(_contact())]))
+        ..outcome = const DarAiOutcome(
+          text: 'Vous êtes propriétaire.',
+          next: [TextWritten('Où se trouve le logement ?')],
+        );
+      await open(tester, profile: testProfile());
+      await ask(tester, 'je veux publier');
+      await tapOn(tester, find.text('Confirmer'));
+      expect(
+        tester.getTopLeft(find.text('Où se trouve le logement ?')).dy,
+        greaterThan(tester.getTopLeft(find.text('Vous êtes propriétaire.')).dy),
+      );
+    });
+
+    testWidgets('a tap chooses in a list of DarAI, or opens what it shows',
+        (tester) async {
+      const items = [
+        (title: '1. Casablanca', subtitle: null, route: '/community/casablanca'),
+        (title: '2. Agdal', subtitle: 'Quartier', route: '/community/agdal'),
+      ];
+      repository.answers
+        ..add(_answer(const [PartAdded(ItemsPart(items, isChoice: true))]))
+        ..add(_answer(const [PartAdded(ItemsPart(items))]));
+      final router = await open(tester, profile: testProfile());
+      await ask(tester, 'écris un post');
+      await tapOn(tester, find.text('2. Agdal'));
+      expect(repository.questions.last.text, '2');
+      await tapOn(tester, find.text('1. Casablanca').last);
+      expect(location(router), '/community/casablanca');
+    });
+
+    testWidgets('a screen that was asked for opens at once', (tester) async {
+      repository.answers.add(
+        _answer(const [
+          PartAdded(ScreenPart('Favoris', AppRoutes.favorites, opens: true)),
+        ]),
+      );
+      final router = await open(tester, profile: testProfile());
+      await ask(tester, 'ouvre mes favoris');
+      expect(location(router), AppRoutes.favorites);
     });
 
     testWidgets('when the service is down, the search stays one tap away',
@@ -375,6 +559,60 @@ void main() {
   });
 
   group('controller', () {
+    test('a new listing is online only once its photos are sent', () async {
+      final listings = FakeListingRepository(
+        [testListing(id: 'draft-1', status: ListingStatus.draft)],
+      );
+      final done = <String>[];
+      final controller = DarAiController(
+        repository: repository,
+        listings: listings,
+        onActionDone: done.add,
+      );
+      addTearDown(controller.dispose);
+      const card = ConfirmationPart(
+        id: 'listing-1',
+        action: 'PUBLISH_LISTING',
+        title: 'Publier cette annonce ?',
+        needsPhoto: true,
+        labels: _labels,
+      );
+      ConfirmationPart shown() =>
+          controller.exchanges.single.parts.single as ConfirmationPart;
+      repository
+        ..answers.add(_answer(const [PartAdded(card)]))
+        ..outcome = const DarAiOutcome(
+          text: 'Votre annonce est en ligne.',
+          draftListingId: 'draft-1',
+          draftText: 'Gardée en brouillon.',
+        );
+      await controller.ask('publie mon studio');
+
+      await controller.decide('listing-1', isAccepted: true);
+      expect(shown().error, _labels['photoNeeded']);
+      expect(repository.decisions, isEmpty);
+
+      controller.choosePhotos(
+        'listing-1',
+        [PickedPhoto(name: 'salon.jpg', bytes: Uint8List(1))],
+      );
+      listings.publishError = AppException.network();
+      await controller.decide('listing-1', isAccepted: true);
+      expect(shown().isPublished, isFalse);
+      expect(shown().error, isNotNull);
+      expect(listings.listings.single.status, ListingStatus.draft);
+
+      listings.publishError = null;
+      await controller.publishAgain('listing-1');
+      expect(shown().isPublished, isTrue);
+      expect(shown().error, isNull);
+      expect(listings.listings.single.status, ListingStatus.published);
+      // The photo is not sent twice, and the listing is not created twice.
+      expect(listings.listings.single.images, hasLength(1));
+      expect(repository.decisions, hasLength(1));
+      expect(done, ['PUBLISH_LISTING', 'PUBLISH_LISTING']);
+    });
+
     test('a forgotten conversation starts again with the same question',
         () async {
       repository.answers

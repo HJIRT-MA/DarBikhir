@@ -16,6 +16,15 @@ final class AnswerGuard implements Consumer<String> {
     private static final Pattern SENTENCE_END = Pattern.compile("[.!?؟…](?=\\s)|\\n");
     /** Small numbers count listings, bedrooms or steps. */
     private static final long ALWAYS_ALLOWED = 99;
+    /** Only the server says that something is done, once it is: a small model likes to pretend. */
+    private static final Pattern DONE = Pattern.compile(
+            "j'ai (?:bien )?(?:cr[ée]é|envoyé|publié|ajouté|supprimé|enregistré|modifié|signalé|accepté|refusé|archivé)"
+                    + "|a (?:bien )?été (?:cr[ée]ée?|envoyée?|publiée?|ajoutée?|supprimée?|enregistrée?|modifiée?)"
+                    + "|\\bI(?:'ve| have)? (?:created|sent|published|posted|added|deleted|saved|updated|changed)\\b"
+                    + "|(?:has|have) been (?:created|sent|published|posted|added|deleted|saved|updated)"
+                    + "|\\b(?:sifett?|cr[ée]it|n9adit|qadit|zedt|mse7t) (?:lik|lk)\\b"
+                    + "|تم (?:إنشاء|انشاء|إرسال|ارسال|نشر|إضافة|اضافة|حذف|حفظ|تعديل)|(?:صيفطت|قاديت|نشرت|زدت|مسحت|أنشأت|أرسلت)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern CHINESE = Pattern.compile("\\p{IsHan}");
 
     private final Set<Long> known = new HashSet<>();
@@ -71,7 +80,7 @@ final class AnswerGuard implements Consumer<String> {
     }
 
     private boolean isTrusted(String sentence) {
-        if (CHINESE.matcher(sentence).find()) {
+        if (CHINESE.matcher(sentence).find() || DONE.matcher(sentence.replace('’', '\'')).find()) {
             return false;
         }
         Matcher matcher = NUMBER.matcher(sentence);

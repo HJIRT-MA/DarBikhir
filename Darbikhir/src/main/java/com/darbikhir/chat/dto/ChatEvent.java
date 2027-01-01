@@ -9,6 +9,7 @@ import com.darbikhir.place.dto.PlaceResponse;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -86,8 +87,24 @@ public sealed interface ChatEvent {
         }
     }
 
-    /** A button to a screen of the application. */
-    record Screen(String label, String route) implements ChatEvent {
+    /**
+     * Things of the member or of the application that are not listings of the search.
+     *
+     * @param isChoice true when the member has to choose one: a tap answers with its number instead of opening it
+     */
+    record Items(List<Item> items, boolean isChoice) implements ChatEvent {
+        @Override
+        public String name() {
+            return "items";
+        }
+    }
+
+    /** @param route null when there is nothing to open */
+    record Item(String title, String subtitle, String route) {
+    }
+
+    /** A button to a screen of the application. @param opens true to open it at once, because the member asked */
+    record Screen(String label, String route, boolean opens) implements ChatEvent {
         @Override
         public String name() {
             return "screen";
@@ -102,19 +119,55 @@ public sealed interface ChatEvent {
         }
     }
 
-    /** Nothing happens before the member accepts. @param message null when there is nothing to write */
-    record Confirmation(UUID confirmationId, Action action, ExploreListingPinDto listing, String message)
-            implements ChatEvent {
-
-        public enum Action {
-            SAVE_FAVORITE,
-            CONTACT_OWNER
-        }
+    /**
+     * An action ready to run, with every detail. Nothing happens before the member accepts.
+     *
+     * @param title      the question, for example "Create this community?"
+     * @param target     what the action is about, or null
+     * @param listing    the listing it is about, or null
+     * @param needsPhoto true when the application must add photos before it is published
+     * @param labels     texts of the card in the language of the conversation, see {@code card.*} in actions.json
+     */
+    record Confirmation(
+            UUID confirmationId,
+            ActionType action,
+            String title,
+            String target,
+            ExploreListingPinDto listing,
+            List<Field> fields,
+            boolean needsPhoto,
+            Map<String, String> labels
+    ) implements ChatEvent {
 
         @Override
         public String name() {
             return "confirmation";
         }
+    }
+
+    /**
+     * @param value     as the server reads it, sent back when the member changes it
+     * @param text      as the member reads it; empty when nothing is given
+     * @param isEditable false for a detail that identifies the action, such as the offer to accept
+     * @param options   the only values accepted, or empty
+     */
+    record Field(
+            String field, String label, Kind kind, String value, String text, boolean isEditable, boolean isRequired,
+            int min, int max, List<Option> options) {
+
+        public enum Kind {
+            TEXT,
+            LONG_TEXT,
+            NUMBER,
+            CHOICE,
+            DATE,
+            DATE_TIME,
+            PLACE,
+            PHONE
+        }
+    }
+
+    record Option(String value, String label) {
     }
 
     record Failed(Reason reason) implements ChatEvent {

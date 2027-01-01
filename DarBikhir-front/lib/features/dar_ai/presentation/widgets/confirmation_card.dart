@@ -2,173 +2,254 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme.dart';
 import '../../models/dar_ai.dart';
-import '../dar_ai_controller.dart';
+import '../text_side.dart';
 import 'chat_listing_card.dart';
 
-/// The member reads what will be done, corrects the message, then decides.
-class ConfirmationCard extends StatefulWidget {
+/// The member reads exactly what will be done, then confirms, edits or cancels.
+class ConfirmationCard extends StatelessWidget {
   const ConfirmationCard({
     super.key,
     required this.confirmation,
-    required this.controller,
     required this.photoUrl,
-    required this.onOpenConversation,
+    required this.onDecide,
+    required this.onEdit,
+    required this.onPickPhotos,
+    required this.onPublishAgain,
+    required this.onOpen,
   });
 
   final ConfirmationPart confirmation;
-  final DarAiController controller;
   final String? photoUrl;
-  final ValueChanged<String> onOpenConversation;
+  final ValueChanged<bool> onDecide;
+  final VoidCallback onEdit;
+  final VoidCallback onPickPhotos;
+  final VoidCallback onPublishAgain;
+  final ValueChanged<String> onOpen;
 
-  @override
-  State<ConfirmationCard> createState() => _ConfirmationCardState();
-}
-
-class _ConfirmationCardState extends State<ConfirmationCard> {
-  late final _messageController =
-      TextEditingController(text: widget.confirmation.message);
-  String? _error;
-
-  @override
-  void dispose() {
-    _messageController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _decide({required bool isAccepted}) async {
-    final isContact =
-        widget.confirmation.action == DarAiAction.contactOwner;
-    final message = _messageController.text.trim();
-    if (isAccepted && isContact && message.isEmpty) {
-      setState(() => _error = 'Écrivez un message avant de l’envoyer.');
-      return;
-    }
-    setState(() => _error = null);
-    final error = await widget.controller.decide(
-      widget.confirmation,
-      isAccepted: isAccepted,
-      message: isAccepted && isContact ? message : null,
-    );
-    if (mounted) setState(() => _error = error);
-  }
+  bool get _isWaiting => confirmation.status == ConfirmationStatus.waiting;
+  bool get _isSending => confirmation.status == ConfirmationStatus.sending;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final confirmation = widget.confirmation;
-    final isContact = confirmation.action == DarAiAction.contactOwner;
-    final isOpen = confirmation.status == ConfirmationStatus.waiting;
-    final isSending = confirmation.status == ConfirmationStatus.sending;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              isContact
-                  ? 'Envoyer ce message au propriétaire ?'
-                  : 'Ajouter cette annonce à vos favoris ?',
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: ListingThumbnail(
-                    url: widget.photoUrl,
-                    title: confirmation.pin.title,
-                    size: 52,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '${confirmation.pin.title}\n${confirmation.pin.priceLabel}',
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            if (isContact) ...[
-              const SizedBox(height: 10),
-              TextField(
-                controller: _messageController,
-                enabled: isOpen,
-                minLines: 2,
-                maxLines: 6,
-                maxLength: 2000,
-                decoration: const InputDecoration(
-                  labelText: 'Votre message',
-                  counterText: '',
-                  border: OutlineInputBorder(),
-                ),
+    final error = confirmation.error;
+    return Directionality(
+      textDirection: sideOf(confirmation.title),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                confirmation.title,
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
-            ],
-            if (_error case final error?) ...[
-              const SizedBox(height: 8),
-              Text(error, style: TextStyle(color: theme.colorScheme.error)),
-            ],
-            const SizedBox(height: 8),
-            if (isOpen || isSending)
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: isOpen ? () => _decide(isAccepted: false) : null,
-                    child: const Text('Annuler'),
+              const SizedBox(height: 10),
+              ..._buildTarget(),
+              for (final field in confirmation.fields)
+                if (field.text.isNotEmpty) _FieldRow(field),
+              if (confirmation.needsPhoto && confirmation.photos.isNotEmpty)
+                _buildPhotos(),
+              if (confirmation.needsPhoto && _isWaiting)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    onPressed: onPickPhotos,
+                    icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                    label: Text(confirmation.label('photo')),
                   ),
-                  FilledButton(
-                    onPressed: isOpen ? () => _decide(isAccepted: true) : null,
-                    child: Text(
-                      isSending
-                          ? 'Envoi…'
-                          : isContact
-                              ? 'Envoyer'
-                              : 'Ajouter',
-                    ),
-                  ),
-                ],
-              )
-            else
-              _buildOutcome(isContact),
-          ],
+                ),
+              if (_isWaiting || _isSending) ...[
+                if (error != null) _buildError(theme, error),
+                const SizedBox(height: 8),
+                _buildButtons(),
+              ] else
+                _buildOutcome(theme),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildOutcome(bool isContact) {
-    final isAccepted =
-        widget.confirmation.status == ConfirmationStatus.accepted;
-    final conversationId = widget.confirmation.dealConversationId;
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 6,
-      children: [
-        Icon(
-          isAccepted ? Icons.check_circle_rounded : Icons.cancel_outlined,
-          size: 20,
-          color: DarBikhirColors.primaryGreen,
-        ),
+  List<Widget> _buildTarget() {
+    final pin = confirmation.pin;
+    final target = confirmation.target;
+    if (pin == null && target == null) return const [];
+    return [
+      if (pin == null)
         Text(
-          !isAccepted
-              ? 'Annulé, rien n’a été fait.'
-              : isContact
-                  ? 'Message envoyé.'
-                  : 'Ajoutée à vos favoris.',
+          target!,
+          textDirection: sideOf(target),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        )
+      else
+        Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: ListingThumbnail(url: photoUrl, title: pin.title, size: 52),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '${pin.title}\n${pin.priceLabel}',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
-        if (conversationId != null)
+      const SizedBox(height: 10),
+    ];
+  }
+
+  Widget _buildPhotos() => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final photo in confirmation.photos)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.memory(
+                  photo.bytes,
+                  width: 56,
+                  height: 56,
+                  cacheWidth: 168,
+                  fit: BoxFit.cover,
+                  semanticLabel: photo.name,
+                  errorBuilder: (_, _, _) =>
+                      const SizedBox.square(dimension: 56),
+                ),
+              ),
+          ],
+        ),
+      );
+
+  Widget _buildError(ThemeData theme, String error) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            error,
+            textDirection: sideOf(error),
+            style: TextStyle(color: theme.colorScheme.error),
+          ),
+        ),
+      );
+
+  Widget _buildButtons() => Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 8,
+        children: [
           TextButton(
-            onPressed: () => widget.onOpenConversation(conversationId),
-            child: const Text('Ouvrir la conversation'),
+            onPressed: _isWaiting ? () => onDecide(false) : null,
+            child: Text(confirmation.label('cancel')),
+          ),
+          if (confirmation.isEditable)
+            OutlinedButton(
+              onPressed: _isWaiting ? onEdit : null,
+              child: Text(confirmation.label('edit')),
+            ),
+          FilledButton(
+            onPressed: _isWaiting ? () => onDecide(true) : null,
+            child: Text(
+              confirmation.label(
+                _isSending
+                    ? 'running'
+                    : confirmation.error != null
+                        ? 'retry'
+                        : 'confirm',
+              ),
+            ),
+          ),
+        ],
+      );
+
+  Widget _buildOutcome(ThemeData theme) {
+    final outcome = confirmation.outcome;
+    final isDone = confirmation.status == ConfirmationStatus.accepted &&
+        confirmation.isPublished;
+    final text = confirmation.isPublished
+        ? outcome?.text ?? confirmation.error ?? ''
+        : outcome?.draftText ?? '';
+    final route = outcome?.route;
+    final openLabel = outcome?.openLabel;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 4),
+        Semantics(
+          liveRegion: true,
+          child: Row(
+            children: [
+              Icon(
+                isDone
+                    ? Icons.check_circle_rounded
+                    : confirmation.status == ConfirmationStatus.refused
+                        ? Icons.cancel_outlined
+                        : Icons.info_outline_rounded,
+                size: 20,
+                color: DarBikhirColors.primaryGreen,
+              ),
+              const SizedBox(width: 6),
+              Expanded(child: Text(text, textDirection: sideOf(text))),
+            ],
+          ),
+        ),
+        if (!confirmation.isPublished) ...[
+          if (confirmation.error case final error?) _buildError(theme, error),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: onPublishAgain,
+              child: Text(confirmation.label('retry')),
+            ),
+          ),
+        ],
+        if (route != null && openLabel != null)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FilledButton.tonal(
+              onPressed: () => onOpen(route),
+              child: Text(openLabel),
+            ),
           ),
       ],
+    );
+  }
+}
+
+class _FieldRow extends StatelessWidget {
+  const _FieldRow(this.field);
+
+  final ActionField field;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            field.label,
+            style: theme.textTheme.labelSmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          // Read in its own direction, but always on the side of its label.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(field.text, textDirection: sideOf(field.text)),
+          ),
+        ],
+      ),
     );
   }
 }

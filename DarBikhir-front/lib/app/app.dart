@@ -107,7 +107,9 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
     _exploreMapController = ExploreMapController(sources: _exploreSources);
     _darAiController = DarAiController(
       repository: _darAiRepository,
+      listings: _listingRepository,
       isSignedIn: () => _authController.state.isAuthenticated,
+      onActionDone: _onDarAiAction,
     );
     _unreadController =
         UnreadCountController(repository: _notificationRepository);
@@ -162,6 +164,16 @@ class _DarBikhirAppState extends State<DarBikhirApp> {
       recentPlaces: StoredRecentPlaces(),
       routes: OsrmRouteSource(),
     );
+  }
+
+  /// DarAI acts through the server, so the app reads again what changed.
+  void _onDarAiAction(String action) {
+    if (action == 'BECOME_OWNER' || action == 'EDIT_PROFILE') {
+      _authController.refreshProfile();
+    } else if (action.endsWith('_LISTING') || action.endsWith('_DRAFT') ||
+        action.endsWith('_FAVORITE')) {
+      _exploreController.markStale();
+    }
   }
 
   void _onAuthChanged() {

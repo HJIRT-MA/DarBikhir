@@ -12,6 +12,7 @@ import '../features/auth/presentation/public_profile_screen.dart';
 import '../features/auth/presentation/session_security_screen.dart';
 import '../features/auth/presentation/welcome_screen.dart';
 import '../features/community/data/community_repository.dart';
+import '../features/community/models/community.dart';
 import '../features/community/presentation/blocked_members_screen.dart';
 import '../features/community/presentation/communities_screen.dart';
 import '../features/community/presentation/community_form_screen.dart';
@@ -393,7 +394,10 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.newCommunity,
         builder: (context, state) =>
-            CommunityFormScreen(repository: communityRepository),
+            CommunityFormScreen(
+          draft: state.extra as CommunityDraft?,
+          repository: communityRepository,
+        ),
       ),
       GoRoute(
         path: AppRoutes.newPostAnywhere,
@@ -515,6 +519,7 @@ GoRouter createAppRouter({
           firstQuestion: state.extra as String?,
           listingRepository: listingRepository,
           mapController: exploreMapController,
+          pickPlace: pickPlace,
         ),
       ),
     ],

@@ -2,6 +2,8 @@ package com.darbikhir.chat.controller;
 
 import com.darbikhir.chat.dto.ChatDecisionRequest;
 import com.darbikhir.chat.dto.ChatDecisionResponse;
+import com.darbikhir.chat.dto.ChatEditRequest;
+import com.darbikhir.chat.dto.ChatEditResponse;
 import com.darbikhir.chat.dto.ChatEvent;
 import com.darbikhir.chat.dto.ChatMessageRequest;
 import com.darbikhir.chat.service.ChatService;
@@ -19,6 +21,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -65,6 +68,16 @@ public class ChatController {
             @Valid @RequestBody ChatDecisionRequest decision,
             @AuthenticationPrincipal Jwt jwt) {
         return chatService.decide(id, confirmationId, decision, jwt);
+    }
+
+    @PutMapping("/conversations/{id}/confirmations/{confirmationId}")
+    @Operation(summary = "Change the details of a prepared action; the answer is a new card, which replaces this one")
+    public ChatEditResponse edit(
+            @PathVariable UUID id,
+            @PathVariable UUID confirmationId,
+            @Valid @RequestBody ChatEditRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return chatService.edit(id, confirmationId, request, jwt);
     }
 
     @DeleteMapping("/conversations/{id}")

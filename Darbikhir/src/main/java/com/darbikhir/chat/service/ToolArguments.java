@@ -23,6 +23,15 @@ record ToolArguments(JsonNode json) {
         return Optional.of(text.substring(0, Math.min(MAX_TEXT, text.length())));
     }
 
+    /** A text, a number or yes and no, as the member would have written it. */
+    Optional<String> written(String name) {
+        JsonNode value = json.path(name);
+        if (value.isBoolean()) {
+            return Optional.of(value.asBoolean() ? "yes" : "no");
+        }
+        return value.isNumber() ? Optional.of(value.decimalValue().toPlainString()) : text(name);
+    }
+
     boolean isTrue(String name) {
         return flag(name).orElse(false);
     }

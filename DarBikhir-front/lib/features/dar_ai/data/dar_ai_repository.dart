@@ -33,19 +33,37 @@ class DarAiRepository {
           .where((event) => event != null)
           .cast<DarAiEvent>();
 
-  /// Returns the conversation with the owner when a message was sent.
-  Future<String?> decide(
+  Future<DarAiOutcome> decide(
     String conversationId,
     String confirmationId, {
     required bool isAccepted,
-    String? message,
-  }) async {
-    final answer = await _apiClient.postJson(
-      '$_path/conversations/$conversationId/confirmations/$confirmationId',
-      {'accepted': isAccepted, 'message': ?message},
+  }) async =>
+      DarAiOutcome.fromJson(
+        await _apiClient.postJson(
+          _confirmation(conversationId, confirmationId),
+          {'accepted': isAccepted},
+        ),
+      );
+
+  /// Other details, by name of field. The new card replaces the old one, unless a value is refused.
+  Future<({ConfirmationPart? card, Map<String, String> problems})> edit(
+    String conversationId,
+    String confirmationId,
+    Map<String, String> values,
+  ) async {
+    final answer = await _apiClient.putJson(
+      _confirmation(conversationId, confirmationId),
+      {'values': values},
     );
-    return answer['dealConversationId'] as String?;
+    final card = answer['confirmation'] as Map<String, dynamic>?;
+    return (
+      card: card == null ? null : ConfirmationPart.fromJson(card),
+      problems: (answer['problems'] as Map? ?? const {}).cast<String, String>(),
+    );
   }
+
+  static String _confirmation(String conversationId, String confirmationId) =>
+      '$_path/conversations/$conversationId/confirmations/$confirmationId';
 
   Future<void> forget(String conversationId) => _apiClient.sendWithoutBody(
         'DELETE',

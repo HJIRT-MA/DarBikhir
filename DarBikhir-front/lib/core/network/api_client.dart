@@ -325,7 +325,10 @@ class ApiClient {
     return data;
   }
 
-  AppException _mapDioException(DioException e) {
+  AppException _mapDioException(DioException e) =>
+      _reasonOf(e).withServerMessage(_extractErrorMessage(e.response?.data));
+
+  AppException _reasonOf(DioException e) {
     final underlyingError = e.error;
     if (underlyingError is AppException) {
       return underlyingError;

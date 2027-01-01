@@ -1,7 +1,7 @@
 package com.darbikhir.chat.service;
 
+import com.darbikhir.chat.dto.ActionType;
 import com.darbikhir.chat.dto.ChatEvent;
-import com.darbikhir.chat.dto.ChatEvent.Confirmation;
 import com.darbikhir.chat.model.ToolCall;
 import com.darbikhir.chat.model.ToolSpec;
 import com.darbikhir.common.exception.BusinessRuleException;
@@ -21,6 +21,7 @@ import com.darbikhir.place.dto.PlaceKind;
 import com.darbikhir.place.dto.PlaceResponse;
 import com.darbikhir.place.dto.PlaceSearchResponse;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
@@ -39,7 +40,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
@@ -84,6 +85,7 @@ class ChatTools {
     private final PlaceFinder placeFinder;
     private final ListingService listingService;
     private final CommunityService communityService;
+    private final ActionTools actionTools;
     private final AppGuide guide;
     private final ReadyAnswers answers;
     private final List<ToolSpec> specs;
@@ -94,6 +96,7 @@ class ChatTools {
             PlaceFinder placeFinder,
             ListingService listingService,
             CommunityService communityService,
+            ActionTools actionTools,
             AppGuide guide,
             ReadyAnswers answers) {
         this.objectMapper = objectMapper;
@@ -101,13 +104,15 @@ class ChatTools {
         this.placeFinder = placeFinder;
         this.listingService = listingService;
         this.communityService = communityService;
+        this.actionTools = actionTools;
         this.guide = guide;
         this.answers = answers;
         this.specs = readSpecs();
     }
 
-    List<ToolSpec> specs() {
-        return specs;
+    /** The usual tools, and those of what the member talks about. */
+    List<ToolSpec> specs(Set<ActionTools.Topic> topics) {
+        return specs.stream().filter(spec -> ActionTools.isOffered(spec.name(), topics)).toList();
     }
 
     /**
@@ -125,12 +130,15 @@ class ChatTools {
                 case "get_listing_details" -> details(arguments, conversation, jwt);
                 case "show_on_map" -> showOnMap(conversation, events);
                 case "find_place" -> findPlace(arguments, conversation, jwt, events);
-                case "save_favorite" -> confirm(
-                        Confirmation.Action.SAVE_FAVORITE, null, arguments, conversation, events);
-                case "contact_owner" -> contactOwner(arguments, conversation, events);
+                case "save_favorite" -> onListing(ActionType.SAVE_FAVORITE, arguments, conversation, jwt, events);
+                case "contact_owner" -> onListing(ActionType.CONTACT_OWNER, arguments, conversation, jwt, events);
+                case "report_listing" -> onListing(ActionType.REPORT_LISTING, arguments, conversation, jwt, events);
                 case "search_communities" -> searchCommunities(arguments, conversation, jwt, events);
                 case "explain_app" -> explainApp(arguments, conversation, events);
-                default -> error("This tool does not exist");
+                case "open_screen" -> openScreen(arguments, conversation, events);
+                default -> actionTools.run(call.name(), arguments, conversation, jwt)
+                        .<Object>map(reply -> shown(reply, events))
+                        .orElseGet(() -> error("This tool or this action does not exist"));
             };
         } catch (TooManyRequestsException ex) {
             result = error("Too many searches in a short time. Tell the user to try again later");
@@ -311,41 +319,33 @@ class ChatTools {
 
     // --- Actions that need the member ---
 
-    private Object contactOwner(
-            ToolArguments arguments, ChatConversation conversation, Consumer<ChatEvent> events) {
-        if (chosen(arguments, conversation).filter(ExploreListingPinDto::isMine).isPresent()) {
-            return error("This listing belongs to the user, who cannot contact themselves");
-        }
-        return draft(arguments, conversation)
-                .map(message -> confirm(
-                        Confirmation.Action.CONTACT_OWNER, message, arguments, conversation, events))
-                .orElseGet(() -> error("Write the message to the owner"));
-    }
-
-    /** The model writes Darija badly, and the owner reads this: a correct sentence that the member can change. */
-    private Optional<String> draft(ToolArguments arguments, ChatConversation conversation) {
-        return switch (conversation.language()) {
-            case DARIJA, DARIJA_ARABIC -> chosen(arguments, conversation).map(listing ->
-                    answers.say(conversation.language(), "contactDraft", "title", listing.title()));
-            case FRENCH, ENGLISH, ARABIC -> arguments.text("message");
-        };
-    }
-
-    private Object confirm(
-            Confirmation.Action action, String message, ToolArguments arguments, ChatConversation conversation,
+    private Object onListing(
+            ActionType type, ToolArguments arguments, ChatConversation conversation, Jwt jwt,
             Consumer<ChatEvent> events) {
         Optional<ExploreListingPinDto> listing = chosen(arguments, conversation);
         if (listing.isEmpty()) {
             return noSuchListing(conversation);
         }
-        Confirmation confirmation = new Confirmation(UUID.randomUUID(), action, listing.get(), message);
-        conversation.ask(confirmation);
-        events.accept(confirmation);
-        return new Answered(Map.of("done", false, "next", "The user must press the button"),
-                answers.say(conversation.language(), switch (action) {
-                    case SAVE_FAVORITE -> "favorite";
-                    case CONTACT_OWNER -> "contact";
-                }));
+        if (type == ActionType.CONTACT_OWNER && listing.get().isMine()) {
+            return error("This listing belongs to the user, who cannot contact themselves");
+        }
+        // The model writes Darija badly, and the owner reads this message: the server proposes a correct one.
+        boolean isDarija = conversation.language() == ReplyLanguage.DARIJA
+                || conversation.language() == ReplyLanguage.DARIJA_ARABIC;
+        ToolArguments given = isDarija && type == ActionType.CONTACT_OWNER
+                ? new ToolArguments(objectMapper.createObjectNode()) : arguments;
+        return shown(actionTools.act(type, given, new ActionTarget(ActionTarget.Kind.LISTING,
+                listing.get().id().toString(), listing.get().title(), null, "/listings/" + listing.get().id(),
+                listing.get()), conversation, jwt), events);
+    }
+
+    /** The titles were written by members, so the model only learns what the member has to do now. */
+    private static Object shown(ActionDesk.Reply reply, Consumer<ChatEvent> events) {
+        reply.events().forEach(events);
+        boolean hasCard = reply.events().stream().anyMatch(ChatEvent.Confirmation.class::isInstance);
+        return new Answered(hasCard
+                ? Map.of("done", false, "next", "Nothing is done yet. The user must press the button of the card")
+                : Map.of("said", reply.text()), reply.text());
     }
 
     // --- The rest of the application ---
@@ -355,7 +355,7 @@ class ChatTools {
         List<CommunityResponse> communities = communityService.search(arguments.text("text").orElse(""), jwt)
                 .stream().limit(MAX_COMMUNITIES).toList();
         if (communities.isEmpty()) {
-            return error("No community matches. The user can create one in the app");
+            return error("No community matches. The user can create one with create_community");
         }
         events.accept(new ChatEvent.Communities(communities));
         return new Answered(Map.of("communities", communities.stream()
@@ -367,7 +367,7 @@ class ChatTools {
             ToolArguments arguments, ChatConversation conversation, Consumer<ChatEvent> events) {
         return guide.find(arguments.text("topic").orElse(""), SecurityContextHolder.getContext().getAuthentication())
                 .<Object>map(topic -> {
-                    events.accept(new ChatEvent.Screen(topic.button(), topic.route()));
+                    events.accept(new ChatEvent.Screen(topic.button(), topic.route(), false));
                     List<String> steps = topic.stepsIn(conversation.language());
                     return new Answered(Map.of("steps", steps, "button", topic.button()),
                             answers.steps(conversation.language(), steps));
@@ -375,11 +375,27 @@ class ChatTools {
                 .orElseGet(() -> error("Unknown topic. The topics are " + String.join(", ", guide.names())));
     }
 
+    private Object openScreen(
+            ToolArguments arguments, ChatConversation conversation, Consumer<ChatEvent> events) {
+        String name = arguments.text("topic").orElse("");
+        Authentication member = SecurityContextHolder.getContext().getAuthentication();
+        // Without the role, the steps say how to get it.
+        if (!guide.canOpen(name, member)) {
+            return explainApp(arguments, conversation, events);
+        }
+        AppGuide.Topic topic = guide.find(name, member).orElseThrow();
+        events.accept(new ChatEvent.Screen(topic.button(), topic.route(), true));
+        return new Answered(Map.of("opened", topic.button()), answers.say(conversation.language(), "say.open"));
+    }
+
     // --- Shared ---
 
     private static Optional<ExploreListingPinDto> chosen(ToolArguments arguments, ChatConversation conversation) {
         List<ExploreListingPinDto> shown = conversation.shown();
-        return arguments.count("number", 1, Math.max(1, shown.size()))
+        // "Save this listing", when there is only one.
+        Optional<Integer> asked = shown.size() == 1 ? Optional.of(1)
+                : arguments.count("number", 1, Math.max(1, shown.size()));
+        return asked
                 .filter(number -> number <= shown.size())
                 .map(number -> shown.get(number - 1));
     }
@@ -414,8 +430,9 @@ class ChatTools {
             List<ToolSpec> read = new ArrayList<>();
             for (JsonNode tool : objectMapper.readTree(file)) {
                 String description = tool.path("description").asString();
-                if (tool.path("name").asString().equals("explain_app")) {
-                    description += " Topics: " + guide.summary();
+                if (Set.of("explain_app", "open_screen").contains(tool.path("name").asString())) {
+                    description += tool.path("name").asString().equals("explain_app")
+                            ? " Topics: " + guide.summary() : " Same topics as explain_app.";
                     ((ObjectNode) tool.path("parameters").path("properties").path("topic"))
                             .set("enum", objectMapper.valueToTree(guide.names()));
                 }

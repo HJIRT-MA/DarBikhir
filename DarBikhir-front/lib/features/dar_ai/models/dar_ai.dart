@@ -1,5 +1,6 @@
 import '../../community/models/community.dart';
 import '../../explore/models/explore.dart';
+import '../../listings/data/photo_picker.dart';
 import '../../listings/models/listing.dart';
 
 /// What the server sends while DarAI answers. Same names as `ChatEvent` on the server.
@@ -21,8 +22,13 @@ sealed class DarAiEvent {
             CommunitiesPart(_list(json, 'communities', Community.fromJson)),
           ),
         'screen' => PartAdded(
-            ScreenPart(json['label'] as String, json['route'] as String),
+            ScreenPart(
+              json['label'] as String,
+              json['route'] as String,
+              opens: json['opens'] == true,
+            ),
           ),
+        'items' => PartAdded(ItemsPart.fromJson(json)),
         'suggestions' => PartAdded(
             SuggestionsPart(
               (json['suggestions'] as List).whereType<String>().toList(),
@@ -76,7 +82,10 @@ sealed class AnswerPart {
 
   /// Something to tap, shown after the sentence that introduces it.
   bool get isButton => switch (this) {
-        ScreenPart() || SuggestionsPart() || ConfirmationPart() => true,
+        ScreenPart() ||
+        SuggestionsPart() ||
+        ConfirmationPart() =>
+          true,
         _ => false,
       };
 }
@@ -130,10 +139,38 @@ class CommunitiesPart extends AnswerPart {
 
 /// A button to a screen of the app.
 class ScreenPart extends AnswerPart {
-  const ScreenPart(this.label, this.route);
+  const ScreenPart(this.label, this.route, {this.opens = false});
 
   final String label;
   final String route;
+
+  /// The member asked for this screen, so it opens at once.
+  final bool opens;
+}
+
+typedef DarAiItem = ({String title, String? subtitle, String? route});
+
+/// Posts, conversations, listings of the member...
+class ItemsPart extends AnswerPart {
+  const ItemsPart(this.items, {this.isChoice = false});
+
+  factory ItemsPart.fromJson(Map<String, dynamic> json) => ItemsPart(
+        _list(
+          json,
+          'items',
+          (item) => (
+            title: item['title'] as String,
+            subtitle: item['subtitle'] as String?,
+            route: item['route'] as String?,
+          ),
+        ),
+        isChoice: json['isChoice'] == true,
+      );
+
+  final List<DarAiItem> items;
+
+  /// DarAI asked which one: a tap answers with its number.
+  final bool isChoice;
 }
 
 class SuggestionsPart extends AnswerPart {
@@ -142,54 +179,203 @@ class SuggestionsPart extends AnswerPart {
   final List<String> suggestions;
 }
 
-enum DarAiAction { saveFavorite, contactOwner }
+enum ConfirmationStatus { waiting, sending, accepted, refused, expired }
 
-enum ConfirmationStatus { waiting, sending, accepted, refused }
+/// How a detail of an action is typed. Same names as on the server.
+enum ActionFieldKind {
+  text('TEXT'),
+  longText('LONG_TEXT'),
+  number('NUMBER'),
+  choice('CHOICE'),
+  date('DATE'),
+  dateTime('DATE_TIME'),
+  place('PLACE'),
+  phone('PHONE');
+
+  const ActionFieldKind(this.code);
+  final String code;
+}
+
+/// One detail of an action, exactly as it will be used.
+class ActionField {
+  const ActionField({
+    required this.name,
+    required this.label,
+    this.kind = ActionFieldKind.text,
+    this.value = '',
+    this.text = '',
+    this.isEditable = true,
+    this.isRequired = false,
+    this.max = 0,
+    this.options = const [],
+  });
+
+  factory ActionField.fromJson(Map<String, dynamic> json) => ActionField(
+        name: json['field'] as String,
+        label: json['label'] as String,
+        kind: ActionFieldKind.values.firstWhere(
+          (kind) => kind.code == json['kind'],
+          orElse: () => ActionFieldKind.text,
+        ),
+        value: json['value'] as String? ?? '',
+        text: json['text'] as String? ?? '',
+        isEditable: json['isEditable'] == true,
+        isRequired: json['isRequired'] == true,
+        max: (json['max'] as num?)?.toInt() ?? 0,
+        options: _list(
+          json,
+          'options',
+          (option) => (
+            value: option['value'] as String,
+            label: option['label'] as String,
+          ),
+        ),
+      );
+
+  final String name;
+  final String label;
+  final ActionFieldKind kind;
+
+  /// As the server reads it.
+  final String value;
+
+  /// As the member reads it.
+  final String text;
+  final bool isEditable;
+  final bool isRequired;
+
+  /// The longest text, or the biggest number.
+  final int max;
+  final List<({String value, String label})> options;
+}
+
+/// What really happened after a decision, told by the server.
+class DarAiOutcome {
+  const DarAiOutcome({
+    required this.text,
+    this.openLabel,
+    this.route,
+    this.draftListingId,
+    this.draftText,
+    this.next = const [],
+  });
+
+  factory DarAiOutcome.fromJson(Map<String, dynamic> json) => DarAiOutcome(
+        text: json['text'] as String,
+        openLabel: json['openLabel'] as String?,
+        route: json['route'] as String?,
+        draftListingId: json['draftListingId'] as String?,
+        draftText: json['draftText'] as String?,
+        next: _list(
+          json,
+          'next',
+          (event) => DarAiEvent.fromJson(
+            event['name'] as String,
+            event['data'] as Map<String, dynamic>,
+          ),
+        ).nonNulls.toList(),
+      );
+
+  final String text;
+  final String? openLabel;
+  final String? route;
+
+  /// A listing that is only online once its photos are added.
+  final String? draftListingId;
+  final String? draftText;
+
+  /// What the action was waiting for: the next question or card.
+  final List<DarAiEvent> next;
+}
 
 /// An action prepared by DarAI. Nothing happens before the member accepts.
 class ConfirmationPart extends AnswerPart {
   const ConfirmationPart({
     required this.id,
     required this.action,
-    required this.pin,
-    this.message,
+    required this.title,
+    this.target,
+    this.pin,
+    this.fields = const [],
+    this.needsPhoto = false,
+    this.labels = const {},
+    this.photos = const [],
     this.status = ConfirmationStatus.waiting,
-    this.dealConversationId,
+    this.outcome,
+    this.isPublished = true,
+    this.error,
   });
 
   factory ConfirmationPart.fromJson(Map<String, dynamic> json) =>
       ConfirmationPart(
         id: json['confirmationId'] as String,
-        action: json['action'] == 'CONTACT_OWNER'
-            ? DarAiAction.contactOwner
-            : DarAiAction.saveFavorite,
-        pin: ExplorePin.fromJson(json['listing'] as Map<String, dynamic>),
-        message: json['message'] as String?,
+        action: json['action'] as String,
+        title: json['title'] as String,
+        target: json['target'] as String?,
+        pin: switch (json['listing']) {
+          final Map<String, dynamic> listing => ExplorePin.fromJson(listing),
+          _ => null,
+        },
+        fields: _list(json, 'fields', ActionField.fromJson),
+        needsPhoto: json['needsPhoto'] == true,
+        labels: (json['labels'] as Map? ?? const {}).cast<String, String>(),
       );
 
+  static const createCommunity = 'CREATE_COMMUNITY';
+
   final String id;
-  final DarAiAction action;
-  final ExplorePin pin;
 
-  /// Proposed to the member, who can correct it.
-  final String? message;
+  /// Name of the action on the server.
+  final String action;
+  final String title;
+
+  /// The community, the person or the post it is about.
+  final String? target;
+  final ExplorePin? pin;
+  final List<ActionField> fields;
+  final bool needsPhoto;
+
+  /// Texts of the card, in the language of the conversation.
+  final Map<String, String> labels;
+
+  /// Chosen on the card, sent once the listing exists.
+  final List<PickedPhoto> photos;
   final ConfirmationStatus status;
+  final DarAiOutcome? outcome;
 
-  /// The conversation with the owner, once the message was sent.
-  final String? dealConversationId;
+  /// False when a new listing was created but is not online yet.
+  final bool isPublished;
+  final String? error;
 
-  ConfirmationPart withStatus(
-    ConfirmationStatus status, {
-    String? message,
-    String? dealConversationId,
+  bool get isEditable => fields.any((field) => field.isEditable);
+
+  String label(String name) => labels[name] ?? '';
+
+  String valueOf(String field) =>
+      fields.where((found) => found.name == field).firstOrNull?.value ?? '';
+
+  ConfirmationPart copyWith({
+    ConfirmationStatus? status,
+    List<PickedPhoto>? photos,
+    DarAiOutcome? outcome,
+    bool? isPublished,
+    String? error,
   }) =>
       ConfirmationPart(
         id: id,
         action: action,
+        title: title,
+        target: target,
         pin: pin,
-        message: message ?? this.message,
-        status: status,
-        dealConversationId: dealConversationId,
+        fields: fields,
+        needsPhoto: needsPhoto,
+        labels: labels,
+        photos: photos ?? this.photos,
+        status: status ?? this.status,
+        outcome: outcome ?? this.outcome,
+        isPublished: isPublished ?? this.isPublished,
+        // An error only concerns the last try.
+        error: error,
       );
 }
 

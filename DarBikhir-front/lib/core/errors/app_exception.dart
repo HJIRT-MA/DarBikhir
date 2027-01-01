@@ -18,6 +18,7 @@ class AppException implements Exception {
     required this.type,
     required this.message,
     this.cause,
+    this.serverMessage,
   });
 
   factory AppException.cancelled() => const AppException(
@@ -113,6 +114,16 @@ class AppException implements Exception {
 
   /// Technical reason, for the logs only.
   final String? cause;
+
+  /// What the server answered. Only DarAI writes it for members, in their language.
+  final String? serverMessage;
+
+  AppException withServerMessage(String? text) => AppException(
+        type: type,
+        message: message,
+        cause: cause,
+        serverMessage: text,
+      );
 
   /// The same action can work later without any change from the member.
   bool get isTemporary => switch (type) {

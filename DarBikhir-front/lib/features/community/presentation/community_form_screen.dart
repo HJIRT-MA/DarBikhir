@@ -13,10 +13,18 @@ import 'community_actions.dart';
 
 /// Creates a community, or edits the description and the rules of an existing one.
 class CommunityFormScreen extends StatefulWidget {
-  const CommunityFormScreen({super.key, this.slug, required this.repository});
+  const CommunityFormScreen({
+    super.key,
+    this.slug,
+    this.draft,
+    required this.repository,
+  });
 
   /// Null to create a community.
   final String? slug;
+
+  /// Prepared by DarAI: the form only returns the changes to its card, which creates the community.
+  final CommunityDraft? draft;
   final CommunityRepository repository;
 
   @override
@@ -25,10 +33,13 @@ class CommunityFormScreen extends StatefulWidget {
 
 class _CommunityFormScreenState extends State<CommunityFormScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _descriptionController = TextEditingController();
-  final _rulesController = TextEditingController();
-  CommunityKind _kind = CommunityKind.theme;
+  late final _nameController =
+      TextEditingController(text: widget.draft?.name);
+  late final _descriptionController =
+      TextEditingController(text: widget.draft?.description);
+  late final _rulesController =
+      TextEditingController(text: widget.draft?.rules);
+  late CommunityKind _kind = widget.draft?.kind ?? CommunityKind.theme;
   late bool _isReady = widget.slug == null;
   bool _isSaving = false;
   String? _errorMessage;
@@ -92,6 +103,17 @@ class _CommunityFormScreenState extends State<CommunityFormScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    if (widget.draft != null) {
+      context.pop<CommunityDraft>(
+        (
+          kind: _kind,
+          name: _nameController.text.trim(),
+          description: _descriptionController.text.trim(),
+          rules: _rulesController.text.trim(),
+        ),
+      );
+      return;
+    }
     setState(() {
       _isSaving = true;
       _errorMessage = null;
@@ -202,7 +224,9 @@ class _CommunityFormScreenState extends State<CommunityFormScreen> {
                     ],
                     if (_isReady)
                       PrimaryButton(
-                        label: isEditing ? 'Enregistrer' : 'Créer',
+                        label: isEditing || widget.draft != null
+                            ? 'Enregistrer'
+                            : 'Créer',
                         isLoading: _isSaving,
                         onPressed: _save,
                       ),

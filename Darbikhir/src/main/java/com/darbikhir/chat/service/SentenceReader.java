@@ -58,7 +58,7 @@ class SentenceReader {
     }
 
     /** The words left may name a district, or mean nothing: they only count when the map knows them. */
-    private Optional<String> placeIn(ListingSearchRequest understood, Jwt jwt) {
+    Optional<String> placeIn(ListingSearchRequest understood, Jwt jwt) {
         String words = StringUtils.hasText(understood.q()) ? understood.q().trim() : null;
         String city = StringUtils.hasText(understood.city()) ? understood.city().trim() : null;
         return Stream.of(words == null ? null : city == null ? words : words + " " + city, city)

@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -29,17 +30,22 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 class ReadyAnswers {
 
-    private static final String FILE = "chat/answers.json";
+    private static final List<String> FILES = List.of("chat/answers.json", "chat/actions.json");
 
     private final Map<String, Map<ReplyLanguage, String>> texts;
 
     ReadyAnswers(ObjectMapper objectMapper) {
-        try (InputStream file = new ClassPathResource(FILE).getInputStream()) {
-            this.texts = objectMapper.readValue(file, new TypeReference<Map<String, Map<ReplyLanguage, String>>>() {
-            });
-        } catch (IOException ex) {
-            throw new UncheckedIOException("Cannot read " + FILE, ex);
+        Map<String, Map<ReplyLanguage, String>> read = new HashMap<>();
+        for (String name : FILES) {
+            try (InputStream file = new ClassPathResource(name).getInputStream()) {
+                read.putAll(objectMapper.readValue(
+                        file, new TypeReference<Map<String, Map<ReplyLanguage, String>>>() {
+                        }));
+            } catch (IOException ex) {
+                throw new UncheckedIOException("Cannot read " + name, ex);
+            }
         }
+        this.texts = Map.copyOf(read);
     }
 
     Map<String, Map<ReplyLanguage, String>> texts() {

@@ -9,6 +9,14 @@ enum CommunityKind {
   final String singular;
 }
 
+/// The details of a community that does not exist yet.
+typedef CommunityDraft = ({
+  CommunityKind kind,
+  String name,
+  String description,
+  String rules,
+});
+
 class Community {
   const Community({
     required this.slug,

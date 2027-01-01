@@ -1,6 +1,6 @@
 package com.darbikhir.chat.service;
 
-import com.darbikhir.chat.dto.ChatEvent.Confirmation;
+import com.darbikhir.chat.service.ActionDesk.Prepared;
 import com.darbikhir.chat.model.ModelMessage;
 import com.darbikhir.explore.dto.ExploreListingPinDto;
 
@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -30,11 +31,14 @@ final class ChatConversation {
     private final UUID ownerId;
     private final AtomicBoolean isAnswering = new AtomicBoolean();
     private final Deque<List<ModelMessage>> turns = new ArrayDeque<>();
-    private final Map<UUID, Confirmation> confirmations = new LinkedHashMap<>();
+    private final Map<UUID, Prepared> confirmations = new LinkedHashMap<>();
 
     private volatile Instant lastUsed;
     private ListingCriteria criteria = ListingCriteria.NONE;
     private List<ExploreListingPinDto> shown = List.of();
+    private List<ActionTarget> items = List.of();
+    private Set<ActionTools.Topic> topics = Set.of();
+    private volatile ActionDesk.Pending pending;
     private ReplyLanguage language = ReplyLanguage.FRENCH;
 
     ChatConversation(UUID ownerId, Instant now) {
@@ -80,6 +84,35 @@ final class ChatConversation {
         shown = List.copyOf(listings);
     }
 
+    /** The last list that is not a search: posts, conversations, listings of the member... */
+    List<ActionTarget> items() {
+        return items;
+    }
+
+    void list(List<ActionTarget> targets) {
+        items = List.copyOf(targets);
+    }
+
+    /** What the member talks about: "the second one" keeps the subject of the last message. */
+    Set<ActionTools.Topic> topics() {
+        return topics;
+    }
+
+    void talkAbout(Set<ActionTools.Topic> subjects) {
+        if (!subjects.isEmpty()) {
+            topics = Set.copyOf(subjects);
+        }
+    }
+
+    /** The question that the member has to answer, or null. */
+    ActionDesk.Pending pending() {
+        return pending;
+    }
+
+    void await(ActionDesk.Pending question) {
+        pending = question;
+    }
+
     ReplyLanguage language() {
         return language;
     }
@@ -106,21 +139,21 @@ final class ChatConversation {
         return history;
     }
 
-    synchronized void ask(Confirmation confirmation) {
-        confirmations.put(confirmation.confirmationId(), confirmation);
+    synchronized void ask(Prepared prepared) {
+        confirmations.put(prepared.card().confirmationId(), prepared);
         if (confirmations.size() > MAX_CONFIRMATIONS) {
             confirmations.remove(confirmations.keySet().iterator().next());
         }
     }
 
     /** Each confirmation is answered once: a second tap finds nothing. */
-    synchronized Optional<Confirmation> takeConfirmation(UUID confirmationId) {
+    synchronized Optional<Prepared> takeConfirmation(UUID confirmationId) {
         return Optional.ofNullable(confirmations.remove(confirmationId));
     }
 
     /** After a failure, the member can try again. */
-    synchronized void giveBack(Confirmation confirmation) {
-        confirmations.put(confirmation.confirmationId(), confirmation);
+    synchronized void giveBack(Prepared prepared) {
+        confirmations.put(prepared.card().confirmationId(), prepared);
     }
 
     private int characters() {

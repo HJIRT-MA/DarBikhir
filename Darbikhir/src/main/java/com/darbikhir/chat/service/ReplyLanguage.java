@@ -24,10 +24,13 @@ enum ReplyLanguage {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern ENGLISH_WORDS = words(
             "the|i|i'm|im|is|are|looking|for|show|me|them|with|how|do|does|what|where|can|you|my|only|near|between"
-                    + "|cheaper|ones|want|need|please|hello|thanks|bedrooms?|apartments?|and|in|house|rent");
+                    + "|cheaper|ones|want|need|please|hello|thanks|bedrooms?|apartments?|and|in|house|rent"
+                    + "|create|make|called|community|publish|post|save|send|open|delete|join|reply|first|this|it|of|to|on");
     private static final Pattern FRENCH_WORDS = words(
             "je|j|le|la|les|un|une|des|du|de|et|est|sont|cherche|pour|avec|dans|montre|moi|sur|comment|où|quel|quelle"
-                    + "|pas|plus|moins|cher|chers|veux|voudrais|bonjour|merci|chambres?|appartements?|près|à|entre|seulement");
+                    + "|pas|plus|moins|cher|chers|veux|voudrais|bonjour|merci|chambres?|appartements?|près|à|entre|seulement"
+                    + "|crée|créer|publie|publier|enregistre|envoie|ouvre|supprime|ajoute|rejoindre|réponds|modifie|change"
+                    + "|communauté|appelée|annonces?|mes|mon|ma|ce|cette|première|premier|en|que|qui|offre|visite");
 
     private final String instruction;
     private final String misunderstood;

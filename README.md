@@ -401,8 +401,9 @@ Documents are PDF, JPEG or PNG files of 5 MB at most, stored apart from the phot
 
 | Method | Path | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/chat/messages` | `ACTIVE` user | Asks DarAI (`conversationId` or nothing for a new conversation, `text` of 500 characters, `suggested`); answers with server-sent events (`started`, `working`, `text`, `listings`, `map`, `places`, `communities`, `screen`, `suggestions`, `confirmation`, `failed`, `finished`) |
-| `POST` | `/api/v1/chat/conversations/{id}/confirmations/{confirmationId}` | Member of the conversation | Accepts or refuses a favorite or a message to an owner (`accepted`, corrected `message`); nothing is done before this call, which works once |
+| `POST` | `/api/v1/chat/messages` | `ACTIVE` user | Asks DarAI (`conversationId` or nothing for a new conversation, `text` of 500 characters, `suggested`); answers with server-sent events (`started`, `working`, `text`, `listings`, `map`, `places`, `communities`, `items`, `screen`, `suggestions`, `confirmation`, `failed`, `finished`) |
+| `POST` | `/api/v1/chat/conversations/{id}/confirmations/{confirmationId}` | Member of the conversation | Accepts or refuses a prepared action (`accepted`); runs exactly what the card showed, works once, and answers with the result, the button that opens it and the next question if there is one |
+| `PUT` | `/api/v1/chat/conversations/{id}/confirmations/{confirmationId}` | Member of the conversation | Changes the details of a prepared action (`values` by name of field); answers with a new card that replaces the old one, or with the problem of each refused value |
 | `DELETE` | `/api/v1/chat/conversations/{id}` | Member of the conversation | Forgets the conversation |
 
 The model runs on this computer with [Ollama](https://ollama.com): no key, no cost, and no message leaves the machine. Conversations stay in memory for one hour and are neither stored nor logged. Each member is limited to 40 messages per hour (`429`), when the model is off a sentence that describes a home is still searched and the rest answers `503`, and the rules are in `docs/design/chatbot.md`.

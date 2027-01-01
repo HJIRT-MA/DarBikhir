@@ -85,6 +85,10 @@ public class AppGuide {
         });
     }
 
+    boolean canOpen(String name, Authentication member) {
+        return byName(name).filter(topic -> topic.access() == null || canOpen(topic.access(), member)).isPresent();
+    }
+
     private Optional<Topic> byName(String name) {
         String wanted = name.trim().toUpperCase(Locale.ROOT);
         return topics.stream().filter(topic -> topic.topic().equals(wanted)).findFirst();

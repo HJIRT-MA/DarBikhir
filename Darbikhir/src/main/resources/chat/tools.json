@@ -1,86 +1,30 @@
 [
-  {
-    "name": "search_listings",
-    "description": "Searches the published rental listings, in or near any place, and shows them as cards. Criteria of the current search are kept unless newSearch is true, so give only what is new.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "newSearch": {"type": "boolean", "description": "true to forget the current search and start another one"},
-        "place": {"type": "string", "description": "City, district, street, school or other place, with its city if the user gave it. Only the name, for example: Hay Hassani"},
-        "radiusKm": {"type": "number", "description": "Distance around the place, only if the user gave one"},
-        "minPrice": {"type": "number", "description": "Lowest price in DH"},
-        "maxPrice": {"type": "number", "description": "Highest price in DH"},
-        "cheaper": {"type": "boolean", "description": "true when the user wants cheaper listings than those shown, without an amount"},
-        "propertyType": {"type": "string", "enum": ["APARTMENT", "HOUSE", "STUDIO", "ROOM"]},
-        "rentalType": {"type": "string", "enum": ["LONG_TERM", "SHORT_TERM", "COLOCATION"], "description": "Only if the user asks for it. COLOCATION is a flat share"},
-        "bedrooms": {"type": "integer", "description": "Number of bedrooms"},
-        "orMoreBedrooms": {"type": "boolean", "description": "true only when the user says at least, or more"},
-        "furnished": {"type": "boolean"},
-        "features": {"type": "array", "items": {"type": "string", "enum": ["WIFI", "PARKING", "ELEVATOR", "AIR_CONDITIONING", "HEATING", "BALCONY", "EQUIPPED_KITCHEN", "WASHING_MACHINE", "SECURITY", "ACCESSIBLE", "NEAR_TRANSPORT", "PETS_ALLOWED", "NON_SMOKING", "QUIET"]}},
-        "sort": {"type": "string", "enum": ["NEWEST", "PRICE_ASC", "PRICE_DESC"]},
-        "remove": {"type": "array", "description": "Criteria of the current search that the user no longer wants", "items": {"type": "string", "enum": ["PLACE", "PRICE", "TYPE", "RENTAL", "BEDROOMS", "FURNISHED", "FEATURES"]}}
-      }
-    }
-  },
-  {
-    "name": "get_listing_details",
-    "description": "Shows the equipment (wifi, parking...), area, bathrooms and availability of one listing on the screen.",
-    "parameters": {
-      "type": "object",
-      "properties": {"number": {"type": "integer", "description": "Number of the listing on the screen, from 1"}},
-      "required": ["number"]
-    }
-  },
-  {
-    "name": "show_on_map",
-    "description": "Opens the map with exactly the listings on the screen.",
-    "parameters": {"type": "object", "properties": {}}
-  },
-  {
-    "name": "find_place",
-    "description": "Shows where a place of Morocco is. Never use it when the user wants a home, a studio or an apartment: search_listings finds the place itself.",
-    "parameters": {
-      "type": "object",
-      "properties": {"name": {"type": "string"}},
-      "required": ["name"]
-    }
-  },
-  {
-    "name": "save_favorite",
-    "description": "Prepares adding a listing of the screen to the favorites. The user confirms with a button.",
-    "parameters": {
-      "type": "object",
-      "properties": {"number": {"type": "integer", "description": "Number of the listing on the screen, from 1"}},
-      "required": ["number"]
-    }
-  },
-  {
-    "name": "contact_owner",
-    "description": "Only when the user asks to contact or write to the owner. Prepares a message to the owner of a listing of the screen. The user can change it, then confirms with a button.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "number": {"type": "integer", "description": "Number of the listing on the screen, from 1"},
-        "message": {"type": "string", "description": "Polite message in the first person, without invented facts"}
-      },
-      "required": ["number", "message"]
-    }
-  },
-  {
-    "name": "search_communities",
-    "description": "Finds communities of the app by city, district or topic.",
-    "parameters": {
-      "type": "object",
-      "properties": {"text": {"type": "string", "description": "One or two words. Empty for the largest communities"}}
-    }
-  },
-  {
-    "name": "explain_app",
-    "description": "Gives the real steps of a feature of the app and shows a button to its screen. Use it for every question that starts with how or where, and to open a screen.",
-    "parameters": {
-      "type": "object",
-      "properties": {"topic": {"type": "string"}},
-      "required": ["topic"]
-    }
-  }
+  {"name": "search_listings", "description": "Searches the published rental listings, in or near any place, and shows them as cards. Criteria of the current search are kept unless newSearch is true, so give only what is new.", "parameters": {"type": "object", "properties": {"newSearch": {"type": "boolean", "description": "true to forget the current search and start another one"}, "place": {"type": "string", "description": "City, district, street, school or other place, with its city if the user gave it. Only the name, for example: Hay Hassani"}, "radiusKm": {"type": "number", "description": "Distance around the place, only if the user gave one"}, "minPrice": {"type": "number", "description": "Lowest price in DH"}, "maxPrice": {"type": "number", "description": "Highest price in DH"}, "cheaper": {"type": "boolean", "description": "true when the user wants cheaper listings than those shown, without an amount"}, "propertyType": {"type": "string", "enum": ["APARTMENT", "HOUSE", "STUDIO", "ROOM"]}, "rentalType": {"type": "string", "enum": ["LONG_TERM", "SHORT_TERM", "COLOCATION"], "description": "Only if the user asks for it. COLOCATION is a flat share"}, "bedrooms": {"type": "integer", "description": "Number of bedrooms"}, "orMoreBedrooms": {"type": "boolean", "description": "true only when the user says at least, or more"}, "furnished": {"type": "boolean"}, "features": {"type": "array", "items": {"type": "string", "enum": ["WIFI", "PARKING", "ELEVATOR", "AIR_CONDITIONING", "HEATING", "BALCONY", "EQUIPPED_KITCHEN", "WASHING_MACHINE", "SECURITY", "ACCESSIBLE", "NEAR_TRANSPORT", "PETS_ALLOWED", "NON_SMOKING", "QUIET"]}}, "sort": {"type": "string", "enum": ["NEWEST", "PRICE_ASC", "PRICE_DESC"]}, "remove": {"type": "array", "description": "Criteria of the current search that the user no longer wants", "items": {"type": "string", "enum": ["PLACE", "PRICE", "TYPE", "RENTAL", "BEDROOMS", "FURNISHED", "FEATURES"]}}}}},
+  {"name": "get_listing_details", "description": "Shows the equipment (wifi, parking...), area, bathrooms and availability of one listing on the screen.", "parameters": {"type": "object", "properties": {"number": {"type": "integer", "description": "Number of the listing on the screen, from 1"}}, "required": ["number"]}},
+  {"name": "show_on_map", "description": "Opens the map with exactly the listings on the screen.", "parameters": {"type": "object", "properties": {}}},
+  {"name": "find_place", "description": "Shows where a place of Morocco is. Never use it when the user wants a home, a studio or an apartment: search_listings finds the place itself.", "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}},
+  {"name": "save_favorite", "description": "Adds a listing of the screen to the favorites. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"number": {"type": "integer", "description": "Number of the listing on the screen, from 1"}}, "required": ["number"]}},
+  {"name": "contact_owner", "description": "Only when the user asks to contact or write to the owner. Prepares a message to the owner of a listing of the screen. The user can change it, then confirms with a button.", "parameters": {"type": "object", "properties": {"number": {"type": "integer", "description": "Number of the listing on the screen, from 1"}, "message": {"type": "string", "description": "Polite message in the first person, without invented facts"}}, "required": ["number", "message"]}},
+  {"name": "search_communities", "description": "Finds communities of the app by city, district or topic.", "parameters": {"type": "object", "properties": {"text": {"type": "string", "description": "One or two words. Empty for the largest communities"}}}},
+  {"name": "explain_app", "description": "Gives the real steps of a feature of the app and shows a button to its screen. Use it for every question that starts with how or where, and to open a screen.", "parameters": {"type": "object", "properties": {"topic": {"type": "string"}}, "required": ["topic"]}},
+  {"name": "open_screen", "description": "Opens a screen of the app when the user asks to go there or to see it.", "parameters": {"type": "object", "properties": {"topic": {"type": "string"}}, "required": ["topic"]}},
+  {"name": "create_community", "description": "Creates a community. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"name": {"type": "string", "description": "Name given by the user. Never invent it"}, "description": {"type": "string", "description": "Only if the user gave one"}, "rules": {"type": "string", "description": "Only if the user gave some"}}}},
+  {"name": "community_action", "description": "Joins, leaves or edits a community. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"action": {"type": "string", "description": "What to do", "enum": ["JOIN", "LEAVE", "EDIT"]}, "target": {"type": "string", "description": "Name of the community"}, "description": {"type": "string", "description": "New description, for EDIT"}, "rules": {"type": "string", "description": "New rules, for EDIT"}}, "required": ["action"]}},
+  {"name": "write_post", "description": "Publishes a post in a community. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"target": {"type": "string", "description": "Name of the community, if the user gave it"}, "body": {"type": "string", "description": "Text of the post, only what the user wants to say. Never invent it"}, "title": {"type": "string", "description": "Only if the user gave one"}}}},
+  {"name": "search_posts", "description": "Shows posts of the communities.", "parameters": {"type": "object", "properties": {"text": {"type": "string", "description": "Words to look for, or empty"}, "which": {"type": "string", "description": "MINE for the user's own posts, SAVED for the saved ones", "enum": ["ALL", "MINE", "SAVED"]}}}},
+  {"name": "post_action", "description": "Comments, saves, votes for, edits, deletes or reports a post. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"action": {"type": "string", "description": "What to do", "enum": ["COMMENT", "SAVE", "UNSAVE", "UPVOTE", "DOWNVOTE", "EDIT", "DELETE", "REPORT"]}, "number": {"type": "integer", "description": "Number in the last list on the screen, from 1"}, "target": {"type": "string", "description": "Title of the post, if there is no list"}, "body": {"type": "string", "description": "Text of the comment, or new text of the post"}, "title": {"type": "string", "description": "New title, for EDIT"}}, "required": ["action"]}},
+  {"name": "publish_listing", "description": "Creates and publishes a new rental listing of the user. It only prepares a card: the user confirms with a button. Give only what the user said.", "parameters": {"type": "object", "properties": {"propertyType": {"type": "string", "description": "Type", "enum": ["APARTMENT", "HOUSE", "STUDIO", "ROOM"]}, "place": {"type": "string", "description": "District and city"}, "price": {"type": "number"}, "bedrooms": {"type": "integer"}, "bathrooms": {"type": "integer"}, "area": {"type": "integer", "description": "Area in m²"}, "furnished": {"type": "boolean"}}}},
+  {"name": "my_listings", "description": "Shows the listings that the user published or drafted.", "parameters": {"type": "object", "properties": {}}},
+  {"name": "my_listing_action", "description": "Edits, publishes or archives a listing of the user. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"action": {"type": "string", "description": "What to do", "enum": ["EDIT", "PUBLISH", "ARCHIVE"]}, "number": {"type": "integer", "description": "Number in the last list on the screen, from 1"}, "target": {"type": "string", "description": "Title of the listing, if there is no list"}, "price": {"type": "number"}, "title": {"type": "string", "description": "New title"}, "description": {"type": "string", "description": "New description"}, "furnished": {"type": "boolean"}}, "required": ["action"]}},
+  {"name": "report_listing", "description": "Reports a bad listing of the search to the moderators. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"number": {"type": "integer", "description": "Number of the listing on the screen, from 1"}, "reason": {"type": "string", "description": "Reason", "enum": ["SPAM", "FRAUD", "OFFENSIVE", "MISLEADING", "OTHER"]}}, "required": ["number"]}},
+  {"name": "my_favorites", "description": "Shows the favorite listings of the user.", "parameters": {"type": "object", "properties": {}}},
+  {"name": "remove_favorite", "description": "Removes a listing from the favorites. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"number": {"type": "integer", "description": "Number in the last list on the screen, from 1"}, "target": {"type": "string", "description": "Title of the listing, if there is no list"}}}},
+  {"name": "my_conversations", "description": "Shows the conversations of the user with owners or tenants.", "parameters": {"type": "object", "properties": {"person": {"type": "string", "description": "Name of the other person, or empty"}}}},
+  {"name": "conversation_action", "description": "Acts in a conversation: reply, offers, visits, block. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"action": {"type": "string", "description": "What to do", "enum": ["REPLY", "MAKE_OFFER", "COUNTER_OFFER", "ACCEPT_OFFER", "REFUSE_OFFER", "CANCEL_OFFER", "PROPOSE_VISIT", "CONFIRM_VISIT", "CANCEL_VISIT", "BLOCK_CONTACT"]}, "number": {"type": "integer", "description": "Number in the last list on the screen, from 1"}, "target": {"type": "string", "description": "Name of the other person, or title of the listing"}, "message": {"type": "string", "description": "For REPLY: what the user wants to say. Never invent it"}, "amount": {"type": "number", "description": "For an offer, in DH"}, "scheduledAt": {"type": "string", "description": "For PROPOSE_VISIT: like 2027-01-15T15:00"}}, "required": ["action"]}},
+  {"name": "edit_profile", "description": "Changes the profile of the user. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"fullName": {"type": "string", "description": "New full name"}, "phone": {"type": "string", "description": "New phone number"}, "city": {"type": "string", "description": "New city"}}}},
+  {"name": "become_owner", "description": "Gives the user the owner role, needed to publish. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {}}},
+  {"name": "my_notifications", "description": "Shows the latest notifications of the user.", "parameters": {"type": "object", "properties": {}}},
+  {"name": "my_prospects", "description": "Shows the prospects of a semsar.", "parameters": {"type": "object", "properties": {}}},
+  {"name": "add_prospect", "description": "Adds a prospect (client) of a semsar. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"name": {"type": "string", "description": "Name"}, "phone": {"type": "string", "description": "Phone number"}, "notes": {"type": "string", "description": "Notes"}}}},
+  {"name": "prospect_action", "description": "Edits a prospect or moves it to another stage. It only prepares a card: the user confirms with a button.", "parameters": {"type": "object", "properties": {"action": {"type": "string", "description": "What to do", "enum": ["EDIT", "MOVE"]}, "number": {"type": "integer", "description": "Number in the last list on the screen, from 1"}, "target": {"type": "string", "description": "Name of the prospect"}, "stage": {"type": "string", "description": "For MOVE", "enum": ["NEW", "CONTACTED", "VISIT", "NEGOTIATION", "WON", "LOST"]}, "phone": {"type": "string", "description": "New phone number"}, "notes": {"type": "string", "description": "New notes"}}, "required": ["action"]}}
 ]

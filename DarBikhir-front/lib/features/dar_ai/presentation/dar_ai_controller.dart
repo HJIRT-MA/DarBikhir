@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../explore/models/explore.dart';
+import '../../listings/data/listing_repository.dart';
+import '../../listings/data/photo_picker.dart';
 import '../data/dar_ai_repository.dart';
 import '../models/dar_ai.dart';
 
@@ -30,7 +32,12 @@ class Exchange {
 /// Lives as long as the app: the conversation is found again after a listing or the map.
 /// Nothing is stored on the device.
 class DarAiController extends ChangeNotifier {
-  DarAiController({required this._repository, this._isSignedIn = _always});
+  DarAiController({
+    required this._repository,
+    this._listings,
+    this._isSignedIn = _always,
+    this.onActionDone,
+  });
 
   static bool _always() => true;
 
@@ -43,10 +50,21 @@ class DarAiController extends ChangeNotifier {
       'Beaucoup de personnes utilisent DarAI en ce moment. '
       'Réessayez dans une minute.';
 
+  static const _notDone = 'Cette action n’a pas pu être faite. Réessayez.';
+
   final DarAiRepository _repository;
+
+  /// Sends the photos of a new listing, which do not go through DarAI.
+  final ListingRepository? _listings;
 
   /// Every message costs a search or a contact, so DarAI only answers members.
   final bool Function() _isSignedIn;
+
+  /// Called with the name of an action that the server confirmed, so that the other screens follow.
+  final ValueChanged<String>? onActionDone;
+
+  /// Called when the member asked for a screen; only while the screen of DarAI is shown.
+  ValueChanged<String>? onScreenRequested;
 
   /// Called when DarAI opens the map; only while its screen is shown.
   ValueChanged<List<ExplorePin>>? onMapRequested;
@@ -58,6 +76,7 @@ class DarAiController extends ChangeNotifier {
   bool _isDisposed = false;
 
   List<Exchange> get exchanges => List.unmodifiable(_exchanges);
+
   /// Written by a visitor: it is asked as soon as they have signed in.
   String? get waitingQuestion => _waitingQuestion;
   bool get isAnswering => _exchanges.isNotEmpty && _exchanges.last.isWriting;
@@ -147,6 +166,9 @@ class DarAiController extends ChangeNotifier {
         exchange._tool = null;
         parts.add(part);
         if (part is MapPart) onMapRequested?.call(part.pins);
+        if (part is ScreenPart && part.opens) {
+          onScreenRequested?.call(part.route);
+        }
       case AnswerFailed(:final isBusy):
         exchange._error = isBusy ? _busy : _unavailable;
       case AnswerFinished():
@@ -155,48 +177,170 @@ class DarAiController extends ChangeNotifier {
     _notify();
   }
 
-  /// Returns null on success, or the reason of the failure.
-  Future<String?> decide(
-    ConfirmationPart confirmation, {
-    required bool isAccepted,
-    String? message,
-  }) async {
+  /// Runs what the card shows, once: a second tap while it runs changes nothing.
+  Future<void> decide(String confirmationId, {required bool isAccepted}) async {
+    final card = _confirmation(confirmationId);
     final conversationId = _conversationId;
-    if (conversationId == null) return null;
-    final sending = confirmation.withStatus(
-      ConfirmationStatus.sending,
-      message: message,
-    );
-    _replace(sending);
+    if (card == null ||
+        conversationId == null ||
+        card.status != ConfirmationStatus.waiting) {
+      return;
+    }
+    if (isAccepted && card.needsPhoto && card.photos.isEmpty) {
+      _replace(card.id, card.copyWith(error: card.label('photoNeeded')));
+      return;
+    }
+    _replace(card.id, card.copyWith(status: ConfirmationStatus.sending));
     try {
-      final dealConversationId = await _repository.decide(
+      final outcome = await _repository.decide(
         conversationId,
-        confirmation.id,
+        card.id,
         isAccepted: isAccepted,
-        message: message,
       );
-      _replace(
-        sending.withStatus(
-          isAccepted ? ConfirmationStatus.accepted : ConfirmationStatus.refused,
-          dealConversationId: dealConversationId,
-        ),
+      final isDraft = outcome.draftListingId != null;
+      final done = card.copyWith(
+        status: isDraft
+            ? ConfirmationStatus.sending
+            : isAccepted
+                ? ConfirmationStatus.accepted
+                : ConfirmationStatus.refused,
+        outcome: outcome,
+        isPublished: !isDraft,
       );
-      return null;
+      _replace(card.id, done);
+      if (isAccepted) onActionDone?.call(card.action);
+      if (_exchanges.isNotEmpty && outcome.next.isNotEmpty) {
+        final parts = _exchanges.last._parts;
+        for (final event in outcome.next) {
+          if (event case TextWritten(:final text)) parts.add(TextPart(text));
+          if (event case PartAdded(:final part)) parts.add(part);
+        }
+        _notify();
+      }
+      if (isDraft) await _publish(done);
     } on AppException catch (e) {
-      _replace(sending.withStatus(ConfirmationStatus.waiting));
-      return e.type == AppErrorType.notFound
-          ? 'Cette demande a expiré. Redemandez-la à DarAI.'
-          : e.message;
+      _fail(card, e);
     } catch (_) {
-      _replace(sending.withStatus(ConfirmationStatus.waiting));
-      return 'Cette action n’a pas pu être faite. Réessayez.';
+      _replace(card.id, card.copyWith(error: _notDone));
     }
   }
 
-  void _replace(ConfirmationPart updated) {
+  /// The photos first, because a listing without a photo cannot be online.
+  Future<void> publishAgain(String confirmationId) async {
+    final card = _confirmation(confirmationId);
+    if (card == null ||
+        card.isPublished ||
+        card.status != ConfirmationStatus.accepted) {
+      return;
+    }
+    final sending = card.copyWith(status: ConfirmationStatus.sending);
+    _replace(card.id, sending);
+    await _publish(sending);
+  }
+
+  Future<void> _publish(ConfirmationPart card) async {
+    var waiting = card.photos;
+    String? error;
+    try {
+      final listingId = card.outcome!.draftListingId!;
+      while (waiting.isNotEmpty) {
+        await _listings!.addPhoto(
+          listingId,
+          waiting.first.bytes,
+          waiting.first.name,
+        );
+        // Not sent twice when the member tries again.
+        waiting = waiting.sublist(1);
+      }
+      await _listings!.publish(listingId);
+    } on AppException catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = _notDone;
+    }
+    _replace(
+      card.id,
+      card.copyWith(
+        status: ConfirmationStatus.accepted,
+        photos: waiting,
+        isPublished: error == null,
+        error: error,
+      ),
+    );
+    if (error == null) onActionDone?.call(card.action);
+  }
+
+  void choosePhotos(String confirmationId, List<PickedPhoto> photos) {
+    final card = _confirmation(confirmationId);
+    if (card == null || photos.isEmpty) return;
+    _replace(card.id, card.copyWith(photos: photos));
+  }
+
+  /// Returns the problem of each refused value; empty once the card is changed.
+  Future<Map<String, String>> edit(
+    String confirmationId,
+    Map<String, String> values,
+  ) async {
+    final card = _confirmation(confirmationId);
+    final conversationId = _conversationId;
+    if (card == null ||
+        conversationId == null ||
+        card.status != ConfirmationStatus.waiting) {
+      return const {};
+    }
+    _replace(card.id, card.copyWith(status: ConfirmationStatus.sending));
+    try {
+      final edited =
+          await _repository.edit(conversationId, card.id, values);
+      _replace(card.id, edited.card?.copyWith(photos: card.photos) ?? card);
+      return edited.problems;
+    } on AppException catch (e) {
+      _fail(card, e);
+    } catch (_) {
+      _replace(card.id, card.copyWith(error: _notDone));
+    }
+    return const {};
+  }
+
+  void _fail(ConfirmationPart card, AppException e) {
+    // The server no longer has this card. Any other reason is about the action itself.
+    final isExpired = e.type == AppErrorType.notFound &&
+        const {'Confirmation not found', 'Conversation not found'}
+            .contains(e.serverMessage);
+    final isExplained = switch (e.type) {
+      AppErrorType.notFound ||
+      AppErrorType.conflict ||
+      AppErrorType.tooManyRequests ||
+      AppErrorType.unknown =>
+        true,
+      AppErrorType.forbidden => e.message == AppException.forbidden().message,
+      _ => false,
+    };
+    _replace(
+      card.id,
+      card.copyWith(
+        status:
+            isExpired ? ConfirmationStatus.expired : ConfirmationStatus.waiting,
+        error: isExpired
+            ? 'Cette demande n’est plus valable : elle a déjà été traitée, '
+                'ou elle date de plus d’une heure.'
+            : isExplained
+                ? e.serverMessage ?? e.message
+                : e.message,
+      ),
+    );
+  }
+
+  ConfirmationPart? _confirmation(String id) => _exchanges
+      .expand((exchange) => exchange._parts)
+      .whereType<ConfirmationPart>()
+      .where((card) => card.id == id)
+      .firstOrNull;
+
+  void _replace(String id, ConfirmationPart updated) {
     for (final exchange in _exchanges) {
       final index = exchange._parts.indexWhere(
-        (part) => part is ConfirmationPart && part.id == updated.id,
+        (part) => part is ConfirmationPart && part.id == id,
       );
       if (index != -1) exchange._parts[index] = updated;
     }
