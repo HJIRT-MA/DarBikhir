@@ -1,0 +1,2370 @@
+\documentclass[11pt,a4paper,oneside]{report}
+
+% ==============================================================================
+% 1. ENCODING, FONTS & LANGUAGE
+% ==============================================================================
+% Compile avec pdfLaTeX, XeLaTeX ou LuaLaTeX.
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[french]{babel}
+\usepackage{microtype}
+
+% ==============================================================================
+% 2. PAGE GEOMETRY & LAYOUT
+% ==============================================================================
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage[section,below]{placeins}
+\usepackage{xurl}
+\usepackage{pdflscape}
+\usepackage{afterpage}
+\usepackage{needspace}
+\usepackage{enumitem}
+
+% ==============================================================================
+% 3. TABLES & GRAPHICS
+% ==============================================================================
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usepackage{pgfgantt}
+\usetikzlibrary{positioning,calc,arrows.meta,shapes.geometric,shapes.multipart}
+\usepackage{listings}
+
+% ==============================================================================
+% 4. HYPERREF
+% ==============================================================================
+\usepackage[hidelinks]{hyperref}
+
+% ==============================================================================
+% 5. COLOR PALETTE
+% ==============================================================================
+\definecolor{DarGreen}{HTML}{16665D}
+\definecolor{DarDark}{HTML}{17343A}
+\definecolor{DarPale}{HTML}{EAF3F0}
+\definecolor{DarGold}{HTML}{B78639}
+\definecolor{DarBlue}{HTML}{406D92}
+
+% Extraits de code de l'annexe
+\renewcommand{\lstlistingname}{Extrait}
+\lstset{
+  language=Java,
+  basicstyle=\ttfamily\fontsize{8}{10.5}\selectfont,
+  keywordstyle=\color{DarGreen}\bfseries,
+  commentstyle=\color{black!55}\itshape,
+  stringstyle=\color{DarGold},
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  numbers=left,
+  numberstyle=\tiny\color{black!45},
+  numbersep=8pt,
+  frame=single,
+  rulecolor=\color{black!25},
+  backgroundcolor=\color{DarPale!45},
+  xleftmargin=18pt,
+  framexleftmargin=14pt,
+  aboveskip=8pt,
+  belowskip=8pt,
+  captionpos=b,
+  morekeywords={record,var}
+}
+
+% ==============================================================================
+% 6. HEADER & FOOTER CONFIGURATION
+% ==============================================================================
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{DarGreen}{DarBikhir}}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+
+% ==============================================================================
+% 7. SECTION & TITLE STYLING
+% ==============================================================================
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{DarDark}}
+  {\Large\color{DarGreen}\csname @chapapp\endcsname\ \thechapter}
+  {8pt}
+  {\Huge}
+
+\titleformat{\section}
+  {\Large\bfseries\color{DarGreen}}
+  {\thesection}
+  {0.6em}
+  {}
+
+\titleformat{\subsection}
+  {\large\bfseries\color{DarDark}}
+  {\thesubsection}
+  {0.6em}
+  {}
+
+\titlespacing*{\chapter}{0pt}{-15pt}{24pt}
+
+% ==============================================================================
+% 8. SPACING, LISTS & TABLE DEFAULTS
+% ==============================================================================
+% Les figures partagent la page avec le texte au lieu d'occuper une page presque vide.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+\setlength{\intextsep}{9pt plus 3pt minus 2pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+\makeatletter\setlength{\@fptop}{0pt}\makeatother
+\setlist{nosep, leftmargin=*}
+\renewcommand{\arraystretch}{1.20}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\captionsetup{font=small, labelfont=bf}
+
+% ==============================================================================
+% 9. PROJECT METADATA
+% ==============================================================================
+\newcommand{\project}{Conception d'une plateforme immobilière collaborative et intelligente}
+\newcommand{\etablissement}{École Marocaine des Sciences de l'Ingénieur (EMSI)}
+\newcommand{\annee}{2026--2027}
+\newcommand{\depot}{https://github.com/HJIRT-MA/DarBikhir}
+
+% ==============================================================================
+% 10. CAPTURES D'ÉCRAN (dossier images/)
+% ==============================================================================
+\graphicspath{{images/}}
+% \capture[largeur]{fichier} : un cadre remplace l'image si le fichier manque.
+\newcommand{\capture}[2][\linewidth]{%
+  \IfFileExists{images/#2}%
+    {{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=#1]{#2}}}}%
+    {\fbox{\parbox[c][4cm][c]{0.8\linewidth}{\centering\small Image manquante :\\\texttt{#2}}}}%
+}
+% \ecran{fichier}{légende} : trois écrans de téléphone par ligne.
+\newcommand{\ecran}[2]{%
+  \begin{minipage}[t]{0.25\linewidth}\centering
+    \capture[0.98\linewidth]{#1}\\[4pt]{\footnotesize #2}
+  \end{minipage}%
+}
+
+% ==============================================================================
+% DOCUMENT BODY
+% ==============================================================================
+\begin{document}
+
+% ------------------------------------------------------------------------------
+% PAGE DE GARDE
+% ------------------------------------------------------------------------------
+\begin{titlepage}
+  \centering
+  \includegraphics[width=8.5cm]{logo-emsi-honoris.png}\par
+  \vspace{0.6cm}
+  {\large\bfseries\etablissement\par}
+  \vspace{0.35cm}
+  {\large Développement Digital et Systèmes d'Information}
+
+  \vfill
+
+  {\large\textcolor{DarGreen}{RAPPORT DE PROJET}\par}
+  \vspace{0.55cm}
+  {\color{DarGreen}\rule{\linewidth}{1.5pt}}\par
+  \vspace{0.5cm}
+  {\fontsize{26}{34}\selectfont\bfseries\color{DarDark}\project\par}
+  \vspace{0.5cm}
+  {\color{DarGreen}\rule{\linewidth}{1.5pt}}\par
+
+  \vfill
+
+  \begin{minipage}[t]{0.48\linewidth}
+    \raggedright
+    \textbf{Réalisé par :\\ 
+        HJIRT Mohamed-Amine \\
+        BEN BOUJEMA Nabil}\\[3pt]
+    
+  \end{minipage}
+  \hfill
+  \begin{minipage}[t]{0.45\linewidth}
+    \raggedright
+    \textbf{Encadré par : \\
+        M. BOULACHHOUB Hassan}\\[3pt]
+    
+  \end{minipage}
+
+  \vfill
+
+  {Code source : \href{\depot}{\textcolor{DarGreen}{\texttt{github.com/HJIRT-MA/DarBikhir}}}\par}
+  \vspace{0.5cm}
+  {\large Année scolaire \annee\par}
+\end{titlepage}
+
+% ------------------------------------------------------------------------------
+% LIMINAIRES (PAGINATION ROMAINE)
+% ------------------------------------------------------------------------------
+\pagenumbering{roman}
+
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+DarBikhir est une plateforme immobilière collaborative destinée au marché marocain. Elle réunit la recherche de logements, une communauté d'entraide, la messagerie, la négociation et le suivi commercial des intermédiaires immobiliers (semsars). Ce rapport présente l'analyse de l'existant, la spécification des besoins, la conception et la réalisation d'un MVP académique.
+
+La solution comprend une application Flutter pour Android et le Web, un backend Spring Boot, une base PostgreSQL et le serveur d'identité Keycloak. Le prototype permet de s'inscrire et de se connecter de façon sécurisée, de publier et de rechercher des annonces, de les explorer sur une carte avec un itinéraire, de participer à des communautés modérées par leurs membres, de négocier un loyer et de fixer une visite. Un semsar peut faire vérifier ses documents et suivre ses prospects. DarAI, un assistant fondé sur un modèle de langage exécuté localement, comprend le français, l'arabe, l'anglais et la darija. Il cherche des logements et réalise des actions, comme publier une annonce ou créer une communauté, après l'accord du membre.
+
+La démarche DevSecOps repose sur une intégration continue qui exécute 543 tests du backend et 264 tests de l'application, puis recherche les secrets et les dépendances vulnérables. Le prototype fonctionne en local. Son déploiement, la mesure de ses performances sous charge et sa validation auprès d'utilisateurs restent à réaliser. La gestion locative, le passeport numérique du logement et la marketplace de services sont des perspectives.
+
+\vspace{0.5em}
+\textbf{Mots-clés :} immobilier, location, colocation, Flutter, Spring Boot, Keycloak, OpenID Connect, DevSecOps, CRM, cartographie, OpenStreetMap, intelligence artificielle, modèle de langage local, Kanban, UML.
+
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+
+% ------------------------------------------------------------------------------
+% CORPS DU TEXTE (PAGINATION ARABE)
+% ------------------------------------------------------------------------------
+\pagenumbering{arabic}
+
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+La recherche d'un logement et la gestion des échanges immobiliers peuvent mobiliser différents canaux : plateformes d'annonces, réseaux sociaux, messagerie et outils de suivi. Cette fragmentation peut rendre difficile la comparaison des offres, la vérification des interlocuteurs et la conservation d'un historique des décisions. Les intermédiaires indépendants ont également besoin d'outils adaptés à leur activité commerciale.
+
+Dans ce contexte, DarBikhir propose une approche centrée sur la confiance, la collaboration et la continuité du parcours locatif. La préparation de la Coupe du monde 2030, dont le Maroc est coorganisateur avec l'Espagne et le Portugal \cite{fifa}, constitue un contexte favorable à l'exploration de nouveaux services immobiliers et touristiques, sans garantir leur succès commercial. La solution doit aussi répondre aux besoins permanents du marché local, indépendamment de cet événement.
+
+Le premier chapitre présente le contexte et la problématique, puis l'analyse de l'existant, la valeur ajoutée, la démarche de gestion de projet et le planning. Le deuxième chapitre identifie les acteurs, formalise les besoins et présente les cas d'utilisation ainsi que les diagrammes de séquence. Le troisième chapitre approfondit la conception statique et dynamique. Le quatrième présente l'architecture, les outils et la réalisation : authentification, annonces, communauté, négociation, espace professionnel, carte et assistant DarAI, puis les tests et les limites du prototype. L'annexe \ref{annexe:routes} rassemble les routes de l'API et l'annexe \ref{annexe:code} deux extraits du code, disponible en entier sur GitHub \cite{depot}.
+
+% ==============================================================================
+% CHAPITRE 1 : CONTEXTE ET PROBLÉMATIQUE
+% ==============================================================================
+\chapter{Contexte et problématique}
+
+\section{Contexte du projet}
+Le projet vise les particuliers cherchant un logement ou une colocation, les propriétaires souhaitant publier des annonces ainsi que les semsars et agences réalisant des opérations de mise en relation. La diversité de ces intervenants explique le besoin d'une plateforme commune associant outils de recherche, échanges et suivi professionnel.
+
+\section{Problématique}
+
+Malgré la digitalisation progressive du secteur immobilier marocain,
+plusieurs difficultés peuvent subsister dans le processus de recherche,
+de négociation et de gestion locative. Les principales difficultés
+identifiées sont les suivantes :
+
+\begin{itemize}
+  \item Difficulté à trouver un logement répondant à des critères
+  précis et à comparer efficacement les annonces ;
+
+  \item Manque de centralisation des recommandations, des informations
+  et des retours d'expérience des utilisateurs ;
+
+  \item Dispersion des échanges et des négociations entre les
+  différentes parties, entraînant une traçabilité limitée ;
+
+  \item Difficulté à vérifier l'identité des interlocuteurs et à
+  identifier ou signaler les annonces suspectes ;
+
+  \item Gestion manuelle des prospects, des visites et des transactions
+  par certains professionnels de l'immobilier, notamment les semsars ;
+
+  \item Absence de continuité entre la recherche d'un logement,
+  sa location et les services liés à son entretien.
+\end{itemize}
+
+Ces difficultés constituent des hypothèses de départ. Le prototype
+réalisé permet désormais de les confronter à des utilisateurs, à travers
+des entretiens et des essais qui restent à mener.
+
+Face à ces constats, notre projet s'articule autour de la problématique
+suivante :
+
+\begin{quote}
+  \itshape
+  Comment concevoir une plateforme immobilière collaborative,
+  intelligente et sécurisée, adaptée au contexte marocain,
+  permettant de faciliter la recherche et la négociation locatives,
+  de renforcer la confiance entre les différents acteurs et de
+  digitaliser l'activité des professionnels de l'immobilier ?
+\end{quote}
+
+\section{Étude du marché}
+
+\subsection{Analyse de l'existant}
+L'étude distingue les concurrents immobiliers directs et les solutions de référence pour certaines fonctionnalités. Elle repose sur leurs pages publiques consultées le 19 novembre 2026. L'absence de documentation publique ne signifie pas l'absence d'une fonctionnalité.
+
+\subsubsection{Avito Maroc}
+Avito est généraliste : il propose des annonces et des offres professionnelles, dont des boutiques et la mise en avant d'annonces \cite{avito}. Une communauté immobilière, une négociation structurée et un CRM locatif constituent une piste de différenciation.
+
+\subsubsection{Mubawab}
+Mubawab est spécialisé dans l'immobilier et propose aux professionnels des offres et des packs de publication \cite{mubawab}. C'est un concurrent direct sur la recherche de logements. Son offre publique ne permet pas de confirmer un forum ou une négociation formalisée.
+
+\subsubsection{Rentimo}
+Rentimo cible la gestion des locations de courte durée au Maroc : réservations, nettoyage, maintenance et suivi financier, avec notamment une offre à 299 MAD par mois \cite{rentimo,rentimotarif}. Il sert de référence pour les futures extensions de gestion locative.
+
+\subsubsection{Airbnb, Reddit et HubSpot CRM}
+Airbnb sert de référence pour la messagerie entre hôtes et voyageurs et pour les frais de service \cite{airbnbmsg,airbnbfee}, Reddit pour les publications, les commentaires et les votes \cite{reddit}, et HubSpot pour les contacts, les pipelines et l'assistance IA, avec une offre gratuite \cite{hubspot}. Ces solutions ne sont pas toutes des concurrents immobiliers directs.
+
+\subsection{Benchmark comparatif}
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{2.2cm}YYYY@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Solution} & \textbf{Recherche / annonces} & \textbf{Communauté / échanges} & \textbf{CRM / IA} & \textbf{Coût public / modèle} \\
+    \midrule
+    Avito & Annonces, boutiques & Mise en relation ; forum NC & Outils pro ; IA NC & Packs et options ; prix selon offre \\
+    Mubawab & Annonces spécialisées & Forum et négociation formalisée NC & Packs pro ; IA NC & Inscription pro gratuite, packs selon offre \\
+    Rentimo & Gestion des séjours & Coordination d'équipes & Gestion opérationnelle ; IA NC & Offre à 299 MAD/mois \\
+    Airbnb & Hébergement courte durée & Messagerie & CRM de semsar NC & Frais de service selon formule \\
+    Reddit & Hors immobilier & Posts, commentaires, votes & CRM non central & Accès de base gratuit \\
+    HubSpot & Hors immobilier & Suivi des échanges clients & CRM et assistance IA & Offre gratuite, options payantes \\
+    \rowcolor{DarPale}
+    DarBikhir (MVP) & Annonces, filtres, carte et itinéraire & Communautés, messagerie et offres & Mini-CRM et assistant DarAI & Freemium ; pro dès 99 MAD/mois envisagés \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Benchmark des solutions existantes et du périmètre proposé}
+  \label{tab:benchmark}
+\end{table}
+
+\textbf{NC :} non confirmé à partir des sources consultées. Les tarifs peuvent évoluer ; ceux de DarBikhir sont des hypothèses commerciales. Les pipelines DevSecOps des concurrents ne sont pas documentés et ne sont donc pas comparés.
+
+\textbf{Essentiel :} le tableau \ref{tab:benchmark} montre des solutions spécialisées chacune dans un usage. DarBikhir en réunit plusieurs dans un même parcours locatif. L'intérêt de cette intégration reste à valider auprès des utilisateurs : une combinaison similaire peut exister, et il ne s'agit pas d'une supériorité démontrée.
+
+\section{Solution proposée et valeur ajoutée}
+DarBikhir est conçu comme un écosystème modulaire, de la recherche à la négociation, puis à la gestion et à l'entretien du logement. Les comptes et l'authentification sécurisée en sont le socle.
+
+\subsection{DarMatch : recherche et filtres avancés}
+Ce module permet de publier, de rechercher et de sauvegarder des annonces.
+
+\textbf{Dans le MVP :} publication avec photos, recherche par ville, quartier, budget, type, chambres, ameublement, disponibilité et équipements, favoris, carte interactive, recherche de lieux et itinéraire. Les préférences de cohabitation (horaires, tabagisme, bruit, animaux) et le filtre d'accessibilité ne sont pas réalisés. Les éventuelles préférences de genre seraient limitées au partage d'un espace de vie, après validation des règles applicables.
+
+\subsection{DarCommunity : espace collaboratif}
+Inspiré des forums, cet espace permet de poser des questions, de partager des recommandations, de commenter et de voter.
+
+\textbf{Dans le MVP :} les membres créent des communautés de ville, de quartier ou de thème, y publient des textes, des photos et des annonces, et les modèrent eux-mêmes. Le signalement limite les abus, les fraudes et la divulgation d'informations personnelles, et un administrateur garde le contrôle de l'ensemble.
+
+\subsection{DarDeal : messagerie et négociation}
+Dans une conversation liée à une annonce, les utilisateurs soumettent une offre, l'acceptent, la refusent ou font une contre-offre, puis organisent une visite. L'historique est conservé. Un accord numérique ne vaut pas contrat de location.
+
+\textbf{Dans le MVP :} toutes ces fonctions sont réalisées. Une offre porte sur un montant et une date d'entrée, et expire après trois jours.
+
+\subsection{DarPro : profil vérifié et Mini-CRM}
+Les semsars disposent d'un profil professionnel et d'un espace de gestion des annonces, des prospects et des visites. Les commissions et les statistiques pourront le compléter dans une version commerciale.
+
+\textbf{Dans le MVP :} vérification par un administrateur avec trois documents, qui restent privés, badge limité aux éléments vérifiés, page publique, prospects en six étapes et tableau de bord.
+
+\subsection{DarAI : assistant en langage courant}
+DarAI comprend une demande en langage courant et répond à partir des annonces de la base. Il ne certifie ni l'identité d'un membre ni la fiabilité d'une annonce. Les résumés de conversations et les suggestions de négociation constituent des évolutions.
+
+\textbf{Dans le MVP :} DarAI est le seul assistant de l'application. Il cherche des annonces et précise la demande au fil des messages, ouvre la carte et explique l'application. Il prépare aussi des actions, comme publier une annonce, créer une communauté ou envoyer une offre. Le membre les vérifie sur une carte avant de les confirmer.
+
+\subsection{Gestion locative et DarServices : perspectives}
+La gestion des contrats, des loyers et des interventions ainsi que le passeport numérique DarPassport (inventaire, inspections, historique et QR Code) sont prévus dans une version ultérieure. La marketplace DarServices mettra ensuite en relation les utilisateurs et des prestataires locaux : plomberie, nettoyage, électricité ou déménagement. Ces extensions ne font pas partie du MVP académique.
+
+\subsection{Sécurité et modèle économique}
+La démarche DevSecOps assure des contrôles automatisés, la traçabilité et la protection des informations privées. Le modèle envisagé combine un accès gratuit pour les particuliers, des annonces mises en avant et des abonnements DarPro : à titre d'hypothèse, Starter à 99 MAD/mois et Business à 249 MAD/mois. La future marketplace pourra générer des revenus de mise en relation. Ces tarifs et la disposition à payer restent à valider auprès de professionnels.
+
+\section{Choix de la méthodologie de développement}
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{2.3cm}YYY@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Critère} & \textbf{Cascade} & \textbf{Scrum} & \textbf{Kanban} \\
+    \midrule
+    Organisation & Phases séquentielles & Sprints itératifs & Flux continu \\
+    Changements & Plus coûteux en fin de cycle & Repriorisation du backlog & Ajustement continu \\
+    Livraison & Généralement en fin de phase & Incréments réguliers & Au fil des tâches \\
+    Suivi & Jalons & Objectifs, sprint review & Visualisation et limites de travail en cours \\
+    Adaptation au projet & Besoins stables & Besoins évolutifs, équipe projet & Petite équipe, flux de tâches évolutif \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Comparaison des approches de gestion de projet}
+\end{table}
+
+\subsection{Justification du choix de Kanban}
+L'équipe compte deux membres. Nous avons retenu Kanban \cite{kanban}, qui rend le travail visible, limite les tâches en cours et permet de changer les priorités sans attendre la fin d'un sprint, par exemple lorsqu'un problème technique ou de sécurité apparaît. Les responsabilités et les événements formels de Scrum ne sont pas nécessaires à cette échelle.
+
+\section{Planning prévisionnel}
+L'hypothèse de travail est de douze semaines, avec six jalons prévisionnels de deux semaines à partir du 21 décembre 2026. Le MVP couvre les annonces, les filtres, la communauté, la négociation, le Mini-CRM et un prototype de recherche IA, en plus des pratiques DevSecOps.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{1.7cm}P{2.1cm}YY@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Jalon} & \textbf{Semaines} & \textbf{Objectif} & \textbf{Incrément attendu} \\
+    \midrule
+    J1 & 1--2   & Cadrage, architecture, authentification & Backlog, maquettes, inscription/connexion et CI de base \\
+    J2 & 3--4   & Marketplace et filtres          & Annonces, recherche, favoris, comptes \\
+    J3 & 5--6   & Communauté                      & Posts, commentaires, votes, signalements \\
+    J4 & 7--8   & Messagerie et négociation       & Conversations, offres, contre-offres, visites simples \\
+    J5 & 9--10  & DarPro                          & Vérification, prospects, pipeline CRM \\
+    J6 & 11--12 & DarAI et validation             & Recherche IA en lecture seule, tests, staging, démonstration \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Planning prévisionnel des jalons}
+  \label{tab:jalons}
+\end{table}
+
+\subsection{Diagramme de Gantt prévisionnel}
+
+\begin{figure}[!htbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+    \begin{ganttchart}[
+      hgrid,
+      vgrid,
+      x unit=0.65cm,
+      y unit chart=0.52cm,
+      y unit title=0.55cm,
+      title/.append style={fill=DarPale, draw=white},
+      title label font=\small\bfseries,
+      bar label font=\small,
+      bar height=0.55,
+      bar/.append style={fill=DarGreen, draw=none},
+      milestone/.append style={fill=DarGold, draw=DarGold},
+      milestone label font=\small,
+      group label font=\small\bfseries,
+      group/.append style={fill=DarBlue, draw=none}
+    ]{1}{12}
+      \gantttitle{Semaines du projet}{12}\\
+      \gantttitlelist{1,...,12}{1}\\
+      \ganttbar{Cadrage et priorisation du backlog}{1}{2}\\
+      \ganttbar{Architecture et authentification}{1}{2}\\
+      \ganttbar{Annonces et recherche}{3}{4}\\
+      \ganttbar{Communauté et modération}{5}{6}\\
+      \ganttbar{Messagerie et négociation}{7}{8}\\
+      \ganttbar{DarPro et Mini-CRM}{9}{10}\\
+      \ganttbar{Prototype DarAI}{11}{11}\\
+      \ganttbar[bar/.append style={fill=DarBlue}]{CI/CD et contrôles de sécurité}{1}{12}\\
+      \ganttbar[bar/.append style={fill=DarBlue}]{Tests et documentation}{1}{12}\\
+      \ganttbar[bar/.append style={fill=DarGold}]{Validation et déploiement staging}{11}{12}\\
+      \ganttmilestone{Démonstration MVP}{12}
+    \end{ganttchart}
+  }
+  \caption{Diagramme de Gantt prévisionnel (12 semaines)}
+  \label{fig:gantt}
+\end{figure}
+
+\subsection{Planning réel et justification des écarts}
+Le planning réel est établi à partir de l'historique Git et du tableau de suivi. L'écart est calculé en jours ouvrés : durée réelle moins durée prévue, chaque jalon étant prévu sur dix jours ouvrés. Le 27 décembre 2026 étant un dimanche, il compte pour zéro jour ouvré.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{0.9cm}P{1.75cm}P{2.2cm}P{4.3cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Jalon} & \textbf{Prévu} & \textbf{Dates réelles} & \textbf{Écart livrable} & \textbf{Écart de durée et justification} \\
+    \midrule
+    J1 & Sem. 1--2   & 03/12/2026 -- \newline 20/12/2026 & Ajout du client Web et de l'espace visiteur & $+2$ jours (12 pour 10) : \texttt{flutter\_appauth} ne prend pas en charge le Web \\
+    J2 & Sem. 3--4   & 27/12/2026 & Périmètre respecté & $-10$ jours : démarrage anticipé, travail réalisé un dimanche \\
+    J3 & Sem. 5--6   & 27/12/2026 & Masquage automatique ajouté & $-10$ jours : même cause \\
+    J4 & Sem. 7--8   & 27/12/2026 & Périmètre respecté & $-10$ jours : même cause \\
+    J5 & Sem. 9--10  & 27/12/2026 & Développé et testé & À calculer à la clôture : validation en cours \\
+    J6 & Sem. 11--12 & 27/12/2026 -- & DarAI terminé et étendu aux actions ; staging et mesures à faire & À calculer à la clôture : jalon en cours \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Tableau de suivi réel au 1\ier{} janvier 2027}
+  \label{tab:suivi}
+\end{table}
+
+Le temps gagné sur les jalons J2 à J4 a permis d'ajouter cinq lots qui n'étaient pas prévus au départ, présentés dans le tableau \ref{tab:ajouts}.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{4.7cm}P{3.1cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Lot ajouté} & \textbf{Dates} & \textbf{Raison} \\
+    \midrule
+    Carte, lieux et itinéraires & 28 -- 29 décembre & Comparer les loyers selon le quartier et le trajet \\
+    Fiabilité de la connexion & 29 décembre & Échecs constatés pendant les essais sur téléphone \\
+    Communautés des membres & 29 décembre & Une liste fixe ne couvrait pas les quartiers \\
+    Assistant conversationnel & 29 -- 30 décembre & Guider chacun dans sa langue, dont la darija \\
+    DarAI unique, actions, navigation & 31 déc. -- 1\ier{} janvier & Deux assistants séparés prêtaient à confusion \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Lots ajoutés au périmètre initial}
+  \label{tab:ajouts}
+\end{table}
+
+\section{Conclusion}
+L'analyse met en évidence des solutions spécialisées et des possibilités d'intégration autour de la recherche, de la communauté, de la confiance et du suivi commercial. Kanban a permis de réordonner le travail et d'absorber des ajouts sans abandonner le périmètre prévu. Le MVP reste volontairement distinct des perspectives de gestion locative et de services.
+
+% ==============================================================================
+% CHAPITRE 2 : ANALYSE ET SPÉCIFICATION DES BESOINS
+% ==============================================================================
+\chapter{Analyse et spécification des besoins}
+
+\section{Identification des acteurs}
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3.5cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Acteur} & \textbf{Responsabilités} \\
+    \midrule
+    Visiteur                    & Consulter les annonces, la carte et les discussions publiques, appliquer des filtres, s’inscrire et accéder à la connexion. \\
+    Membre / chercheur          & S’authentifier, gérer son profil, rechercher, sauvegarder, participer aux communautés, en créer, communiquer, négocier, dialoguer avec DarAI. \\
+    Propriétaire                & S’authentifier, publier ses annonces, gérer les demandes, négocier et organiser les visites. \\
+    Semsar / professionnel      & S’authentifier, administrer ses annonces, demander une vérification, gérer prospects, visites et pipeline. \\
+    Modérateur d'une communauté & Retirer et rétablir des contenus, épingler, fermer les commentaires, exclure un membre et traiter les signalements, dans sa communauté uniquement. \\
+    Administrateur              & S’authentifier avec les droits requis, vérifier les justificatifs, traiter les signalements et administrer les comptes. \\
+    Fournisseur d’identité (OIDC) & Authentifier les comptes et fournir des jetons d’accès signés : Keycloak. \\
+    Modèle de langage           & Comprendre les demandes et choisir un outil sous contrôle du backend. Il s'exécute localement avec Ollama. \\
+    Services cartographiques    & Fournir le fond de carte, la recherche de lieux et les itinéraires à partir des données OpenStreetMap. \\
+    Prestataire local (futur)   & Proposer des services, répondre aux devis et suivre les interventions. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Acteurs et responsabilités}
+  \label{tab:acteurs}
+\end{table}
+
+Un membre peut cumuler plusieurs rôles selon les permissions accordées.
+
+\section{Besoins fonctionnels}
+
+\subsection{Authentification et gestion des comptes}
+L'authentification est la première fonctionnalité du MVP. Un visiteur consulte les annonces publiques sans compte, mais doit se connecter pour accéder à ses favoris, publier, communiquer, négocier ou utiliser les outils professionnels. Keycloak gère la connexion, la déconnexion et la récupération du compte ; l'API valide les jetons et les autorisations pour chaque opération protégée, sans se fier à l'interface.
+
+\needspace{4cm}
+\subsection{Liste des besoins fonctionnels}
+
+\small
+\begin{longtable*}{@{}P{1.2cm}>{\raggedright\arraybackslash}p{8.9cm}P{2.4cm}P{1.7cm}@{}}
+  \toprule
+  \rowcolor{DarPale}
+  \textbf{ID} & \textbf{Exigence fonctionnelle} & \textbf{Périmètre}& \textbf{État} \\
+  \midrule
+  \endfirsthead
+
+  \toprule
+  \rowcolor{DarPale}
+  \textbf{ID} & \textbf{Exigence fonctionnelle} & \textbf{Périmètre}& \textbf{État} \\
+  \midrule
+  \endhead
+
+  \bottomrule
+  \endfoot
+
+  BF01 & S’inscrire, se connecter, se déconnecter, récupérer son compte et gérer son profil et les rôles autorisés. & MVP prioritaire & Réalisé \\
+  BF02 & Publier, modifier, archiver et consulter des annonces avec photos. & MVP & Réalisé \\
+  BF03 & Filtrer les annonces par localisation, budget, type, disponibilité et équipements. & MVP & Réalisé \\
+  BF04 & Enregistrer des annonces favorites. & MVP & Réalisé \\
+  BF05 & Participer à des communautés, publier, commenter et voter. & MVP & Réalisé \\
+  BF06 & Signaler un contenu ou une annonce ; traiter les signalements. & MVP & Réalisé \\
+  BF07 & Échanger des messages dans une conversation liée à une annonce et bloquer un contact. & MVP & Réalisé \\
+  BF08 & Créer une offre, accepter, refuser ou soumettre une contre-offre et consulter son historique. & MVP & Réalisé \\
+  BF09 & Proposer, confirmer ou annuler une visite. & MVP & Réalisé \\
+  BF10 & Soumettre des justificatifs et suivre le statut de vérification du profil professionnel. & MVP & Réalisé \\
+  BF11 & Examiner les justificatifs et approuver ou refuser une vérification. & MVP & Réalisé \\
+  BF12 & Gérer les prospects et leur progression dans le pipeline commercial. & MVP & Réalisé \\
+  BF13 & Rechercher en langage naturel via DarAI, avec résultats issus de la base. & MVP (prototype) & Réalisé \\
+  BF14 & Recevoir des notifications d'événements importants. & MVP & Réalisé \\
+  BF15 & Gérer les abonnements, commissions et statistiques avancées. & V2 & Prévu \\
+  BF16 & Gérer les contrats, loyers, biens et interventions de maintenance. & V2 & Prévu \\
+  BF17 & Consulter DarPassport et les historiques d'inspection autorisés. & V2 & Prévu \\
+  BF18 & Comparer les annonces et utiliser les fonctions IA avancées avec confirmation des actions. & V2 & Partiel \\
+  BF19 & Publier des demandes de services, recevoir des devis et évaluer une prestation. & V3 & Prévu \\
+  BF20 & Explorer les annonces sur une carte, chercher un lieu et tracer un itinéraire. & Ajout au MVP & Réalisé \\
+  BF21 & Créer une communauté, la rejoindre et la modérer ; enregistrer des publications et bloquer un membre. & Ajout au MVP & Réalisé \\
+  BF22 & Dialoguer avec DarAI, qui précise une recherche, explique l'application et réalise des actions après l'accord du membre. & Ajout au MVP & Réalisé \\
+\end{longtable*}
+\normalsize
+
+BF01 est prioritaire, car elle conditionne toutes les fonctions réservées aux comptes. BF02 à BF14 couvrent les autres modules du MVP, BF15 à BF19 sont des évolutions prévues, et BF20 à BF22 ont été ajoutés pendant le développement. Au 1\ier{} janvier 2027, « Réalisé » signifie développé et couvert par des tests automatisés. BF18 est partiel : DarAI fait confirmer ses actions, mais il n'existe pas d'écran de comparaison.
+
+\section{Besoins non fonctionnels}
+
+\begin{longtable*}{@{}P{1.55cm}P{3cm}P{9.65cm}@{}}
+  \toprule
+  \rowcolor{DarPale}
+  \textbf{ID} & \textbf{Critère} & \textbf{Exigence / vérification cible} \\
+  \midrule
+  \endfirsthead
+
+  \toprule
+  \rowcolor{DarPale}
+  \textbf{ID} & \textbf{Critère} & \textbf{Exigence / vérification cible} \\
+  \midrule
+  \endhead
+
+  \bottomrule
+  \endfoot
+
+  BNF01 & Sécurité                 & HTTPS, connexion OpenID Connect/OAuth2 avec PKCE pour Flutter ; contrôle des signatures et droits côté API ; tests d’accès non autorisés. \\
+  BNF02 & Confidentialité          & Isolation des espaces professionnels, accès aux messages limité aux participants, stockage privé des justificatifs, aucune conservation de mots de passe en clair et politique de conservation. \\
+  BNF03 & Performance              & Objectif p95 inférieur à 2 s pour les recherches classiques sur une charge de test à définir ; IA mesurée séparément. \\
+  BNF04 & Disponibilité            & Objectif commercial de 99,5\,\% à terme ; mesurer avant de promettre un SLA. \\
+  BNF05 & Maintenabilité          & Architecture modulaire, documentation API, revues de code et tests. \\
+  BNF06 & Ergonomie                & Interface Flutter claire et adaptée aux écrans ; recherche utilisable avec des critères simples. \\
+  BNF07 & Internationa\-lisation    & Interface en français ; DarAI en français, arabe, anglais et darija. Traduction de l'interface en arabe ultérieurement. \\
+  BNF08 & DevSecOps               & CI à chaque modification, tests et scans ; blocage des échecs critiques selon la politique de sécurité. \\
+  BNF09 & Traçabilité              & Journalisation des connexions, refus d’accès, vérifications, modération et changements d’offres sans enregistrer mots de passe ni jetons. \\
+  BNF10 & Résilience               & Sauvegardes régulières et test de restauration ; objectifs RPO/RTO à confirmer. \\
+  BNF11 & IA responsable           & Validation des critères, résultats ancrés dans les annonces, aucun accès direct du modèle aux données privées, confirmation des actions engageantes. \\
+  BNF12 & Confiance et modération & Signalement, blocage, traitement des abus, protection des utilisateurs et limitation des données sensibles publiées. \\
+  BNF13 & Gestion des sessions & Jetons à durée limitée, stockage sécurisé sur mobile, déconnexion, récupération de compte et autorisations selon les rôles (RBAC) vérifiées côté serveur. \\
+\end{longtable*}
+
+Les objectifs chiffrés constituent des critères de validation et non des mesures déjà réalisées. Le tableau \ref{tab:bilan-bnf} du chapitre 4 indique le niveau atteint pour chaque critère.
+
+\section{Modélisation UML}
+Les diagrammes suivants décrivent le MVP. Les extensions V2 et V3 seront modélisées ultérieurement.
+
+\subsection{Acteurs intervenant dans les diagrammes}
+Les diagrammes reprennent les acteurs du tableau \ref{tab:acteurs}. Keycloak y représente le fournisseur d'identité. Le modèle de langage comprend les demandes adressées à DarAI et choisit un outil, sous contrôle de l'API. Le prestataire local, réservé à la future version DarServices, n'y figure pas.
+
+\subsection{Diagramme de cas d'utilisation global}
+La figure \ref{fig:usecase} représente les interactions entre les acteurs et la plateforme, regroupées par fonctionnalité. Tous les cas d'utilisation privés incluent le cas « Authentification ». Par souci de lisibilité, la relation \texttt{<<include>>} n'est tracée que depuis « Gérer compte / favoris ».
+
+\begin{figure}[!htbp]
+  \centering
+  \resizebox{0.86\linewidth}{!}{%
+    \begin{tikzpicture}[
+      uc/.style={ellipse, draw=DarGreen, fill=DarPale, minimum width=4.9cm, minimum height=0.8cm, inner sep=1pt, font=\footnotesize},
+      lien/.style={draw=black!45, line width=0.45pt},
+      inclut/.style={-{Straight Barb[length=2mm]}, dashed, draw=DarDark, line width=0.6pt},
+      herite/.style={-{Triangle[open, length=3mm, width=3mm]}, draw=DarDark},
+      acteur/.pic={
+        \draw[DarDark, thick] (0,0.55) circle (0.17);
+        \draw[DarDark, thick] (0,0.38) -- (0,-0.1) (-0.27,0.2) -- (0.27,0.2) (0,-0.1) -- (-0.22,-0.45) (0,-0.1) -- (0.22,-0.45);
+        \node[font=\footnotesize] at (0,-0.7) {#1};
+      }]
+      % Cadre du système
+      \draw[DarGreen, rounded corners=3pt] (1.5,1.6) rectangle (15.1,-14.6);
+      \node[anchor=north west, font=\bfseries\small] at (1.65,1.5) {DarBikhir -- MVP};
+
+      % Acteurs
+      \pic at (0,-0.6) {acteur=Visiteur};
+      \pic at (0,-6.3) {acteur=Membre};
+      \pic at (0,-11.1) {acteur=Propriétaire};
+      \pic at (0,-13.5) {acteur=Semsar};
+      \pic at (16.8,-5.3) {acteur=Administrateur};
+      \pic at (16.8,-2.3) {acteur=Keycloak (OIDC)};
+      \pic at (16.8,-9.6) {acteur=Modèle de langage};
+
+      % Cas du visiteur
+      \node[uc] (rech)  at (5.3,0.5)   {Rechercher / filtrer les annonces};
+      \node[uc] (carte) at (5.3,-0.6)  {Explorer la carte / itinéraire};
+      \node[uc] (auth)  at (5.3,-1.7)  {S'inscrire};
+      \node[uc] (authn) at (12.2,-3.2)  {\textbf{Authentification}};
+      % Cas du membre
+      \node[uc] (fav)   at (5.3,-3.2)  {Gérer compte / favoris};
+      \node[uc] (publ)  at (5.3,-4.2)  {Publier / commenter / voter};
+      \node[uc] (com)   at (5.3,-5.2)  {Créer / modérer une communauté};
+      \node[uc] (sign)  at (5.3,-6.2)  {Signaler un contenu};
+      \node[uc] (nego)  at (5.3,-7.2)  {Messagerie / négociation};
+      \node[uc] (vis)   at (5.3,-8.2)  {Organiser une visite};
+      \node[uc] (ia)    at (5.3,-9.2)  {Rechercher avec DarAI};
+      \node[uc] (ass)   at (5.3,-10.2) {Confirmer une action de DarAI};
+      % Cas du propriétaire et du semsar
+      \node[uc] (ann)   at (5.3,-11.5) {Gérer les annonces};
+      \node[uc] (verif) at (5.3,-12.6) {Demander une vérification};
+      \node[uc] (crm)   at (5.3,-13.7) {Gérer prospects / CRM};
+      % Cas de l'administrateur
+      \node[uc] (trait) at (12,-4.2)  {Traiter les signalements};
+      \node[uc] (adm)   at (12,-5.2)  {Administrer les comptes};
+      \node[uc] (exam)  at (12,-6.2)  {Examiner les justificatifs};
+
+      % Associations
+      \foreach \c in {rech,carte,auth} \draw[lien] (0.4,-0.5) -- (\c.west);
+      \foreach \c in {fav,publ,com,sign,nego,vis,ia,ass} \draw[lien] (0.4,-6.2) -- (\c.west);
+      \draw[lien] (0.4,-11) -- (ann.west);
+      \foreach \c in {ann,verif,crm} \draw[lien] (0.4,-13.4) -- (\c.west);
+      \foreach \c in {trait,adm,exam} \draw[lien] (16.4,-5.2) -- (\c.east);
+      \draw[lien] (16.4,-2.2) -- (auth.east);
+      \draw[lien] (16.4,-2.2) -- (authn.east);
+      % Un seul include est tracé ; tous les cas privés incluent l'authentification
+      \draw[inclut] (fav.east) -- node[font=\scriptsize, fill=white, inner sep=1pt, midway, above=2pt] {<<include>>} (authn.west);
+      \draw[lien] (16.4,-9.5) -- (ia.east);
+
+      % Héritage entre acteurs
+      \draw[herite] (0,-5.5) -- (0,-1.6);
+      \draw[herite] (0,-10.3) -- (0,-7.3);
+      \draw[herite] (-0.4,-13.3) -- (-1.6,-13.3) -- (-1.6,-6.2) -- (-0.4,-6.2);
+    \end{tikzpicture}%
+  }
+  \caption{Diagramme de cas d'utilisation global du MVP DarBikhir}
+  \label{fig:usecase}
+\end{figure}
+
+Un membre hérite des possibilités du visiteur ; le propriétaire et le semsar héritent de celles du membre. Un membre qui n'est pas encore vérifié demande lui-même sa vérification pour devenir semsar.
+
+\subsection{Description textuelle de cas d'utilisation}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Élément} & \textbf{UC00 : S'inscrire et s'authentifier (BF01)} \\
+    \midrule
+    Acteurs          & Visiteur, membre, propriétaire, semsar et administrateur. \\
+    Préconditions    & Compte existant pour la connexion ; visiteur sans compte pour l'inscription. \\
+    Scénario nominal & L'utilisateur ouvre la connexion, s'authentifie via le fournisseur d'identité ; un jeton est délivré et l'API vérifie son authenticité ainsi que les autorisations. \\
+    Exceptions       & Identifiants invalides, compte suspendu, jeton expiré ou refus d'accès à une ressource. \\
+    Postcondition    & Session ouverte pour les accès autorisés ; déconnexion ou expiration bloque les actions privées. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Description du cas d'utilisation UC00 : authentification}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Élément} & \textbf{UC01 : Négocier une offre (BF07--BF09)} \\
+    \midrule
+    Acteurs          & Membre et annonceur (propriétaire ou semsar). \\
+    Préconditions    & Comptes authentifiés, annonce active, accès autorisé à la conversation. \\
+    Scénario nominal & Le membre soumet une offre ; le serveur valide et enregistre ; l'annonceur reçoit une notification et accepte ou propose une contre-offre ; l'historique est mis à jour. \\
+    Exceptions       & Offre expirée, annonce inactive, montant invalide, accès refusé ou conflit de mise à jour. \\
+    Postcondition    & Offre historisée avec un statut cohérent ; aucune signature automatique de bail. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Description du cas d'utilisation UC01}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Élément} & \textbf{UC02 : Vérifier un professionnel (BF10--BF11)} \\
+    \midrule
+    Acteurs          & Semsar et administrateur. \\
+    Préconditions    & Compte professionnel authentifié, demande de vérification autorisée. \\
+    Scénario nominal & Le semsar dépose ses justificatifs ; le serveur les stocke en privé ; l'administrateur examine la demande et rend une décision motivée. \\
+    Exceptions       & Dossier incomplet, justificatifs non valides, accès non autorisé. \\
+    Postcondition    & Statut mis à jour et décision auditée ; badge affiché uniquement si approuvé. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Description du cas d'utilisation UC02}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Élément} & \textbf{UC03 : Explorer les annonces sur la carte (BF03, BF20)} \\
+    \midrule
+    Acteurs          & Visiteur et membre. \\
+    Préconditions    & Aucune pour voir les annonces ; compte actif pour chercher un lieu précis (école, rue, commerce). \\
+    Scénario nominal & L'utilisateur tape un lieu, choisit une suggestion ; la carte se centre et affiche les prix dans le rayon ; il ouvre une offre et trace l'itinéraire depuis sa position. \\
+    Exceptions       & Position refusée, lieu introuvable, service de lieux ou d'itinéraires indisponible, aucune annonce dans la zone. \\
+    Postcondition    & Aucune donnée enregistrée ; la position de l'utilisateur n'est ni conservée ni journalisée. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Description du cas d'utilisation UC03}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Élément} & \textbf{UC04 : Dialoguer avec DarAI (BF13, BF22)} \\
+    \midrule
+    Acteurs          & Membre et modèle de langage. \\
+    Préconditions    & Compte actif. \\
+    Scénario nominal & Le membre décrit son besoin dans sa langue ; le modèle choisit un outil ; le serveur vérifie les critères, cherche les annonces et affiche des fiches ; le membre précise sa demande, ouvre la carte ou demande une action, puis la confirme sur une carte. \\
+    Exceptions       & Modèle indisponible (une phrase simple est analysée par des règles), limite horaire atteinte, aucun résultat (d'autres critères sont proposés), confirmation refusée. \\
+    Postcondition    & Aucune action sans confirmation ; conversation effacée après une heure au plus. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Description du cas d'utilisation UC04}
+\end{table}
+
+\subsection{Diagrammes de séquence}
+
+\subsubsection{Authentification d'un utilisateur (BF01, BNF01, BNF13)}
+Le parcours Authorization Code avec PKCE permet à Flutter d'obtenir un jeton sans transmettre le mot de passe à l'API métier. L'inscription, la récupération du compte et la déconnexion passent aussi par Keycloak.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{1.00\linewidth}{!}{%
+    \begin{tikzpicture}[
+      font=\scriptsize,
+      head/.style={
+        draw=DarGreen,
+        fill=DarPale,
+        rounded corners=2pt,
+        minimum width=2.35cm,
+        minimum height=0.65cm,
+        align=center
+      },
+      msg/.style={-{Stealth[length=2mm]}, draw=DarDark, line width=0.55pt},
+      lab/.style={midway, above=1.5pt, fill=white, inner sep=0.6pt, text height=1.5ex, text depth=0.35ex}
+    ]
+      \node[head] at (0.0, 0) {Utilisateur}; \draw[dashed, gray] (0.0, -0.35) -- (0.0, -8.81);
+      \node[head] at (4.2, 0) {Flutter}; \draw[dashed, gray] (4.2, -0.35) -- (4.2, -8.81);
+      \node[head] at (8.4, 0) {Keycloak}; \draw[dashed, gray] (8.4, -0.35) -- (8.4, -8.81);
+      \node[head] at (12.6, 0) {API Spring Boot}; \draw[dashed, gray] (12.6, -0.35) -- (12.6, -8.81);
+      \node[head] at (16.8, 0) {PostgreSQL}; \draw[dashed, gray] (16.8, -0.35) -- (16.8, -8.81);
+
+      \draw[msg] (0.0, -0.95) -- (4.2, -0.95) node[lab] {Demander la connexion};
+      \draw[msg] (4.2, -1.53) -- (8.4, -1.53) node[lab] {Demander un code (PKCE)};
+      \draw[msg, dashed] (8.4, -2.11) -- (0.0, -2.11) node[lab] {Afficher la page de connexion};
+      \draw[msg] (0.0, -2.69) -- (8.4, -2.69) node[lab] {Envoyer les identifiants};
+      \draw[msg, dashed] (8.4, -3.27) -- (4.2, -3.27) node[lab] {Envoyer le code d'autorisation};
+      \draw[msg] (4.2, -3.85) -- (8.4, -3.85) node[lab] {Échanger le code (PKCE)};
+      \draw[msg, dashed] (8.4, -4.43) -- (4.2, -4.43) node[lab] {Retourner les jetons};
+      \draw[msg] (4.2, -5.01) -- (12.6, -5.01) node[lab] {Demander le profil du membre (jeton d'accès)};
+      \draw[msg] (12.6, -5.39) -- ++(0.45, 0) -- ++(0, -0.27) -- (12.6, -5.66);
+      \node[anchor=west, fill=white, inner sep=1pt] at (13.10, -5.53) {Vérifier la validité du jeton};
+      \draw[msg] (12.6, -6.17) -- (16.8, -6.17) node[lab] {Rechercher le compte};
+      \draw[msg, dashed] (16.8, -6.75) -- (12.6, -6.75) node[lab] {Retourner compte et statut};
+      \draw[msg] (12.6, -7.13) -- ++(0.45, 0) -- ++(0, -0.27) -- (12.6, -7.40);
+      \node[anchor=west, fill=white, inner sep=1pt] at (13.10, -7.27) {Vérifier que le compte est actif};
+      \draw[msg, dashed] (12.6, -7.91) -- (4.2, -7.91) node[lab] {Retourner le profil ou un refus (401, 403)};
+      \draw[msg, dashed] (4.2, -8.49) -- (0.0, -8.49) node[lab] {Afficher l'espace ou l'erreur};
+    \end{tikzpicture}
+  }
+  \caption{Diagramme de séquence : authentification sécurisée (OIDC/PKCE)}
+  \label{fig:auth}
+\end{figure}
+
+\paragraph{Explication du diagramme de séquence.}
+Keycloak vérifie les informations de connexion et retourne un code d'autorisation. Flutter échange ce code avec une preuve PKCE contre ses jetons, puis joint le jeton d'accès à chaque requête protégée. L'API vérifie la signature, l'émetteur, l'audience, la validité et les droits du jeton, puis contrôle en base que le compte est actif ; sinon, l'accès est refusé. La déconnexion met fin à la session de Keycloak et efface les jetons de l'appareil.
+
+\subsubsection{Recherche en langage naturel (BF03, BF13)}
+Ce scénario est le chemin de secours de DarAI, suivi quand le modèle de langage est arrêté ou trop lent. Un analyseur, formé de règles exécutées dans le backend, transforme la phrase en critères. Le backend les valide et interroge les annonces publiées. L'analyseur n'invente pas de biens et ne reçoit pas de documents privés. La figure \ref{fig:seq-assistant} décrit le chemin habituel, avec le modèle.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{1.00\linewidth}{!}{%
+    \begin{tikzpicture}[
+      font=\scriptsize,
+      head/.style={
+        draw=DarGreen,
+        fill=DarPale,
+        rounded corners=2pt,
+        minimum width=2.35cm,
+        minimum height=0.65cm,
+        align=center
+      },
+      msg/.style={-{Stealth[length=2mm]}, draw=DarDark, line width=0.55pt},
+      lab/.style={midway, above=1.5pt, fill=white, inner sep=0.6pt, text height=1.5ex, text depth=0.35ex}
+    ]
+      \node[head] at (0.0, 0) {Membre}; \draw[dashed, gray] (0.0, -0.35) -- (0.0, -6.49);
+      \node[head] at (4.2, 0) {Flutter}; \draw[dashed, gray] (4.2, -0.35) -- (4.2, -6.49);
+      \node[head] at (8.4, 0) {API Spring Boot}; \draw[dashed, gray] (8.4, -0.35) -- (8.4, -6.49);
+      \node[head] at (12.6, 0) {Analyseur (règles)}; \draw[dashed, gray] (12.6, -0.35) -- (12.6, -6.49);
+      \node[head] at (16.8, 0) {PostgreSQL}; \draw[dashed, gray] (16.8, -0.35) -- (16.8, -6.49);
+
+      \draw[msg] (0.0, -0.95) -- (4.2, -0.95) node[lab] {Saisir la demande de logement};
+      \draw[msg] (4.2, -1.53) -- (8.4, -1.53) node[lab] {Envoyer la phrase (jeton)};
+      \draw[msg] (8.4, -1.91) -- ++(0.45, 0) -- ++(0, -0.27) -- (8.4, -2.18);
+      \node[anchor=west, fill=white, inner sep=1pt] at (8.90, -2.05) {Vérifier le jeton et le quota};
+      \draw[msg] (8.4, -2.69) -- (12.6, -2.69) node[lab] {Analyser la phrase};
+      \draw[msg, dashed] (12.6, -3.27) -- (8.4, -3.27) node[lab] {Retourner les critères trouvés};
+      \draw[msg] (8.4, -3.65) -- ++(0.45, 0) -- ++(0, -0.27) -- (8.4, -3.92);
+      \node[anchor=west, fill=white, inner sep=1pt] at (8.90, -3.79) {Vérifier les critères};
+      \draw[msg] (8.4, -4.43) -- (16.8, -4.43) node[lab] {Rechercher les annonces publiées};
+      \draw[msg, dashed] (16.8, -5.01) -- (8.4, -5.01) node[lab] {Retourner les annonces trouvées};
+      \draw[msg, dashed] (8.4, -5.59) -- (4.2, -5.59) node[lab] {Retourner critères et annonces};
+      \draw[msg, dashed] (4.2, -6.17) -- (0.0, -6.17) node[lab] {Afficher les annonces};
+      \node[font=\tiny, anchor=west, text=DarDark] at (0, -6.71) {En cas de refus ou d'erreur, aucune modification n'est enregistrée.};
+    \end{tikzpicture}
+  }
+  \caption{Diagramme de séquence : recherche avec DarAI sans le modèle de langage}
+  \label{fig:ai}
+\end{figure}
+
+\subsubsection{Recherche sur la carte (BF20)}
+L'utilisateur choisit un lieu, puis la carte affiche les annonces situées dans le rayon demandé. Le backend interroge lui-même le service de lieux : ce service ne reçoit ni l'adresse IP ni le compte du membre.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{1.00\linewidth}{!}{%
+    \begin{tikzpicture}[
+      font=\scriptsize,
+      head/.style={
+        draw=DarGreen,
+        fill=DarPale,
+        rounded corners=2pt,
+        minimum width=2.35cm,
+        minimum height=0.65cm,
+        align=center
+      },
+      msg/.style={-{Stealth[length=2mm]}, draw=DarDark, line width=0.55pt},
+      lab/.style={midway, above=1.5pt, fill=white, inner sep=0.6pt, text height=1.5ex, text depth=0.35ex}
+    ]
+      \node[head] at (0.0, 0) {Utilisateur}; \draw[dashed, gray] (0.0, -0.35) -- (0.0, -7.65);
+      \node[head] at (4.2, 0) {Flutter}; \draw[dashed, gray] (4.2, -0.35) -- (4.2, -7.65);
+      \node[head] at (8.4, 0) {API Spring Boot}; \draw[dashed, gray] (8.4, -0.35) -- (8.4, -7.65);
+      \node[head] at (12.6, 0) {Photon (OSM)}; \draw[dashed, gray] (12.6, -0.35) -- (12.6, -7.65);
+      \node[head] at (16.8, 0) {PostgreSQL}; \draw[dashed, gray] (16.8, -0.35) -- (16.8, -7.65);
+
+      \draw[msg] (0.0, -0.95) -- (4.2, -0.95) node[lab] {Saisir le nom d'un lieu};
+      \draw[msg] (4.2, -1.53) -- (8.4, -1.53) node[lab] {Envoyer le texte et la position};
+      \draw[msg] (8.4, -2.11) -- (12.6, -2.11) node[lab] {Rechercher le lieu au Maroc};
+      \draw[msg, dashed] (12.6, -2.69) -- (8.4, -2.69) node[lab] {Retourner lieux et coordonnées};
+      \draw[msg, dashed] (8.4, -3.27) -- (4.2, -3.27) node[lab] {Retourner les suggestions triées};
+      \draw[msg, dashed] (4.2, -3.85) -- (0.0, -3.85) node[lab] {Afficher les suggestions};
+      \draw[msg] (0.0, -4.43) -- (4.2, -4.43) node[lab] {Choisir un lieu};
+      \draw[msg] (4.2, -5.01) -- (8.4, -5.01) node[lab] {Demander les annonces (zone)};
+      \draw[msg] (8.4, -5.59) -- (16.8, -5.59) node[lab] {Rechercher les annonces publiées dans le rayon choisi};
+      \draw[msg, dashed] (16.8, -6.17) -- (8.4, -6.17) node[lab] {Retourner les annonces et leurs distances};
+      \draw[msg, dashed] (8.4, -6.75) -- (4.2, -6.75) node[lab] {Retourner les annonces proches};
+      \draw[msg, dashed] (4.2, -7.33) -- (0.0, -7.33) node[lab] {Afficher les prix sur la carte};
+      \node[font=\tiny, anchor=west, text=DarDark] at (0, -7.87) {Si le service de lieux ne répond pas, les villes et quartiers connus restent proposés.};
+    \end{tikzpicture}
+  }
+  \caption{Diagramme de séquence : recherche d'un lieu et des annonces proches}
+  \label{fig:seq-carte}
+\end{figure}
+
+\subsubsection{Dialogue avec DarAI (BF13, BF22)}
+Le modèle de langage ne lit pas la base de données. Il propose l'appel d'un outil ; le serveur vérifie les arguments, puis appelle les services habituels avec les droits du membre.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{1.00\linewidth}{!}{%
+    \begin{tikzpicture}[
+      font=\scriptsize,
+      head/.style={
+        draw=DarGreen,
+        fill=DarPale,
+        rounded corners=2pt,
+        minimum width=2.35cm,
+        minimum height=0.65cm,
+        align=center
+      },
+      msg/.style={-{Stealth[length=2mm]}, draw=DarDark, line width=0.55pt},
+      lab/.style={midway, above=1.5pt, fill=white, inner sep=0.6pt, text height=1.5ex, text depth=0.35ex}
+    ]
+      \node[head] at (0.0, 0) {Membre}; \draw[dashed, gray] (0.0, -0.35) -- (0.0, -9.97);
+      \node[head] at (4.2, 0) {Flutter}; \draw[dashed, gray] (4.2, -0.35) -- (4.2, -9.97);
+      \node[head] at (8.4, 0) {API (DarAI)}; \draw[dashed, gray] (8.4, -0.35) -- (8.4, -9.97);
+      \node[head] at (12.6, 0) {Modèle local}; \draw[dashed, gray] (12.6, -0.35) -- (12.6, -9.97);
+      \node[head] at (16.8, 0) {Services métier}; \draw[dashed, gray] (16.8, -0.35) -- (16.8, -9.97);
+
+      \draw[msg] (0.0, -0.95) -- (4.2, -0.95) node[lab] {Écrire une question};
+      \draw[msg] (4.2, -1.53) -- (8.4, -1.53) node[lab] {Envoyer la question (jeton)};
+      \draw[msg] (8.4, -1.91) -- ++(0.45, 0) -- ++(0, -0.27) -- (8.4, -2.18);
+      \node[anchor=west, fill=white, inner sep=1pt] at (8.90, -2.05) {Vérifier le jeton et le quota};
+      \draw[msg] (8.4, -2.69) -- (12.6, -2.69) node[lab] {Transmettre messages et outils};
+      \draw[msg, dashed] (12.6, -3.27) -- (8.4, -3.27) node[lab] {Proposer un outil à appeler};
+      \draw[msg] (8.4, -3.65) -- ++(0.45, 0) -- ++(0, -0.27) -- (8.4, -3.92);
+      \node[anchor=west, fill=white, inner sep=1pt] at (8.90, -3.79) {Vérifier les arguments};
+      \draw[msg] (8.4, -4.43) -- (16.8, -4.43) node[lab] {Appeler le service avec les droits du membre};
+      \draw[msg, dashed] (16.8, -5.01) -- (8.4, -5.01) node[lab] {Retourner les résultats autorisés};
+      \draw[msg, dashed] (8.4, -5.59) -- (4.2, -5.59) node[lab] {Retourner fiches et texte (SSE)};
+      \draw[msg, dashed] (4.2, -6.17) -- (0.0, -6.17) node[lab] {Afficher réponse et boutons};
+      \draw[msg] (0.0, -6.75) -- (4.2, -6.75) node[lab] {Confirmer l'action};
+      \draw[msg] (4.2, -7.33) -- (8.4, -7.33) node[lab] {Envoyer la confirmation (jeton)};
+      \draw[msg] (8.4, -7.91) -- (16.8, -7.91) node[lab] {Exécuter l'action confirmée};
+      \draw[msg, dashed] (16.8, -8.49) -- (8.4, -8.49) node[lab] {Retourner le résultat de l'action};
+      \draw[msg, dashed] (8.4, -9.07) -- (4.2, -9.07) node[lab] {Retourner le résultat};
+      \draw[msg, dashed] (4.2, -9.65) -- (0.0, -9.65) node[lab] {Afficher le résultat};
+      \node[font=\tiny, anchor=west, text=DarDark] at (0, -10.19) {Sans confirmation du membre, rien n'est créé, modifié ni envoyé. Une confirmation ne sert qu'une fois.};
+    \end{tikzpicture}
+  }
+  \caption{Diagramme de séquence : dialogue avec DarAI et action confirmée}
+  \label{fig:seq-assistant}
+\end{figure}
+
+\subsubsection{Offres et contre-offres (BF07, BF08, BF14)}
+La création et la réponse à une offre exigent un jeton valide, un contrôle des droits et de l'état courant. Une contre-offre crée une nouvelle offre liée à la précédente, sans supprimer l'historique.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{1.00\linewidth}{!}{%
+    \begin{tikzpicture}[
+      font=\scriptsize,
+      head/.style={
+        draw=DarGreen,
+        fill=DarPale,
+        rounded corners=2pt,
+        minimum width=2.35cm,
+        minimum height=0.65cm,
+        align=center
+      },
+      msg/.style={-{Stealth[length=2mm]}, draw=DarDark, line width=0.55pt},
+      lab/.style={midway, above=1.5pt, fill=white, inner sep=0.6pt, text height=1.5ex, text depth=0.35ex}
+    ]
+      \node[head] at (0.0, 0) {Membre}; \draw[dashed, gray] (0.0, -0.35) -- (0.0, -8.23);
+      \node[head] at (4.2, 0) {Flutter}; \draw[dashed, gray] (4.2, -0.35) -- (4.2, -8.23);
+      \node[head] at (8.4, 0) {API}; \draw[dashed, gray] (8.4, -0.35) -- (8.4, -8.23);
+      \node[head] at (12.6, 0) {PostgreSQL}; \draw[dashed, gray] (12.6, -0.35) -- (12.6, -8.23);
+      \node[head] at (16.8, 0) {Annonceur}; \draw[dashed, gray] (16.8, -0.35) -- (16.8, -8.23);
+
+      \draw[msg] (0.0, -0.95) -- (4.2, -0.95) node[lab] {Saisir une offre};
+      \draw[msg] (4.2, -1.53) -- (8.4, -1.53) node[lab] {Envoyer l'offre (jeton)};
+      \draw[msg] (8.4, -1.91) -- ++(0.45, 0) -- ++(0, -0.27) -- (8.4, -2.18);
+      \node[anchor=west, fill=white, inner sep=1pt] at (8.90, -2.05) {Vérifier le jeton et les droits};
+      \draw[msg] (8.4, -2.69) -- (12.6, -2.69) node[lab] {Enregistrer l'offre en attente};
+      \draw[msg, dashed] (12.6, -3.27) -- (8.4, -3.27) node[lab] {Confirmer l'enregistrement};
+      \draw[msg] (8.4, -3.85) -- (16.8, -3.85) node[lab] {Notifier l'annonceur : offre reçue};
+      \draw[msg, dashed] (8.4, -4.43) -- (4.2, -4.43) node[lab] {Retourner l'offre enregistrée};
+      \draw[msg, dashed] (4.2, -5.01) -- (0.0, -5.01) node[lab] {Afficher l'offre en attente};
+      \draw[msg] (16.8, -5.59) -- (8.4, -5.59) node[lab] {Accepter, refuser ou faire une contre-offre};
+      \draw[msg] (8.4, -5.97) -- ++(0.45, 0) -- ++(0, -0.27) -- (8.4, -6.24);
+      \node[anchor=west, fill=white, inner sep=1pt] at (8.90, -6.11) {Verrouiller et vérifier l'état de l'offre};
+      \draw[msg] (8.4, -6.75) -- (12.6, -6.75) node[lab] {Enregistrer la réponse};
+      \draw[msg, dashed] (12.6, -7.33) -- (8.4, -7.33) node[lab] {Confirmer l'enregistrement};
+      \draw[msg] (8.4, -7.91) -- (0.0, -7.91) node[lab] {Notifier le membre : réponse reçue};
+      \node[font=\tiny, anchor=west, text=DarDark] at (0, -8.45) {En cas de refus ou d'erreur, aucune modification n'est enregistrée.};
+    \end{tikzpicture}
+  }
+  \caption{Diagramme de séquence : négociation d'une offre}
+  \label{fig:nego}
+\end{figure}
+
+\subsubsection{Vérification professionnelle (BF10, BF11, BF14)}
+Le dossier est traité par un administrateur authentifié et autorisé. Seul le statut pertinent devient public ; les justificatifs sont conservés dans un stockage privé, puis supprimés 30 jours après la décision.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{0.80\linewidth}{!}{%
+    \begin{tikzpicture}[
+      font=\scriptsize,
+      head/.style={
+        draw=DarGreen,
+        fill=DarPale,
+        rounded corners=2pt,
+        minimum width=2.35cm,
+        minimum height=0.65cm,
+        align=center
+      },
+      msg/.style={-{Stealth[length=2mm]}, draw=DarDark, line width=0.55pt},
+      lab/.style={midway, above=1.5pt, fill=white, inner sep=0.6pt, text height=1.5ex, text depth=0.35ex}
+    ]
+      \node[head] at (0.0, 0) {Membre}; \draw[dashed, gray] (0.0, -0.35) -- (0.0, -7.65);
+      \node[head] at (4.2, 0) {Flutter}; \draw[dashed, gray] (4.2, -0.35) -- (4.2, -7.65);
+      \node[head] at (8.4, 0) {API}; \draw[dashed, gray] (8.4, -0.35) -- (8.4, -7.65);
+      \node[head] at (12.6, 0) {Stockage / base}; \draw[dashed, gray] (12.6, -0.35) -- (12.6, -7.65);
+      \node[head] at (16.8, 0) {Administrateur}; \draw[dashed, gray] (16.8, -0.35) -- (16.8, -7.65);
+
+      \draw[msg] (0.0, -0.95) -- (4.2, -0.95) node[lab] {Déposer les trois documents};
+      \draw[msg] (4.2, -1.53) -- (8.4, -1.53) node[lab] {Envoyer la demande (jeton)};
+      \draw[msg] (8.4, -1.91) -- ++(0.45, 0) -- ++(0, -0.27) -- (8.4, -2.18);
+      \node[anchor=west, fill=white, inner sep=1pt] at (8.90, -2.05) {Vérifier le jeton et les fichiers};
+      \draw[msg] (8.4, -2.69) -- (12.6, -2.69) node[lab] {Stocker les documents privés};
+      \draw[msg, dashed] (12.6, -3.27) -- (8.4, -3.27) node[lab] {Confirmer l'enregistrement};
+      \draw[msg] (16.8, -3.85) -- (8.4, -3.85) node[lab] {Demander les dossiers à examiner (jeton d'accès)};
+      \draw[msg] (8.4, -4.43) -- (12.6, -4.43) node[lab] {Lire les documents privés};
+      \draw[msg, dashed] (12.6, -5.01) -- (8.4, -5.01) node[lab] {Retourner les documents};
+      \draw[msg, dashed] (8.4, -5.59) -- (16.8, -5.59) node[lab] {Retourner le dossier (lecture auditée)};
+      \draw[msg] (16.8, -6.17) -- (8.4, -6.17) node[lab] {Envoyer la décision et son motif};
+      \draw[msg] (8.4, -6.75) -- (12.6, -6.75) node[lab] {Enregistrer statut, rôle et audit};
+      \draw[msg] (8.4, -7.33) -- (0.0, -7.33) node[lab] {Notifier le membre de la décision};
+      \node[font=\tiny, anchor=west, text=DarDark] at (0, -7.87) {En cas de refus ou d'erreur, aucune modification n'est enregistrée.};
+    \end{tikzpicture}
+  }
+  \caption{Diagramme de séquence : vérification d'un profil semsar}
+  \label{fig:verification}
+\end{figure}
+
+\subsubsection{Publication communautaire (BF05, BF06, BF21)}
+Après authentification, les publications sont contrôlées et enregistrées. Un membre peut signaler un contenu ; le modérateur de la communauté ou un administrateur décide de sa visibilité.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{0.80\linewidth}{!}{%
+    \begin{tikzpicture}[
+      font=\scriptsize,
+      head/.style={
+        draw=DarGreen,
+        fill=DarPale,
+        rounded corners=2pt,
+        minimum width=2.35cm,
+        minimum height=0.65cm,
+        align=center
+      },
+      msg/.style={-{Stealth[length=2mm]}, draw=DarDark, line width=0.55pt},
+      lab/.style={midway, above=1.5pt, fill=white, inner sep=0.6pt, text height=1.5ex, text depth=0.35ex}
+    ]
+      \node[head] at (0.0, 0) {Membre}; \draw[dashed, gray] (0.0, -0.35) -- (0.0, -9.39);
+      \node[head] at (4.2, 0) {Flutter}; \draw[dashed, gray] (4.2, -0.35) -- (4.2, -9.39);
+      \node[head] at (8.4, 0) {API}; \draw[dashed, gray] (8.4, -0.35) -- (8.4, -9.39);
+      \node[head] at (12.6, 0) {PostgreSQL}; \draw[dashed, gray] (12.6, -0.35) -- (12.6, -9.39);
+      \node[head] at (16.8, 0) {Modérateur}; \draw[dashed, gray] (16.8, -0.35) -- (16.8, -9.39);
+
+      \draw[msg] (0.0, -0.95) -- (4.2, -0.95) node[lab] {Rédiger une publication};
+      \draw[msg] (4.2, -1.53) -- (8.4, -1.53) node[lab] {Envoyer la publication (jeton)};
+      \draw[msg] (8.4, -1.91) -- ++(0.45, 0) -- ++(0, -0.27) -- (8.4, -2.18);
+      \node[anchor=west, fill=white, inner sep=1pt] at (8.90, -2.05) {Vérifier le jeton et le contenu};
+      \draw[msg] (8.4, -2.69) -- (12.6, -2.69) node[lab] {Enregistrer la publication};
+      \draw[msg, dashed] (12.6, -3.27) -- (8.4, -3.27) node[lab] {Confirmer l'enregistrement};
+      \draw[msg, dashed] (8.4, -3.85) -- (4.2, -3.85) node[lab] {Retourner la publication};
+      \draw[msg, dashed] (4.2, -4.43) -- (0.0, -4.43) node[lab] {Afficher la publication};
+      \draw[msg] (0.0, -5.01) -- (4.2, -5.01) node[lab] {Signaler un contenu};
+      \draw[msg] (4.2, -5.59) -- (8.4, -5.59) node[lab] {Envoyer le signalement (jeton)};
+      \draw[msg] (8.4, -6.17) -- (12.6, -6.17) node[lab] {Enregistrer et compter};
+      \draw[msg] (16.8, -6.75) -- (8.4, -6.75) node[lab] {Demander les signalements à traiter};
+      \draw[msg, dashed] (8.4, -7.33) -- (16.8, -7.33) node[lab] {Retourner les signalements ouverts};
+      \draw[msg] (16.8, -7.91) -- (8.4, -7.91) node[lab] {Envoyer la décision et son motif};
+      \draw[msg] (8.4, -8.49) -- (12.6, -8.49) node[lab] {Mettre à jour la visibilité};
+      \draw[msg] (8.4, -9.07) -- (0.0, -9.07) node[lab] {Notifier l'auteur si son contenu est masqué};
+      \node[font=\tiny, anchor=west, text=DarDark] at (0, -9.61) {En cas de refus ou d'erreur, aucune modification n'est enregistrée.};
+    \end{tikzpicture}
+  }
+  \caption{Diagramme de séquence : publication, signalement et modération}
+  \label{fig:community}
+\end{figure}
+
+\section{Conclusion}
+Ce chapitre a établi les besoins de DarBikhir, avec l'authentification comme exigence prioritaire, et décrit les interactions entre les acteurs et le prototype. Le chapitre suivant détaille la conception.
+
+% ==============================================================================
+% CHAPITRE 3 : CONCEPTION
+% ==============================================================================
+\chapter{Conception détaillée}
+
+\section{Introduction}
+Ce chapitre présente les modèles de conception, tenus à jour avec le prototype.
+
+\section{Conception statique : diagrammes de classes}
+Le modèle est présenté en deux vues pour rester lisible. La classe \texttt{Compte} est commune aux deux.
+
+\subsection{Comptes, annonces, négociation et espace professionnel}
+La classe \texttt{Compte} représente le profil métier ; Keycloak gère séparément les identifiants et les mots de passe. Une conversation concerne une annonce et relie un chercheur à son annonceur. Une contre-offre référence l'offre qu'elle remplace. Les documents d'une demande de vérification sont supprimés après la décision, mais la demande reste. Un prospect appartient à un seul semsar et peut être lié à l'une de ses annonces ou de ses conversations (figure \ref{fig:classes}).
+
+\subsection{Communautés, modération et notifications}
+Une publication et un commentaire partagent les propriétés d'une contribution : un auteur, un score, un état de visibilité. Un commentaire peut répondre à un autre, jusqu'à dix niveaux. L'adhésion porte le rôle d'un membre dans une communauté. Un signalement vise une publication, un commentaire ou une annonce, et il n'en vise qu'un seul (figure \ref{fig:classes-communaute}).
+
+\afterpage{\begin{landscape}
+\begin{figure}[p]
+  \centering
+  \resizebox{!}{13.6cm}{%
+    \begin{tikzpicture}[
+      classe/.style={rectangle split, rectangle split parts=2, rectangle split part fill={DarPale,white},
+        draw=DarGreen, line width=0.6pt, text width=4.2cm, inner sep=4pt, font=\sffamily\footnotesize, align=left},
+      asso/.style={draw=DarDark!75, line width=0.6pt},
+      compo/.style={asso, {Diamond[length=3.2mm,width=2mm]}-},
+      m/.style={font=\sffamily\scriptsize, inner sep=2.5pt},
+      r/.style={font=\sffamily\itshape\scriptsize, inner sep=1.5pt, fill=white}
+    ]
+      % Classes
+      \node[classe] (demande) at (0,0) {\textbf{DemandeVerification}\nodepart{two}statut : StatutDemande\\typeJustificatif : Type\\motif : String\\dateDecision : DateTime\\dateSuppression : DateTime};
+      \node[classe] (compte) at (7.4,0) {\textbf{Compte}\nodepart{two}id : UUID\\identifiantKeycloak : String\\nomComplet, email : String\\telephone, ville : String\\statut : StatutCompte\\roles : Role [0..*]\\semsarVerifie : Boolean};
+      \node[classe] (annonce) at (15.6,0) {\textbf{Annonce}\nodepart{two}titre, description : String\\ville, quartier : String\\adresse : String (privée)\\latitude, longitude : Double\\prix : Decimal\\typeBien, typeLocation : Type\\chambres, surface : Integer\\meuble : Boolean\\equipements : Type [0..*]\\statut : StatutAnnonce};
+      \node[classe] (photo) at (24,0) {\textbf{Photo}\nodepart{two}cleStockage : String\\position : Integer};
+      \node[classe] (doc) at (0,-7) {\textbf{Document}\nodepart{two}nature : NatureDocument\\cleStockage : String\\typeFichier : String};
+      \node[classe] (profil) at (5.6,-7) {\textbf{ProfilPro}\nodepart{two}agence : String\\zoneActivite : String\\presentation : String};
+      \node[classe] (conv) at (13.6,-7) {\textbf{Conversation}\nodepart{two}dernierNumero : Integer\\luParChercheur : Integer\\luParAnnonceur : Integer\\derniereActivite : DateTime};
+      \node[classe] (prospect) at (21,-7) {\textbf{Prospect}\nodepart{two}nom, telephone : String\\notes : String\\etape : EtapeProspect};
+      \node[classe] (msg) at (7,-12.6) {\textbf{Message}\nodepart{two}numero : Integer\\contenu : String\\dateEnvoi : DateTime};
+      \node[classe] (offre) at (13.6,-12.6) {\textbf{Offre}\nodepart{two}numero : Integer\\montant : Decimal\\dateEntree : Date\\statut : StatutOffre\\expiration : DateTime\\version : Integer};
+      \node[classe] (visite) at (21,-12.6) {\textbf{Visite}\nodepart{two}numero : Integer\\dateHeure : DateTime\\statut : StatutVisite};
+
+      % Associations
+      \draw[asso] (demande.east) -- node[r,above] {dépose} (compte.west);
+      \node[m, above right] at (demande.east) {0..*}; \node[m, above left] at (compte.west) {1};
+      \draw[asso] ([yshift=5mm]compte.east) -- node[r,above] {publie} ([yshift=5mm]annonce.west);
+      \node[m, above right] at ([yshift=5mm]compte.east) {1}; \node[m, above left] at ([yshift=5mm]annonce.west) {0..*};
+      \draw[asso] ([yshift=-7mm]compte.east) -- node[r,above] {enregistre en favori} ([yshift=-7mm]annonce.west);
+      \node[m, below right] at ([yshift=-7mm]compte.east) {0..*}; \node[m, below left] at ([yshift=-7mm]annonce.west) {0..*};
+      \draw[compo] (annonce.east) -- (photo.west);
+      \node[m, above right, xshift=2mm] at (annonce.east) {1}; \node[m, above left] at (photo.west) {0..8};
+      \draw[compo] (demande.south) -- (doc.north);
+      \node[m, below right, yshift=-2mm] at (demande.south) {1}; \node[m, above right] at (doc.north) {0..3};
+      \coordinate (cp) at (5.8,0);
+      \draw[asso] (cp |- compte.south) -- node[r,left] {présente} (cp |- profil.north);
+      \node[m, below left] at (cp |- compte.south) {1}; \node[m, above left] at (cp |- profil.north) {0..1};
+      \draw[asso] (8.4,0 |- compte.south) |- node[r, pos=0.72, above] {chercheur} ([yshift=5mm]conv.west);
+      \draw[asso] (9.1,0 |- compte.south) |- node[r, pos=0.68, below] {annonceur} ([yshift=-5mm]conv.west);
+      \node[m, below left] at (8.4,0 |- compte.south) {1}; \node[m, below right] at (9.1,0 |- compte.south) {1};
+      \node[m, above left] at ([yshift=5mm]conv.west) {0..*}; \node[m, below left] at ([yshift=-5mm]conv.west) {0..*};
+      \draw[asso] (14.4,0 |- annonce.south) -- node[r,right] {concerne} (14.4,0 |- conv.north);
+      \node[m, below left] at (14.4,0 |- annonce.south) {1}; \node[m, above left] at (14.4,0 |- conv.north) {0..*};
+      \draw[asso] (17.2,0 |- annonce.south) -- (17.2,-4.5) -| node[r,pos=0.25,above] {intéresse} (19.8,0 |- prospect.north);
+      \node[m, below right] at (17.2,0 |- annonce.south) {0..1}; \node[m, above left] at (19.8,0 |- prospect.north) {0..*};
+      \draw[asso] (conv.east) -- (prospect.west);
+      \node[m, above right] at (conv.east) {0..1}; \node[m, above left] at (prospect.west) {0..*};
+      \draw[asso] (compte.north) -- ++(0,1.5) -| node[r,pos=0.25,above] {suit (semsar)} (21.4,0 |- prospect.north);
+      \node[m, above right] at (compte.north) {1}; \node[m, above right] at (21.4,0 |- prospect.north) {0..*};
+      \draw[compo] (conv.south) -- (offre.north);
+      \node[m, below right, yshift=-2mm] at (conv.south) {1}; \node[m, above right] at (offre.north) {0..*};
+      \draw[asso] (13.6,-9.6) -| (msg.north); \draw[asso] (13.6,-9.6) -| (visite.north);
+      \node[m, above right] at (msg.north) {0..*}; \node[m, above right] at (visite.north) {0..*};
+      \draw[asso] ([yshift=4mm]offre.east) -- ++(1.3,0) |- node[r,pos=0.25,right] {remplace} ([yshift=-6mm]offre.east);
+      \node[m, above right] at ([yshift=4mm]offre.east) {0..1}; \node[m, below right] at ([yshift=-6mm]offre.east) {0..1};
+    \end{tikzpicture}%
+  }
+  \caption{Diagramme de classes : comptes, annonces, négociation et espace professionnel}
+  \label{fig:classes}
+\end{figure}
+\clearpage
+\begin{figure}[p]
+  \centering
+  \resizebox{!}{13.6cm}{%
+    \begin{tikzpicture}[
+      classe/.style={rectangle split, rectangle split parts=2, rectangle split part fill={DarPale,white},
+        draw=DarGreen, line width=0.6pt, text width=4.2cm, inner sep=4pt, font=\sffamily\footnotesize, align=left},
+      asso/.style={draw=DarDark!75, line width=0.6pt},
+      compo/.style={asso, {Diamond[length=3.2mm,width=2mm]}-},
+      herite/.style={asso, -{Triangle[open,length=3mm,width=3mm]}},
+      m/.style={font=\sffamily\scriptsize, inner sep=2.5pt},
+      r/.style={font=\sffamily\itshape\scriptsize, inner sep=1.5pt, fill=white}
+    ]
+      \node[classe] (com) at (0,0) {\textbf{Communaute}\nodepart{two}identifiant : String\\nature : TypeCommunaute\\nom, description : String\\regles : String};
+      \node[classe] (adh) at (8,0) {\textbf{Adhesion}\nodepart{two}role : Membre ou Moderateur\\dateAdhesion : DateTime};
+      \node[classe] (compte) at (16,0) {\textbf{Compte}\nodepart{two}id : UUID\\nomComplet : String\\statut : StatutCompte};
+      \node[classe] (notif) at (24,0) {\textbf{Notification}\nodepart{two}type : TypeNotification\\reference : UUID\\date, dateLecture : DateTime};
+      \node[classe] (pub) at (0,-6.5) {\textbf{Publication}\nodepart{two}titre : String\\etiquette : Etiquette\\lien : String\\epinglee, fermee : Boolean\\tendance : Double};
+      \node[classe] (contrib) at (16,-6.5) {\textbf{\textit{Contribution}} \textit{(abstraite)}\nodepart{two}texte : String\\score : Integer\\dateMasquage : DateTime\\motifMasquage : String};
+      \node[classe] (vote) at (24,-6.5) {\textbf{Vote}\nodepart{two}valeur : +1 ou -1};
+      \node[classe] (photo) at (0,-12.2) {\textbf{PhotoPublication}\nodepart{two}cleStockage : String\\position : Integer};
+      \node[classe] (cmt) at (8,-12.2) {\textbf{Commentaire}\nodepart{two}profondeur : Integer (0..10)\\dateSuppression : DateTime};
+      \node[classe] (sig) at (24,-12.2) {\textbf{Signalement}\nodepart{two}motif : MotifSignalement\\precision : String\\statut : StatutSignalement\\noteDecision : String};
+      \node[classe] (ann) at (16,-12.2) {\textbf{Annonce}\nodepart{two}(voir figure \ref{fig:classes})};
+
+      \draw[asso] (com.east) -- (adh.west); \node[m, above right] at (com.east) {1}; \node[m, above left] at (adh.west) {0..*};
+      \draw[asso] (adh.east) -- (compte.west); \node[m, above right] at (adh.east) {0..*}; \node[m, above left] at (compte.west) {1};
+      \draw[asso] (compte.east) -- node[r,above] {reçoit} (notif.west); \node[m, above right] at (compte.east) {1}; \node[m, above left] at (notif.west) {0..*};
+      \draw[asso] ([xshift=-9mm]compte.north) -- ++(0,1) -| node[r,pos=0.25,above] {bloque} ([xshift=9mm]compte.north);
+      \node[m, above left] at ([xshift=-9mm]compte.north) {0..*}; \node[m, above right] at ([xshift=9mm]compte.north) {0..*};
+      \draw[asso] (com.south) -- node[r,right] {contient} (pub.north); \node[m, below left] at (com.south) {1}; \node[m, above left] at (pub.north) {0..*};
+      \draw[asso] (compte.south) -- node[r,left] {rédige} (contrib.north); \node[m, below left] at (compte.south) {1}; \node[m, above left] at (contrib.north) {0..*};
+      \draw[asso] ([xshift=1.2cm]compte.south) -- ++(0,-1.3) -| node[r,pos=0.25,above] {donne} (vote.north);
+      \node[m, below right] at ([xshift=1.2cm]compte.south) {1}; \node[m, above right] at (vote.north) {0..*};
+      \draw[asso] (contrib.east) -- (vote.west); \node[m, above right] at (contrib.east) {1}; \node[m, above left] at (vote.west) {0..*};
+      \draw[herite] (pub.east) -- (contrib.west);
+      \draw[compo] (pub.south) -- (photo.north); \node[m, below right, yshift=-2mm] at (pub.south) {1}; \node[m, above right] at (photo.north) {0..6};
+      \draw[asso] ([yshift=-8mm]pub.east) -| node[r,pos=0.25,below] {reçoit} ([xshift=-12mm]cmt.north);
+      \node[m, below right] at ([yshift=-8mm]pub.east) {1}; \node[m, above left] at ([xshift=-12mm]cmt.north) {0..*};
+      \draw[herite] ([xshift=8mm]cmt.north) |- ([yshift=-8mm]contrib.west);
+      \draw[asso] ([yshift=4mm]cmt.east) -- ++(1.1,0) |- node[r,pos=0.25,right] {répond à} ([yshift=-5mm]cmt.east);
+      \node[m, above right] at ([yshift=4mm]cmt.east) {0..*}; \node[m, below right] at ([yshift=-5mm]cmt.east) {0..1};
+      \draw[asso] ([xshift=12mm]contrib.south) -- ++(0,-1) -| node[r,pos=0.25,above] {vise} (sig.north);
+      \node[m, below left] at ([xshift=12mm]contrib.south) {0..1}; \node[m, above right] at (sig.north) {0..*};
+      \draw[asso] (ann.east) -- node[r,above] {vise} (sig.west); \node[m, below right] at (ann.east) {0..1}; \node[m, below left] at (sig.west) {0..*};
+    \end{tikzpicture}%
+  }
+  \caption{Diagramme de classes : communautés, modération et notifications}
+  \label{fig:classes-communaute}
+\end{figure}
+\end{landscape}}
+
+\subsection{Modèle de données}
+Le schéma relationnel compte 27 tables, créées par 17 migrations Flyway (tableau \ref{tab:donnees}). Une migration livrée n'est jamais modifiée, et Hibernate vérifie le schéma sans le créer.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3.3cm}YP{2.4cm}@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Domaine} & \textbf{Tables} & \textbf{Migrations} \\
+    \midrule
+    Comptes & \texttt{users}, \texttt{user\_granted\_roles} & V1, V2 \\
+    Annonces & \texttt{listings}, \texttt{listing\_features}, \texttt{listing\_images}, \texttt{listing\_favorites} & V3, V13, V14 \\
+    Communauté & \texttt{communities}, \texttt{community\_members}, \texttt{community\_bans}, \texttt{posts}, \texttt{post\_images}, \texttt{post\_votes}, \texttt{comments}, \texttt{comment\_votes}, \texttt{saved\_posts}, \texttt{user\_blocks} & V4, V15, V16, V17 \\
+    Négociation & \texttt{conversations}, \texttt{messages}, \texttt{contact\_blocks}, \texttt{offers}, \texttt{visits} & V7, V8 \\
+    Modération, notifications & \texttt{reports}, \texttt{notifications} & V5, V6, V9 \\
+    Espace professionnel & \texttt{semsar\_applications}, \texttt{semsar\_documents}, \texttt{professional\_profiles}, \texttt{prospects} & V10, V11, V12 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Tables de la base de données par domaine}
+  \label{tab:donnees}
+\end{table}
+
+\section{Conception dynamique}
+Ces diagrammes complètent les diagrammes de séquence du chapitre 2.
+
+\subsection{Diagramme d'états-transitions : cycle de vie d'une offre}
+Une offre est créée à l'état \texttt{EN\_ATTENTE}. Son destinataire peut l'accepter,
+la refuser ou répondre par une contre-offre ; son auteur peut la retirer. Sans
+réponse, elle expire après trois jours. Chaque transition est validée côté serveur,
+puis conservée dans l'historique de négociation.
+
+\begin{figure}[!htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  etat/.style={draw=DarGreen, fill=DarPale, rounded corners=5pt,
+    minimum width=2.7cm, minimum height=0.95cm, align=center, font=\small},
+  fleche/.style={-{Stealth[length=2.5mm]}, draw=DarDark, thick},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1.5pt, align=center}
+]
+  \node[circle,draw=DarGreen,fill=DarGreen,inner sep=3pt] (start) at (0,2.1) {};
+  \node[etat] (att) at (0,0) {En attente};
+  \node[etat] (rem) at (-7,-3.6) {Remplacée};
+  \node[etat] (acc) at (-3.5,-3.6) {Acceptée};
+  \node[etat] (ref) at (0,-3.6) {Refusée};
+  \node[etat] (ret) at (3.5,-3.6) {Retirée};
+  \node[etat] (exp) at (7,-3.6) {Expirée};
+  \draw[fleche] (start) -- node[lab,right] {Création} (att);
+  \draw[fleche] (att.west) -| node[lab,pos=0.72] {Contre-offre\\du destinataire} (rem.north);
+  \draw[fleche] ([xshift=-8mm]att.south) -- node[lab,pos=0.55] {Accepter} (acc.north);
+  \draw[fleche] (att.south) -- node[lab,pos=0.55] {Refuser} (ref.north);
+  \draw[fleche] ([xshift=8mm]att.south) -- node[lab,pos=0.55] {Retrait\\par l'auteur} (ret.north);
+  \draw[fleche] (att.east) -| node[lab,pos=0.72] {Trois jours\\sans réponse} (exp.north);
+  \draw[fleche,dashed] ([xshift=-9mm]rem.north) |- node[lab,pos=0.78,above] {crée une nouvelle offre en attente} ([yshift=3mm]att.west);
+\end{tikzpicture}}
+\caption{Diagramme d'états-transitions d'une offre de négociation}
+\label{fig:etat_offre}
+\end{figure}
+
+Le diagramme \ref{fig:etat_offre} formalise les états métier. Une offre remplacée n'est
+jamais modifiée : la contre-offre est une nouvelle offre, liée à la précédente, qui ouvre
+un nouveau cycle \texttt{EN\_ATTENTE}. L'acceptation n'entraîne pas à elle seule la signature
+d'un bail.
+
+\subsection{Diagramme d'états-transitions : demande de vérification}
+La demande d'un semsar suit le même principe (figure \ref{fig:etat_demande}). Un membre n'a qu'une demande ouverte à la fois ; après un refus ou un retrait, il peut en commencer une autre.
+
+\begin{figure}[!htbp]
+\centering
+\resizebox{0.95\linewidth}{!}{%
+\begin{tikzpicture}[
+  etat/.style={draw=DarGreen, fill=DarPale, rounded corners=5pt,
+    minimum width=2.7cm, minimum height=0.95cm, align=center, font=\small},
+  fleche/.style={-{Stealth[length=2.5mm]}, draw=DarDark, thick},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1.5pt, align=center}
+]
+  \node[circle,draw=DarGreen,fill=DarGreen,inner sep=3pt] (start) at (-2.6,0) {};
+  \node[etat] (bro) at (0,0) {Brouillon};
+  \node[etat] (exa) at (5.4,0) {En examen};
+  \node[etat] (app) at (10.8,0) {Approuvée};
+  \node[etat] (retr) at (16.2,0) {Retirée};
+  \node[etat] (refu) at (10.8,-2.2) {Refusée};
+  \node[circle,draw=DarGreen,line width=1pt,inner sep=3pt] (fin) at (2.7,-2.2) {};
+  \fill[DarGreen] (2.7,-2.2) circle (0.09);
+  \draw[fleche] (start) -- (bro);
+  \draw[fleche] (bro) -- node[lab,above=2pt] {Envoyer les trois\\documents} (exa);
+  \draw[fleche] (exa) -- node[lab,above=2pt] {Approuver} (app);
+  \draw[fleche] (app) -- node[lab,above=2pt] {Retirer\\avec un motif} (retr);
+  \draw[fleche] (exa.south east) -- node[font=\scriptsize, sloped, below, inner sep=2pt] {Refuser avec un motif} (refu.west);
+  \draw[fleche] (bro.south) |- node[lab,pos=0.75,above] {Annuler} (fin.west);
+  \draw[fleche] (exa.south) |- node[lab,pos=0.75,above] {Annuler} (fin.east);
+\end{tikzpicture}}
+\caption{Diagramme d'états-transitions d'une demande de vérification}
+\label{fig:etat_demande}
+\end{figure}
+
+\subsection{Diagramme d'activité : accès sécurisé au compte}
+Le diagramme d'activité décrit les décisions lors d'une connexion. Keycloak
+réalise l'authentification ; l'API backend vérifie ensuite la validité du jeton,
+le statut du compte et les autorisations avant toute opération privée.
+
+\begin{figure}[!htbp]
+\centering
+\resizebox{!}{10.4cm}{%
+\begin{tikzpicture}[
+  node distance=0.8cm and 1.3cm,
+  action/.style={draw=DarGreen, fill=DarPale, rounded corners=4pt,
+    text width=6.4cm, minimum height=.70cm, align=center, font=\small},
+  decision/.style={diamond, aspect=2.65, draw=DarBlue, fill=DarPale,
+    text width=2.7cm, align=center, inner sep=1pt, font=\scriptsize},
+  endstate/.style={draw=DarDark,rounded corners=3pt,fill=white,
+    minimum width=3.2cm, minimum height=.65cm,align=center,font=\small},
+  flow/.style={-{Stealth[length=2mm]},draw=DarDark,thick}
+]
+  \node[action] (open) {Ouvrir la connexion depuis Flutter};
+  \node[action, below=of open] (oidc) {Démarrer le flux OIDC avec PKCE};
+  \node[decision, below=of oidc] (valid) {Identité validée ?};
+  \node[action, below=of valid] (exchange) {Échanger le code et obtenir les jetons};
+  \node[decision, below=of exchange] (auth) {Jeton valide ?};
+  \node[decision, below=of auth] (actif) {Compte actif et droits suffisants ?};
+  \node[endstate, below=of actif] (success) {Accès autorisé};
+  \node[endstate, right=2.4cm of valid] (fail) {Connexion refusée};
+  \node[endstate, right=2.4cm of auth] (f401) {Refus 401};
+  \node[endstate, right=2.4cm of actif] (f403) {Refus 403};
+  \draw[flow] (open) -- (oidc);
+  \draw[flow] (oidc) -- (valid);
+  \draw[flow] (valid) -- node[right,font=\scriptsize]{Oui} (exchange);
+  \draw[flow] (valid.east) -- node[above,font=\scriptsize]{Non} (fail.west);
+  \draw[flow] (exchange) -- (auth);
+  \draw[flow] (auth) -- node[right,font=\scriptsize]{Oui} (actif);
+  \draw[flow] (auth.east) -- node[above,font=\scriptsize]{Non} (f401.west);
+  \draw[flow] (actif) -- node[right,font=\scriptsize]{Oui} (success);
+  \draw[flow] (actif.east) -- node[above,font=\scriptsize]{Non} (f403.west);
+\end{tikzpicture}}
+\caption{Diagramme d'activité de l'authentification et de l'autorisation}
+\label{fig:activite_auth}
+\end{figure}
+Les annonces, la carte et les discussions publiques restent accessibles sans authentification.
+
+\section{Règles de conception et cohérence des données}
+\begin{itemize}
+  \item \textbf{Comptes et rôles :} Keycloak gère l'identité. Les rôles effectifs réunissent ceux du jeton et les rôles métier enregistrés avec le compte ; le rôle administrateur provient exclusivement de Keycloak.
+  \item \textbf{Annonces :} le statut d'une annonce contrôle sa visibilité et la possibilité de négocier. Sa position publique est arrondie à environ 100 mètres.
+  \item \textbf{Négociations :} offres, contre-offres et changements de statut sont historisés. Une seule offre peut attendre une réponse par conversation.
+  \item \textbf{Confidentialité :} conversations, prospects et documents de vérification ne sont visibles que par les personnes autorisées. La ressource privée d'un autre membre répond \texttt{404}, pour ne pas révéler son existence (extrait \ref{code:prive}, annexe \ref{annexe:code}).
+  \item \textbf{Communauté :} publications et signalements ont des états distincts, et un membre n'a qu'un vote par contenu.
+  \item \textbf{Suspension :} le contenu d'un compte suspendu est masqué pour les autres, puis revient à la réactivation.
+  \item \textbf{Intelligence artificielle :} le modèle de langage n'accède jamais à la base ; il propose des critères ou un appel d'outil, que le serveur vérifie. Une action attend l'accord du membre et ne s'exécute qu'une fois.
+\end{itemize}
+
+\section{Conclusion}
+Ce chapitre a détaillé la conception du MVP au moyen de deux vues du diagramme de classes, du modèle de données et de trois modèles comportementaux.
+
+% ==============================================================================
+% CHAPITRE 4 : RÉALISATION
+% ==============================================================================
+\chapter{Réalisation}
+
+\section{Introduction}
+
+Ce chapitre présente l'architecture, les outils et les principaux mécanismes de DarBikhir. Les éléments décrits sont
+développés et testés au 1\ier{} janvier 2027. Les captures d'écran proviennent de l'application, avec des personnes, des
+annonces et des photos fictives. La section \ref{sec:limites} précise ce qui reste à faire.
+
+\section{Architecture globale}
+L'architecture client-serveur sépare l'interface, les traitements, l'identité et les données. Le backend est un monolithe
+modulaire : une seule application à déployer, découpée en modules par domaine. Ce choix convient à une équipe de deux
+personnes et garde la possibilité d'extraire un module plus tard.
+
+\subsection{Architecture technique}
+La figure \ref{fig:architecture-technique} présente les composants. Flutter produit l'application Android et Web à partir d'un
+seul code source. Spring Boot porte l'API REST et les règles métier. PostgreSQL stocke les données de l'application et, dans une
+base séparée, celles de Keycloak. Ollama exécute localement le modèle \texttt{qwen3.5:4b} de DarAI. Les services fondés sur
+OpenStreetMap, Photon pour les lieux et OSRM pour les itinéraires, ne demandent aucune clé payante.
+
+Les échanges se font au format JSON ; les réponses de DarAI arrivent au fur et à mesure par \textit{Server-Sent Events} (SSE).
+L'authentification repose sur OpenID Connect avec Authorization Code et PKCE \cite{pkce}.
+
+\begin{figure}[!htbp]
+    \centering
+    \resizebox{\linewidth}{!}{%
+    \begin{tikzpicture}[
+        component/.style={draw=DarGreen, fill=DarPale, rounded corners=4pt,
+            minimum width=4.4cm, minimum height=1.35cm, align=center, font=\small, inner sep=6pt},
+        conteneur/.style={component, draw=DarGold, line width=1pt},
+        external/.style={component, draw=DarBlue, fill=white},
+        relation/.style={->, >=stealth, thick, draw=DarDark},
+        lab/.style={font=\scriptsize, fill=white, inner sep=2pt, text=DarDark, align=center}
+    ]
+    \node[component] (app) at (0,0) {\textbf{Application Flutter}\\[3pt] Android et Web};
+    \node[component] (api) at (8.4,0) {\textbf{Backend}\\[3pt] Spring Boot / Spring Security};
+    \node[conteneur] (db) at (16.8,0) {\textbf{Base de données}\\[3pt] PostgreSQL 16};
+    \node[external] (cartes) at (0,3.6) {\textbf{Cartes et itinéraires}\\[3pt] OpenStreetMap, OSRM};
+    \node[external] (photon) at (8.4,3.6) {\textbf{Recherche de lieux}\\[3pt] Photon};
+    \node[component] (ollama) at (16.8,3.6) {\textbf{Modèle de langage local}\\[3pt] Ollama, \texttt{qwen3.5:4b}};
+    \node[conteneur] (kc) at (8.4,-3.6) {\textbf{Gestion de l'identité}\\[3pt] Keycloak 26.3};
+    \node[conteneur] (mail) at (0,-3.6) {\textbf{E-mails de test}\\[3pt] Mailpit};
+    \draw[relation] (app) -- node[lab,above] {API REST / JSON\\SSE} (api);
+    \draw[relation] (api) -- node[lab,above] {JPA / SQL} (db);
+    \draw[relation] (app) -- node[lab] {Tuiles, itinéraires} (cartes);
+    \draw[relation] (api) -- node[lab] {Texte du lieu} (photon);
+    \draw[relation] (api.north east) -- node[lab] {Messages et outils} (ollama.south west);
+    \draw[relation,<->] (app.south east) -- node[lab] {OIDC / PKCE} (kc.north west);
+    \draw[relation] (api) -- node[lab] {Clés publiques (JWKS)} (kc);
+    \draw[relation] (kc.north east) -- node[lab] {Base \texttt{keycloak}} (db.south west);
+    \draw[relation] (kc) -- node[lab,above] {SMTP} (mail);
+    \node[font=\scriptsize, anchor=west] at (12.6,-3.6) {\tikz\draw[DarGold,line width=1pt,rounded corners=1pt] (0,0) rectangle (0.45,0.22);\ conteneur Docker};
+    \node[font=\scriptsize, anchor=west] at (12.6,-4.1) {\tikz\draw[DarBlue,thick,rounded corners=1pt] (0,0) rectangle (0.45,0.22);\ service externe gratuit};
+    \end{tikzpicture}%
+    }
+    \caption{Architecture technique globale de DarBikhir}
+    \label{fig:architecture-technique}
+\end{figure}
+
+\subsection{Architecture applicative}
+L'application est découpée en modules, chacun correspondant à un domaine de la plateforme (figure
+\ref{fig:architecture-applicative}).
+
+\begin{figure}[!htbp]
+    \centering
+    \resizebox{0.95\linewidth}{!}{%
+    \begin{tikzpicture}[
+        module/.style={draw=DarGreen, fill=DarPale, rounded corners=4pt, minimum width=4.3cm,
+            minimum height=1.15cm, align=center, font=\small},
+        central/.style={draw=DarDark, fill=DarDark, text=white, rounded corners=4pt, minimum width=4.6cm,
+            minimum height=1.2cm, align=center, font=\small},
+        relation/.style={-, thick, draw=DarGreen}
+    ]
+    \node[central] (platform) at (0,0) {\textbf{DarBikhir}\\Plateforme immobilière};
+    \node[module] (match) at (-5.4,2.3) {\textbf{DarMatch}\\Annonces et recherche};
+    \node[module] (carte) at (0,2.3) {\textbf{Carte}\\Lieux et itinéraires};
+    \node[module] (community) at (5.4,2.3) {\textbf{DarCommunity}\\Communautés et modération};
+    \node[module] (deal) at (-6.2,0) {\textbf{DarDeal}\\Messagerie et négociation};
+    \node[module] (pro) at (6.2,0) {\textbf{DarPro}\\Gestion professionnelle};
+    \node[module] (ai) at (0,-2.3) {\textbf{DarAI}\\Recherche, aide et actions};
+    \foreach \m in {match,carte,community,deal,pro,ai} \draw[relation] (platform) -- (\m);
+    \end{tikzpicture}%
+    }
+    \caption{Architecture applicative fonctionnelle de DarBikhir}
+    \label{fig:architecture-applicative}
+\end{figure}
+
+Le tableau \ref{tab:modules} relie ces modules au code. Chaque paquet du backend contient ses contrôleurs, ses services et ses
+entités. Les contrôleurs ne portent pas de règle métier, et les entités ne sont jamais renvoyées par l'API. Au 1\ier{} janvier
+2027, le projet compte 273 fichiers Java et 163 fichiers Dart, hors tests. Le code est public \cite{depot}.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{2.9cm}P{4.6cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Module} & \textbf{Paquets du backend} & \textbf{Dossiers Flutter (\texttt{lib/features})} \\
+    \midrule
+    Comptes & \texttt{user}, \texttt{security} & \texttt{auth}, \texttt{splash} \\
+    DarMatch & \texttt{listing} & \texttt{listings} \\
+    Carte & \texttt{explore}, \texttt{place} & \texttt{explore} \\
+    DarCommunity & \texttt{community}, \texttt{moderation} & \texttt{community}, \texttt{moderation} \\
+    DarDeal & \texttt{deal}, \texttt{notification} & \texttt{deal}, \texttt{notifications} \\
+    DarPro & \texttt{verification}, \texttt{pro}, \texttt{crm} & \texttt{pro} \\
+    DarAI & \texttt{chat} & \texttt{dar\_ai} \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Correspondance entre les modules et le code}
+  \label{tab:modules}
+\end{table}
+
+\subsection{Navigation dans l'application}
+
+Une barre flottante unique donne accès aux cinq espaces : Explorer, Communautés, DarAI, Messages et Compte. Elle est présente
+sur toutes les pages, sauf pendant la saisie au clavier, la connexion et l'affichage d'une photo en plein écran. Chaque
+onglet garde sa page et sa position. Un visiteur qui ouvre un espace privé est invité à se connecter, puis y revient. Des
+tests ouvrent les pages sur un petit et un grand téléphone et vérifient que la barre ne cache rien.
+
+\section{Environnement de développement et outils utilisés}
+Le tableau \ref{tab:outils-technologies} présente les technologies utilisées et leur rôle dans le projet.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3cm}P{5.2cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Catégorie} & \textbf{Technologies} & \textbf{Utilisation dans DarBikhir} \\
+    \midrule
+    Développement & IntelliJ IDEA, Git, GitHub & Code, suivi des versions et collaboration. Dépôt : \url{\depot} \\
+    Application Android et Web & Flutter, Dart, Dio, GoRouter, Flutter AppAuth, Flutter Secure Storage & Interface, appels HTTP, navigation, connexion OIDC et stockage sécurisé des jetons \\
+    Cartographie & flutter\_map, geolocator, OpenStreetMap, Photon, OSRM & Carte des annonces, position, recherche de lieux et itinéraires \\
+    Intelligence artificielle & Ollama, modèle \texttt{qwen3.5:4b} & Exécution locale du modèle de langage de DarAI \\
+    Backend & Java 21, Spring Boot 4.2, Spring Security, OAuth2 Resource Server & API REST, protection des ressources et validation des jetons JWT \\
+    Données & PostgreSQL 16, Spring Data JPA, Flyway & Stockage relationnel et évolution du schéma \\
+    Identité & Keycloak 26.3 & Realm, clients d'authentification et rôles \\
+    Documentation API & Springdoc OpenAPI, Swagger UI & Génération et consultation de la documentation \\
+    Environnement & Docker, Docker Compose, Mailpit & Services du projet et réception locale des e-mails de Keycloak \\
+    Tests & JUnit, H2, Flutter Test & Tests du backend, sur une base compatible PostgreSQL, et de l'application \\
+    Intégration continue & GitHub Actions, Gitleaks, Trivy & Compilation, tests, analyse statique, recherche de secrets et de dépendances vulnérables à chaque envoi \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Environnement technique et outils utilisés}
+  \label{tab:outils-technologies}
+\end{table}
+
+\section{Mise en œuvre de l'authentification}
+\subsection{Configuration de Keycloak}
+Keycloak gère les mots de passe à la place du backend. Le realm \texttt{darbikhir} est décrit dans le
+fichier \texttt{darbikhir-realm.json}, importé au démarrage du conteneur par l'option \texttt{--import-realm} : chaque
+environnement reçoit ainsi la même configuration.
+
+\paragraph{Configuration du client mobile}
+Le client public \texttt{darbikhir-mobile} représente l'application Flutter : aucun secret n'y est intégré. Le flux Authorization
+Code est activé avec PKCE (\texttt{S256}), et le flux Implicit est désactivé. Certaines URI de redirection locales servent au
+développement et seront remplacées par des adresses exactes avant une mise en ligne. L'inscription, la réinitialisation des mots
+de passe et la protection contre les essais répétés sont activées dans le realm.
+
+\paragraph{Gestion des rôles applicatifs}
+Le realm définit quatre rôles : \texttt{USER} (utilisateur standard, attribué par défaut à l'inscription), \texttt{OWNER}
+(propriétaire d'un bien), \texttt{SEMSAR} (intermédiaire immobilier) et \texttt{ADMIN} (administrateur de la plateforme).
+
+\paragraph{Configuration de l'audience de l'API}
+Le backend est représenté par un second client, \texttt{darbikhir-api}, en mode \textit{Bearer-only}. Un \textit{Audience Mapper}
+ajoute cette valeur à la revendication \texttt{aud} du jeton. Le backend vérifie ainsi que le jeton est destiné à l'API
+DarBikhir, et non simplement qu'il a été émis par Keycloak.
+
+\subsection{Intégration de l'authentification dans l'application}
+L'application Flutter \cite{flutter} délègue la connexion et l'inscription à Keycloak \cite{keycloak} avec la bibliothèque
+\texttt{flutter\_appauth} et le flux \textit{Authorization Code} d'OpenID Connect \cite{oidc}. Le mot de passe est saisi uniquement
+sur la page de Keycloak. Cette bibliothèque ne prenant pas en charge le navigateur, une implémentation Web distincte du même flux
+a été développée.
+
+\texttt{flutter\_secure\_storage} conserve les jetons. Le client HTTP \texttt{Dio} ajoute le jeton d'accès aux seules requêtes
+destinées à l'API. Après une réponse \texttt{401}, il demande une seule fois un nouveau jeton ; un verrou évite les
+rafraîchissements simultanés. \texttt{GoRouter} réserve les écrans privés aux utilisateurs connectés, tandis que l'accueil, les
+annonces, la carte et les discussions restent publics (figure \ref{fig:ecrans-auth}).
+
+\begin{figure}[!htbp]
+  \centering
+  \ecran{accueil.jpg}{Accueil}\hfill
+  \ecran{keycloak-connexion.jpg}{Connexion sur Keycloak}\hfill
+  \ecran{carte-accueil.jpg}{Premier écran}
+  \caption{Parcours de connexion}
+  \label{fig:ecrans-auth}
+\end{figure}
+
+\subsection{Sécurisation du backend}
+Le backend est un serveur de ressources OAuth2 sans session \cite{springsec}, qui applique lui-même les règles d'accès :
+
+\begin{itemize}
+  \item la documentation, l'état de santé, les annonces publiées, les discussions et les profils publics sont accessibles sans
+  authentification ;
+  \item les routes \texttt{/api/v1/admin} exigent le rôle \texttt{ADMIN} ;
+  \item toutes les autres routes exigent un compte authentifié et actif.
+\end{itemize}
+
+Le statut du compte est vérifié en base à chaque requête protégée : une suspension prend effet immédiatement, même si le jeton
+est encore valide, y compris pour un administrateur. Un compte suspendu peut seulement consulter son propre profil, afin que
+l'application affiche son statut. Un administrateur ne peut pas suspendre son propre compte.
+
+À la première connexion, le profil métier est créé dans PostgreSQL à partir de l'identifiant \texttt{sub} du jeton. Cette création
+est atomique : deux connexions simultanées produisent un seul compte. Un utilisateur active le rôle \texttt{OWNER} depuis son
+profil ; le rôle \texttt{SEMSAR} exige une vérification approuvée, et \texttt{ADMIN} n'est accordé que dans Keycloak.
+
+Les refus d'accès, les changements de statut et les attributions de rôle sont journalisés avec le préfixe
+\texttt{SECURITY\_AUDIT}, sans jeton ni mot de passe (BNF09).
+
+\subsection{Validation des jetons JWT}
+Avant tout accès à une ressource protégée, le backend contrôle la signature du jeton, à l'aide des clés publiques de Keycloak
+(JWKS), l'émetteur (\texttt{iss}), la période de validité (\texttt{exp} et \texttt{nbf}) et l'audience (\texttt{aud}). Les rôles
+sont ensuite convertis en autorités Spring Security ; toute valeur autre que les quatre rôles définis est ignorée. Un jeton absent
+ou invalide produit une réponse \texttt{401}, et des droits insuffisants une réponse \texttt{403}. Un jeton d'accès est valable
+15 minutes.
+
+\subsection{Fiabilité de la connexion}
+
+Les essais sur téléphone ont montré des échecs de connexion après l'arrêt brutal de Keycloak, dont les comptes étaient
+enregistrés dans une base embarquée. Quatre corrections ont été apportées :
+
+\begin{itemize}
+  \item Keycloak enregistre ses données dans PostgreSQL, et les comptes existants ont été transférés ;
+  \item le backend garde les dernières clés publiques pendant une heure : une panne courte de Keycloak n'interrompt pas les
+  membres déjà connectés, et chaque jeton reste vérifié ;
+  \item l'application réessaie, puis affiche un message qui distingue une panne du serveur, une connexion absente et une
+  connexion annulée ;
+  \item la commande \texttt{start.cmd} démarre tous les services dans le bon ordre et ouvre le tunnel vers le téléphone.
+\end{itemize}
+
+\section{DarMatch : annonces, recherche et favoris}
+\label{sec:darmatch}
+Ce module met en œuvre la publication d'annonces, la recherche multicritère et les favoris (BF02, BF03 et BF04).
+
+\subsection{Cycle de vie et confidentialité des annonces}
+
+Une annonce est créée à l'état de brouillon. Elle devient visible lorsque son auteur la publie, ce qui exige au moins une
+photo, puis elle peut être archivée et publiée de nouveau. Les règles suivantes sont appliquées par le backend :
+
+\begin{itemize}
+  \item seuls les rôles \texttt{OWNER} et \texttt{SEMSAR} peuvent créer une annonce ;
+  \item un brouillon ou une archive, photos comprises, n'est accessible qu'à son auteur ;
+  \item agir sur l'annonce d'un autre utilisateur produit une réponse \texttt{404} et non \texttt{403}, afin de ne pas
+  révéler son existence ;
+  \item l'adresse exacte n'est renvoyée qu'au propriétaire. Celui-ci choisit un lieu sur la carte, arrondi à environ
+  100 mètres avant l'enregistrement ;
+  \item les annonces d'un compte suspendu disparaissent de la recherche et des favoris, puis réapparaissent si le compte
+  est réactivé.
+\end{itemize}
+
+\subsection{Recherche multicritère}
+
+La recherche combine des mots-clés, la ville, le prix, le type de bien, le type de location, le nombre de chambres,
+l'ameublement, la date de disponibilité et les équipements. Tous les critères renseignés doivent être satisfaits.
+
+Le texte des annonces est enregistré sous une forme normalisée, sans accents ni majuscules : une recherche sur
+\og fes \fg{} trouve donc \og Fès \fg{}. Ce choix évite de dépendre d'une extension de PostgreSQL. Des index portent sur
+le statut, la date de publication, la ville et le prix.
+
+\subsection{Traitement sécurisé des photos}
+
+Une photo peut contenir la position GPS du logement, et un fichier présenté comme une image peut être d'une autre nature. Chaque fichier est donc décodé, redressé, réduit à 1600 pixels au maximum, puis réencodé en JPEG, ce qui refuse les fausses images et supprime les métadonnées.
+Les dimensions sont contrôlées avant le décodage, pour éviter qu'un petit fichier ne sature la mémoire.
+
+Une annonce accepte huit photos de 5~Mo au maximum. Les fichiers et la base restent cohérents : un fichier est effacé si
+la transaction échoue, et une photo retirée n'est supprimée du disque qu'après validation de la transaction.
+
+\begin{figure}[!htbp]
+  \centering
+  \ecran{annonces.jpg}{Liste des annonces}\hfill
+  \ecran{annonce.jpg}{Détail d'une annonce}\hfill
+  \ecran{darai-reponse.jpg}{DarAI en darija}
+  \caption{Recherche et consultation des annonces}
+  \label{fig:ecrans-annonces}
+\end{figure}
+
+\section{Carte, lieux et itinéraires}
+\label{sec:carte}
+
+Après la connexion, l'application s'ouvre sur une carte des annonces (BF20). L'utilisateur y cherche un quartier, une école ou
+une rue, règle un rayon de 500 mètres à 50 kilomètres, compare les prix et trace un itinéraire.
+
+\begin{figure}[!htbp]
+  \centering
+  \ecran{recherche-lieu.jpg}{Suggestions de lieux}\hfill
+  \ecran{carte-quartier.jpg}{Rayon de 3 km}\hfill
+  \ecran{carte-offres.jpg}{Offres proches}
+  \caption{Recherche d'un lieu, carte et offres proches}
+  \label{fig:ecrans-carte}
+\end{figure}
+
+\subsection{Recherche des annonces proches}
+
+Le backend accepte un cercle ou un rectangle, avec les mêmes critères que la recherche classique. L'image PostgreSQL utilisée ne
+contient pas PostGIS. La requête filtre donc d'abord un rectangle indexé, puis calcule la distance avec la formule de
+Haversine. Ce calcul suffit à l'échelle d'une ville. Si la zone contient peu d'annonces, celles des alentours sont aussi proposées, avec leur distance.
+
+\subsection{Recherche de lieux}
+
+Les villes et les quartiers connus sont proposés dès la première lettre. Les autres lieux viennent de Photon \cite{photon}, un
+moteur de recherche fondé sur les données OpenStreetMap \cite{osm}, limité au Maroc. Les suggestions acceptent l'arabe et les fautes de
+frappe. Lorsqu'un mot ou un numéro de rue est introuvable, l'application le dit au lieu de présenter la rue comme l'adresse
+exacte. Un lieu absent d'OpenStreetMap, le campus EMSI Les Orangers, a été ajouté à partir de sa position publiée
+\cite{orangers}.
+
+\begin{figure}[!htbp]
+  \centering
+  \capture[0.64\linewidth]{carte-ordinateur.jpg}
+  \caption{Carte des annonces sur un écran d'ordinateur (carte : contributeurs OpenStreetMap)}
+  \label{fig:carte-ordinateur}
+\end{figure}
+
+\subsection{Itinéraires}
+
+Le bouton \og Itinéraire \fg{} trace la route depuis la position du membre jusqu'au logement ou au lieu choisi, en voiture ou à
+pied, avec la distance et la durée hors trafic. Le calcul est réalisé par OSRM \cite{osrm} à partir des mêmes données.
+
+\subsection{Vie privée et coût}
+
+La position du membre est facultative et n'est jamais enregistrée. Elle est arrondie à environ 100 mètres pour l'API et les
+itinéraires, et à un kilomètre pour la recherche de lieux. Le service Photon est appelé par le backend et ne voit donc pas
+l'adresse IP du membre. Les serveurs de cartes et d'itinéraires la voient, comme pour tout site affichant une carte. Ces serveurs publics et gratuits sont réservés à un usage léger \cite{osmtiles} : une mise en ligne
+demandera un hébergement propre ou un fournisseur adapté.
+
+\section{DarCommunity : communautés et modération}
+\label{sec:communaute}
+Ce module ajoute un espace d'échange entre membres et les outils qui permettent de le garder sain (BF05, BF06, BF21 et
+BNF12). Une première version proposait une liste fixe de communautés ; les membres peuvent maintenant les créer et les modérer.
+
+\subsection{Communautés et publications}
+
+Une communauté porte sur une ville, un quartier ou un thème. Tout membre peut en créer une ; un nom déjà utilisé, même écrit
+avec d'autres accents ou majuscules, est refusé. Une publication contient un titre et un texte, et au choix une étiquette,
+six photos, un lien et une annonce. Les commentaires se répondent sur dix niveaux et chaque branche se replie.
+
+Les publications sont triées par tendance, par date ou par score. La tendance combine le score et la fraîcheur ; elle est
+calculée à l'écriture et enregistrée, ce qui permet un tri par index sans tâche périodique. L'accueil rassemble les
+publications des communautés rejointes. Un membre peut enregistrer une publication, consulter le profil d'un autre et le
+bloquer.
+
+\begin{figure}[!htbp]
+  \centering
+  \ecran{communaute.jpg}{Communauté de quartier}\hfill
+  \ecran{commentaires.jpg}{Réponses imbriquées}\hfill
+  \ecran{moderation.jpg}{File des signalements}
+  \caption{Communauté et modération}
+  \label{fig:ecrans-communaute}
+\end{figure}
+
+\subsection{Fiabilité des votes}
+
+Un membre dispose d'un seul vote par contenu, pour ou contre, qu'il peut modifier ou annuler. Il ne peut pas voter pour
+son propre contenu. La clé primaire de la table des votes garantit cette unicité. Le contenu voté est verrouillé pendant l'opération, et son score est recalculé à partir des votes enregistrés. Des tests lancent plusieurs requêtes simultanées et vérifient que le score reste exact.
+
+\subsection{Signalement et modération}
+
+Un membre peut signaler une publication, un commentaire ou une annonce, en choisissant un motif. Le serveur vérifie à chaque requête les droits du tableau \ref{tab:moderation}.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3.6cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Rôle} & \textbf{Droits} \\
+    \midrule
+    Membre & Signaler, bloquer un membre, supprimer ses propres contenus \\
+    Modérateur & Dans sa communauté : traiter les signalements, retirer et rétablir, épingler, fermer les commentaires, exclure, nommer un modérateur. Il ne juge pas son propre contenu et ne voit pas qui a signalé \\
+    Créateur & Droits du modérateur ; seul à pouvoir retirer ce rôle à un autre \\
+    Administrateur & Toutes les communautés et les annonces ; seul à pouvoir classer un signalement de fraude \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Répartition des droits de modération}
+  \label{tab:moderation}
+\end{table}
+
+Une décision comporte un motif et règle tous les signalements ouverts du même contenu. Si deux personnes traitent le même
+signalement, la seconde reçoit une réponse \texttt{409}. Un contenu masqué disparaît pour tous, sauf pour son auteur, qui voit
+le motif.
+
+Lorsque 50 membres actifs différents ont signalé une même publication, celle-ci est masquée sans attendre un
+modérateur, puis confirmée ou rétablie après examen. Le seuil est un paramètre de configuration. Une erreur de modération n'est
+donc pas définitive.
+
+\subsection{Limitation des abus}
+
+Chaque membre est limité, par heure, à 5 publications, 30 commentaires, 10 signalements, 300 votes et 3 nouvelles communautés ;
+au-delà, l'API répond \texttt{429}. Les liens externes sont affichés avec un avertissement et copiés, jamais ouverts
+automatiquement.
+
+\section{DarDeal : messagerie, négociation et visites}
+\label{sec:deal}
+Un membre contacte l'auteur d'une annonce, négocie un loyer et fixe une visite dans une même conversation (BF07, BF08, BF09, BF14
+et BNF02).
+
+\subsection{Conversations privées}
+
+Il existe une seule conversation par annonce et par demandeur ; une contrainte d'unicité de la base le garantit. Seuls les
+deux participants y ont accès. Toute autre personne, administrateur compris, reçoit une réponse \texttt{404}. Le contenu des
+messages n'est jamais écrit dans les journaux.
+
+Messages, offres et visites partagent une numérotation propre à chaque conversation. L'ordre d'affichage ne dépend donc pas
+de l'horloge du serveur, et l'application peut demander uniquement ce qui suit le dernier numéro reçu.
+
+Un participant peut bloquer l'autre. Plus aucun message, aucune offre ni aucune visite n'est alors possible, dans les deux
+sens et dans toutes leurs conversations, mais l'historique reste lisible.
+
+\subsection{Négociation}
+
+Une offre comporte un montant et une date d'entrée facultative. Une contre-offre crée une nouvelle offre liée à la précédente :
+l'historique reste complet.
+
+\begin{itemize}
+  \item seul le destinataire répond à une offre, et seul son auteur peut la retirer ;
+  \item une offre expire après trois jours, et la date limite est contrôlée au moment de la réponse ;
+  \item accepter une offre n'est pas signer un bail : l'application le rappelle avant chaque acceptation.
+\end{itemize}
+
+Deux réponses à la même offre peuvent arriver au même instant. La conversation est donc verrouillée pendant chaque écriture,
+chaque offre porte un numéro de version, et une colonne unique interdit deux offres en attente. Des tests envoient quatre
+réponses en parallèle et vérifient qu'une seule réussit ; les autres reçoivent \texttt{409}.
+
+\begin{figure}[!htbp]
+  \centering
+  \ecran{messages.jpg}{Liste des conversations}\hfill
+  \ecran{negociation.jpg}{Offre et contre-offre}\hfill
+  \ecran{espace-pro.jpg}{Prospects d'un semsar}
+  \caption{Messagerie, négociation et espace professionnel}
+  \label{fig:ecrans-deal}
+\end{figure}
+
+\subsection{Visites et notifications}
+
+Chaque participant peut proposer une date, à venir et à un an au plus. L'autre la confirme, et les deux peuvent l'annuler.
+
+Un membre est averti dans l'application d'un message, d'une offre, d'une visite, d'une réponse à sa publication ou d'une décision de
+modération. La notification contient un type et des références, jamais le texte d'un message. L'application interroge le serveur toutes les 4 secondes dans une conversation ouverte et toutes les 30 secondes pour le badge. Ce choix est plus simple à déployer et à tester qu'une connexion WebSocket, mais il devrait être revu pour un grand nombre d'utilisateurs.
+
+\section{DarPro : vérification et mini-CRM}
+\label{sec:pro}
+Ce module s'adresse aux \emph{semsars} (BF10, BF11, BF12 et BNF02) : vérification, page publique et suivi des prospects.
+
+\subsection{Vérification et protection des documents}
+
+Le demandeur fournit sa carte d'identité, recto et verso, et un justificatif professionnel : registre de commerce,
+attestation de taxe professionnelle ou carte d'auto-entrepreneur. L'administrateur approuve la demande, ou la refuse avec un
+motif obligatoire. L'approbation accorde le rôle \texttt{SEMSAR} et le badge, qui peuvent être retirés. Le badge indique les documents contrôlés et la date, sans garantir ni les annonces ni la conduite du semsar. Un administrateur ne peut pas décider de sa propre demande.
+
+Les documents d'identité sont les données les plus sensibles de l'application :
+\begin{itemize}
+  \item seuls le demandeur et les administrateurs peuvent les lire, et chaque lecture par un administrateur est inscrite au
+  journal d'audit ;
+  \item les fichiers sont stockés à part des photos, sans adresse publique ;
+  \item les images sont réencodées, et un PDF contenant un script, une commande ou un fichier joint visibles est refusé ;
+  \item les fichiers sont supprimés 30 jours après la décision, et tout de suite si le membre annule sa demande.
+\end{itemize}
+
+Ces mesures ont des limites. Le contrôle des PDF ne remplace pas un antivirus, et les fichiers ne sont pas chiffrés sur le
+disque. Les obligations issues de la loi 09-08 \cite{cndp} restent à confirmer ; le prototype ne doit donc être utilisé qu'avec des
+documents fictifs.
+
+\subsection{Page professionnelle et prospects}
+
+Un semsar vérifié dispose d'une page publique : agence, zone d'activité, présentation et nombre d'annonces publiées. Elle ne
+contient ni adresse électronique ni téléphone. Le mini-CRM classe les prospects en six étapes : nouveau, contacté, visite,
+négociation, gagné et perdu. Un prospect peut être lié à une annonce ou à une conversation du semsar, qui ne voit que ses propres prospects.
+
+\section{DarAI : assistant en langage courant}
+\label{sec:darai}
+
+DarAI est le seul assistant de l'application (BF13, BF22 et BNF11). Il répond en français, en anglais, en arabe et en darija,
+écrite en lettres latines ou arabes. La figure \ref{fig:ecrans-annonces} montre sa réponse à la phrase
+\og Bghit chi appart f Hay Hassani b 4000 dh \fg{}.
+
+La recherche par phrase, réalisée au jalon J6, et l'assistant conversationnel étaient d'abord séparés, ce qui prêtait à
+confusion. Ils ont été réunis le 31 décembre 2026.
+
+\subsection{Choix du modèle}
+
+Nous avons retenu le modèle ouvert \texttt{qwen3.5:4b}, exécuté localement avec Ollama \cite{ollama} : il est gratuit, et les messages restent sur le serveur au lieu d'être envoyés à un fournisseur externe. Il
+demande environ 4~Go de mémoire sur la carte graphique. Une seule classe connaît Ollama ; un autre fournisseur
+pourrait la remplacer.
+
+Si le modèle est arrêté ou trop lent, une phrase qui décrit un logement est analysée par des règles exécutées dans le
+backend, et la recherche a lieu quand même.
+
+\subsection{Principe de sécurité}
+
+Le modèle ne voit ni la base de données ni les identifiants. Il choisit un outil et des arguments (tableau \ref{tab:outils}) ;
+le serveur les vérifie, puis appelle les services existants avec les droits du membre. Les fiches d'annonces et les boutons
+viennent des résultats des outils, jamais du texte du modèle.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{5.0cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Outil} & \textbf{Effet} \\
+    \midrule
+    \texttt{search\_listings} & Chercher ou préciser : lieu, prix, type, chambres, équipements, rayon \\
+    \texttt{get\_listing\_details} & Donner les détails d'une annonce affichée \\
+    \texttt{show\_on\_map} & Ouvrir la carte avec exactement les annonces affichées \\
+    \texttt{find\_place} & Trouver une ville, une école, une rue ou un autre lieu \\
+    \texttt{search\_communities}, \texttt{search\_posts} & Trouver une communauté ou une publication \\
+    \texttt{my\_listings}, \texttt{my\_favorites}, \texttt{my\_conversations}\ldots & Afficher ce que le membre peut déjà voir \\
+    \texttt{explain\_app}, \texttt{open\_screen} & Donner les étapes réelles d'une action, ou ouvrir un écran permis par le rôle \\
+    Outils d'action & Préparer une action, que le membre confirme (tableau \ref{tab:actions}) \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Outils proposés au modèle de langage}
+  \label{tab:outils}
+\end{table}
+
+D'autres protections limitent les erreurs d'un petit modèle :
+
+\begin{itemize}
+  \item le serveur écrit lui-même les réponses importantes, dans la langue du membre ;
+  \item une phrase qui contient un prix absent de la question et des résultats n'est pas envoyée, ni une phrase où le modèle
+  prétend avoir agi ;
+  \item la description d'une annonce n'est jamais transmise au modèle : pendant les essais, il répétait un faux prix qui y
+  était caché ;
+  \item sans résultat, le serveur ne propose que des changements qui donnent au moins une annonce, avec leur nombre ;
+  \item les conversations restent en mémoire une heure au plus, sans base de données ni journal, et chaque membre est limité à
+  40 messages par heure.
+\end{itemize}
+
+\subsection{Actions avec l'accord du membre}
+
+DarAI peut préparer 36 actions (tableau \ref{tab:actions}). Il demande ce qui manque, une question à la fois, puis affiche une
+carte avec tous les détails et trois boutons : Confirmer, Modifier et Annuler (figure \ref{fig:ecrans-darai}).
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{2.6cm}YP{4.1cm}@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Domaine} & \textbf{Possible avec DarAI, après accord} & \textbf{Reste manuel} \\
+    \midrule
+    Annonces & Publier avec photo, modifier, archiver, ajouter un favori, signaler & Supprimer une photo \\
+    Contact & Écrire au propriétaire, répondre, offres et contre-offres, visites, bloquer & Débloquer \\
+    Communautés & Créer, modifier, rejoindre, quitter & Modération \\
+    Publications & Écrire, modifier, supprimer, commenter, voter, enregistrer, signaler & Photos d'une publication \\
+    Compte & Modifier le profil, devenir propriétaire & Mot de passe, déconnexion \\
+    Semsar & Ajouter, modifier ou déplacer un prospect & Documents de vérification \\
+    Administration & Aucune action & Toutes les actions \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Actions de DarAI et limites}
+  \label{tab:actions}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \ecran{darai-accueil.jpg}{Accueil de DarAI}\hfill
+  \ecran{darai-creation.jpg}{Communauté demandée en darija}\hfill
+  \ecran{darai-publication.jpg}{Annonce à confirmer}
+  \caption{DarAI : accueil et cartes de confirmation}
+  \label{fig:ecrans-darai}
+\end{figure}
+
+Trois règles protègent le membre :
+
+\begin{itemize}
+  \item rien n'est créé, modifié ni envoyé avant la confirmation ;
+  \item la carte est retirée de la mémoire avant l'exécution : un double appui n'agit qu'une fois (extrait \ref{code:accord}) ;
+  \item l'action passe par les services habituels, avec les mêmes contrôles, droits et limites qu'un formulaire.
+\end{itemize}
+
+\subsection{Mesures}
+
+Les mesures du tableau \ref{tab:mesures-ia} ont été réalisées le 30 décembre 2026 sur un ordinateur portable équipé d'une carte
+RTX~3060 de 6~Go, avec 29 phrases en français, anglais, arabe et darija.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{6.2cm}Y@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Mesure} & \textbf{Résultat} \\
+    \midrule
+    Bon outil et bons arguments au premier appel & 24 phrases sur 29 \\
+    Autres phrases & Trois cherchent d'abord le lieu, puis aboutissent ; le serveur corrige les deux autres \\
+    Durée d'une réponse & 1 à 3 secondes sur secteur, 3 à 12 secondes sur batterie \\
+    Chargement du modèle depuis un disque dur & 2 à 4 minutes, en arrière-plan au démarrage \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Mesures de DarAI}
+  \label{tab:mesures-ia}
+\end{table}
+
+Cet échantillon est réduit et a servi à la mise au point : il ne mesure pas la qualité auprès de vrais utilisateurs. Les outils
+d'action, ajoutés ensuite, ne sont pas compris dans ces mesures.
+
+\section{Documentation et vérification des API}
+\subsection{Documentation avec Swagger UI}
+
+La documentation OpenAPI est générée par Springdoc à partir du code et consultable à l'adresse
+\texttt{/swagger-ui.html} (figure \ref{fig:swagger}). On peut y saisir un jeton et tester les routes protégées depuis le navigateur. L'API compte 121 routes, dont l'annexe \ref{annexe:routes} présente les principales.
+
+\begin{figure}[!htbp]
+  \centering
+  \capture[0.52\linewidth]{swagger.jpg}
+  \caption{Documentation interactive de l'API avec Swagger UI}
+  \label{fig:swagger}
+\end{figure}
+
+Toutes les erreurs ont le même format : \texttt{400} pour une donnée invalide, \texttt{401} et \texttt{403} pour un accès refusé, \texttt{404} pour une ressource absente ou privée, \texttt{409} pour un conflit et \texttt{429} pour une limite atteinte.
+
+\section{Tests et validation}
+\label{sec:tests}
+
+\subsection{Tests automatisés}
+
+Les tests du backend utilisent JUnit, une base H2 en mode PostgreSQL et des jetons signés par une clé RSA de test. Ceux de l'application vérifient la logique et les écrans avec des serveurs simulés. Tous réussissent (tableau \ref{tab:evolution-tests}).
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    \rowcolor{DarPale}
+    \textbf{Étape} & \textbf{Backend} & \textbf{Application Flutter} \\
+    \midrule
+    Fin de J2 : annonces & 60 & 24 \\
+    Fin de J3 : communauté & 98 & 45 \\
+    Fin de J4 : négociation & 134 & 64 \\
+    J5 : espace professionnel & 180 & 87 \\
+    30 décembre 2026 : carte, communautés, assistant & 455 & 245 \\
+    1\ier{} janvier 2027 : version actuelle & 543 & 264 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Évolution du nombre de tests automatisés}
+  \label{tab:evolution-tests}
+\end{table}
+
+\begin{longtable}{@{}P{3.2cm}>{\raggedright\arraybackslash}p{12.3cm}@{}}
+  \toprule
+  \rowcolor{DarPale}
+  \textbf{Domaine} & \textbf{Vérifications} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \rowcolor{DarPale}
+  \textbf{Domaine} & \textbf{Vérifications} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \caption{Couverture des tests automatisés par domaine}\label{tab:couverture}\\
+  \endlastfoot
+  Jetons et rôles & Jetons absents, expirés, falsifiés, ou dont l'émetteur ou l'audience est incorrect ; routes d'administration refusées aux autres rôles ; rôles inconnus ignorés \\
+  Comptes & Création du profil, connexions simultanées, blocage immédiat d'un compte suspendu, absence de jeton dans les journaux \\
+  Annonces & Cycle de vie, annonce d'autrui et brouillon invisibles, adresse réservée au propriétaire, filtres, pagination sans doublon, faux fichiers image \\
+  Carte et lieux & Distances, critères, zones, position arrondie, panne du service de lieux, fautes de frappe, réponses tardives ignorées \\
+  Communautés & Votes simultanés, imbrication, exclusion, blocage, droits du modérateur, masquage automatique, limites horaires \\
+  Négociation & Accès refusé aux tiers, administrateur compris ; réponses parallèles ; expiration ; contre-offre ; blocage \\
+  Vérification et CRM & Documents illisibles par un tiers, lecture auditée, suppression après le délai, décisions parallèles, prospects isolés \\
+  DarAI & Phrases en français, anglais, arabe et darija, négations, prix et dates, instructions malveillantes ignorées, prix inventés bloqués, conversation d'autrui inaccessible, modèle indisponible \\
+  Actions de DarAI & Rien avant l'accord, confirmation à usage unique, annulation, échec puis nouvel essai, compte suspendu et rôle insuffisant refusés \\
+  Application & Connexion et pannes, navigation sur petit et grand téléphone, parcours du visiteur, formulaires, carte, commentaires, conversation, espace professionnel, contraste des couleurs \\
+\end{longtable}
+
+\subsection{Vérifications manuelles}
+
+Les parcours des jalons J2 à J4, la carte, la recherche de lieux, la connexion sur un téléphone Android et les communautés ont été vérifiés manuellement. Pour DarAI, six scénarios ont été
+exécutés avec le vrai modèle : recherche en anglais, affichage sur la carte, ajout d'un critère, demande en darija près d'une
+école, explication d'une fonction et recherche sans résultat. La création d'une communauté, la publication d'une annonce
+avec photo, l'ajout d'un favori et l'écriture d'une publication ont été vérifiés jusque dans la base de données, même après un double appui ou une annulation. La version du 1\ier{} janvier 2027 a enfin été essayée sur un téléphone Android,
+sans erreur dans les journaux. L'essai complet de l'espace professionnel sur téléphone reste à faire.
+
+\subsection{Intégration continue et contrôles de sécurité}
+
+Le pipeline GitHub Actions met en œuvre la démarche DevSecOps (BNF08). Il est déclenché à chaque envoi sur les branches principales et de fonctionnalité, et pour les demandes de fusion :
+
+\begin{itemize}
+  \item la compilation et les tests du backend ;
+  \item l'analyse statique et les tests de l'application Flutter ;
+  \item la recherche de secrets avec Gitleaks \cite{gitleaks} et l'analyse des dépendances avec Trivy \cite{trivy}, qui échoue en présence d'une
+  vulnérabilité élevée ou critique disposant d'un correctif.
+\end{itemize}
+
+Chaque lot de travail a sa branche. Depuis le jalon J5, une demande de fusion est relue par l'autre membre de l'équipe avant
+d'entrer dans la branche principale.
+
+\subsection{Bilan des besoins non fonctionnels}
+
+Les besoins fonctionnels BF01 à BF14 et BF20 à BF22 sont réalisés (section 2.2). Le tableau \ref{tab:bilan-bnf} porte sur les besoins non fonctionnels.
+
+\begin{longtable}{@{}P{1.2cm}>{\raggedright\arraybackslash}p{2.6cm}P{2.1cm}>{\raggedright\arraybackslash}p{8.8cm}@{}}
+  \toprule
+  \rowcolor{DarPale}
+  \textbf{ID} & \textbf{Critère} & \textbf{Niveau} & \textbf{Justification} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \rowcolor{DarPale}
+  \textbf{ID} & \textbf{Critère} & \textbf{Niveau} & \textbf{Justification} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \caption{Bilan des besoins non fonctionnels au 1\ier{} janvier 2027}\label{tab:bilan-bnf}\\
+  \endlastfoot
+  BNF01 & Sécurité & Partiel & OIDC, PKCE et contrôles testés ; HTTPS à activer \\
+  BNF02 & Confidentialité & Partiel & Accès isolés et testés ; documents non chiffrés \\
+  BNF03 & Performance & Non mesuré & Requêtes indexées et paginées ; mesure avec environ 10\,000 annonces à faire \\
+  BNF04 & Disponibilité & Non mesuré & Aucun environnement en ligne \\
+  BNF05 & Maintenabilité & Atteint & Modules, API documentée, revues et tests \\
+  BNF06 & Ergonomie & Partiel & Écrans adaptatifs ; essais d'utilisateurs à faire \\
+  BNF07 & Langues & Partiel & Interface en français ; DarAI multilingue \\
+  BNF08 & DevSecOps & Partiel & CI, secrets et dépendances ; analyse statique de sécurité et test dynamique à ajouter \\
+  BNF09 & Traçabilité & Atteint & Journal sans donnée sensible, vérifié par des tests \\
+  BNF10 & Résilience & À faire & Sauvegarde et restauration à tester \\
+  BNF11 & IA responsable & Atteint & Critères vérifiés, base isolée, actions confirmées \\
+  BNF12 & Modération & Atteint & Signaler, bloquer, exclure, masquer, rétablir \\
+  BNF13 & Sessions & Atteint & Jeton de 15 minutes, stockage sécurisé, déconnexion, rôles vérifiés par le serveur \\
+\end{longtable}
+
+\section{Limites et travaux restants}
+\label{sec:limites}
+
+Le prototype fonctionne sur un ordinateur et un téléphone relié à celui-ci. Il n'est pas prêt pour une mise en ligne :
+
+\begin{itemize}
+  \item \textbf{Déploiement :} aucun environnement de staging n'existe encore. Il faut choisir un hébergement, activer HTTPS, durcir Keycloak et signer l'application Android.
+  \item \textbf{Performance et résilience :} le temps de réponse sous charge et la restauration d'une sauvegarde ne sont pas mesurés.
+  \item \textbf{Sécurité :} analyses statique, dynamique et de l'image Docker, et antivirus, à ajouter.
+  \item \textbf{Montée en charge :} les limites horaires et les conversations de DarAI sont dans la mémoire d'une seule
+  instance. Les serveurs d'OpenStreetMap ne conviennent pas à un fort trafic.
+  \item \textbf{DarAI :} une version publique demande un serveur avec carte graphique ou une API payante.
+  \item \textbf{Conformité :} les obligations de la loi 09-08 sur les documents d'identité, la géolocalisation et les messages
+  doivent être étudiées avant toute utilisation réelle.
+  \item \textbf{Utilisateurs :} les hypothèses du chapitre 1 et les tarifs envisagés n'ont pas été testés.
+\end{itemize}
+
+\section{Conclusion}
+
+Ce chapitre a présenté l'architecture de DarBikhir et la réalisation de ses modules. Les règles importantes sont appliquées par le serveur et vérifiées par des tests, accès interdits et actions simultanées compris. Le prochain effort porte sur le déploiement et les mesures.
+
+% ==============================================================================
+% CONCLUSION GÉNÉRALE
+% ==============================================================================
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+\markboth{Conclusion générale}{Conclusion générale}
+DarBikhir vise à réunir recherche immobilière, communauté, négociation et
+outils professionnels dans une plateforme adaptée au contexte marocain.
+Le premier chapitre a précisé la problématique et le positionnement de la
+solution ; le deuxième a formalisé les besoins et les interactions ; le
+troisième a développé la conception ; le quatrième a présenté la réalisation
+et la validation du prototype.
+
+Le prototype couvre les quatorze besoins fonctionnels prévus pour le MVP. Trois
+besoins ajoutés en cours de projet le complètent : une carte avec recherche de lieux et
+itinéraires, des communautés gérées par leurs membres et un assistant qui
+comprend aussi la darija et agit avec l'accord du membre. L'identité est confiée à Keycloak, chaque accès est contrôlé
+par le serveur, et 807 tests automatisés accompagnent le code, publié sur GitHub \cite{depot}.
+
+Ce projet nous a appris trois choses. Une règle de sécurité n'est acquise que
+lorsqu'un test vérifie le refus. Les accès simultanés, comme deux réponses à la
+même offre, doivent être traités dès la conception. Enfin, un modèle de langage est utile
+pour comprendre une demande, mais ses réponses doivent être vérifiées avant d'être
+affichées ou exécutées.
+
+Le travail réalisé ne constitue pas encore une preuve de mise en production. Les
+étapes suivantes sont le déploiement d'un environnement de test, la mesure des performances, l'étude de
+conformité à la loi 09-08 et des essais avec des chercheurs de logement, des
+propriétaires et des semsars. La gestion locative, DarPassport et DarServices pourront
+ensuite être abordés, si ces essais confirment l'intérêt de la plateforme.
+
+% ==============================================================================
+% ANNEXE
+% ==============================================================================
+\appendix
+\chapter{Principales routes de l'API}
+\label{annexe:routes}
+
+Toutes les adresses commencent par \texttt{/api/v1}. \og Actif \fg{} désigne un compte connecté et non suspendu ; \og Auteur \fg{} et
+\og Participants \fg{} désignent les seules personnes autorisées, les autres recevant une réponse \texttt{404}.
+
+\small
+\begin{longtable}{@{}P{2.7cm}>{\raggedright\arraybackslash}p{9.0cm}>{\raggedright\arraybackslash}p{3.4cm}@{}}
+  \toprule
+  \rowcolor{DarPale}
+  \textbf{Méthode} & \textbf{Route} & \textbf{Accès} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \rowcolor{DarPale}
+  \textbf{Méthode} & \textbf{Route} & \textbf{Accès} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \caption{Principales routes de l'API}\label{tab:routes}\\
+  \endlastfoot
+  \multicolumn{3}{@{}l}{\textbf{\textcolor{DarGreen}{Comptes}}} \\*
+  GET, PUT & \texttt{/\allowbreak{}users/\allowbreak{}me} & Actif \\
+  POST & \texttt{/\allowbreak{}users/\allowbreak{}me/\allowbreak{}roles/\allowbreak{}owner} & Actif \\
+  GET & \texttt{/\allowbreak{}users/\allowbreak{}\{id\}/\allowbreak{}public-profile} & Public \\
+  GET & \texttt{/\allowbreak{}admin/\allowbreak{}users} & Administrateur \\
+  PATCH & \texttt{/\allowbreak{}admin/\allowbreak{}users/\allowbreak{}\{id\}/\allowbreak{}status} & Administrateur \\
+  \addlinespace
+  \multicolumn{3}{@{}l}{\textbf{\textcolor{DarGreen}{Annonces et favoris}}} \\*
+  GET & \texttt{/\allowbreak{}listings}, \texttt{/\allowbreak{}listings/\allowbreak{}\{id\}} & Public si publiée \\
+  GET & \texttt{/\allowbreak{}listings/\allowbreak{}mine} & Propriétaire, semsar \\
+  POST & \texttt{/\allowbreak{}listings} & Propriétaire, semsar \\
+  PUT & \texttt{/\allowbreak{}listings/\allowbreak{}\{id\}} & Auteur \\
+  POST & \texttt{/\allowbreak{}listings/\allowbreak{}\{id\}/\allowbreak{}publish}, \texttt{/\allowbreak{}archive} & Auteur \\
+  POST, DELETE & \texttt{/\allowbreak{}listings/\allowbreak{}\{id\}/\allowbreak{}images[/\allowbreak{}\{imageId\}]} & Auteur \\
+  GET & \texttt{/\allowbreak{}listings/\allowbreak{}favorites} & Actif \\
+  PUT, DELETE & \texttt{/\allowbreak{}listings/\allowbreak{}\{id\}/\allowbreak{}favorite} & Actif \\
+  \addlinespace
+  \multicolumn{3}{@{}l}{\textbf{\textcolor{DarGreen}{Carte et lieux}}} \\*
+  GET & \texttt{/\allowbreak{}listings/\allowbreak{}explore}, \texttt{/\allowbreak{}listings/\allowbreak{}explore/\allowbreak{}zones} & Public \\
+  GET & \texttt{/\allowbreak{}places/\allowbreak{}search} & Actif \\
+  \addlinespace
+  \multicolumn{3}{@{}l}{\textbf{\textcolor{DarGreen}{Communautés}}} \\*
+  GET & \texttt{/\allowbreak{}communities}, \texttt{/\allowbreak{}communities/\allowbreak{}\{slug\}}, \texttt{.../\allowbreak{}posts} & Public \\
+  POST & \texttt{/\allowbreak{}communities}, \texttt{/\allowbreak{}communities/\allowbreak{}\{slug\}/\allowbreak{}posts} & Actif \\
+  PUT, DELETE & \texttt{/\allowbreak{}communities/\allowbreak{}\{slug\}/\allowbreak{}membership} & Actif \\
+  PUT & \texttt{/\allowbreak{}communities/\allowbreak{}\{slug\}} & Modérateur \\
+  GET & \texttt{/\allowbreak{}posts}, \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}}, \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}comments} & Public \\
+  GET & \texttt{/\allowbreak{}posts/\allowbreak{}home}, \texttt{/\allowbreak{}posts/\allowbreak{}saved} & Actif \\
+  PUT, DELETE & \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}}, \texttt{/\allowbreak{}comments/\allowbreak{}\{id\}} & Auteur \\
+  POST & \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}comments} & Actif \\
+  PUT, DELETE & \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}vote}, \texttt{/\allowbreak{}comments/\allowbreak{}\{id\}/\allowbreak{}vote} & Actif, sauf l'auteur \\
+  PUT, DELETE & \texttt{/\allowbreak{}members/\allowbreak{}\{id\}/\allowbreak{}block} & Actif \\
+  \addlinespace
+  \multicolumn{3}{@{}l}{\textbf{\textcolor{DarGreen}{Modération}}} \\*
+  POST & \texttt{/\allowbreak{}reports} & Actif, sauf l'auteur \\
+  PUT, DELETE & \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}pin}, \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}lock} & Modérateur \\
+  PUT & \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}removal}, \texttt{/\allowbreak{}comments/\allowbreak{}\{id\}/\allowbreak{}removal} & Modérateur \\
+  PUT, DELETE & \texttt{/\allowbreak{}communities/\allowbreak{}\{slug\}/\allowbreak{}bans/\allowbreak{}\{userId\}} & Modérateur \\
+  POST & \texttt{/\allowbreak{}communities/\allowbreak{}\{slug\}/\allowbreak{}reports/\allowbreak{}\{id\}/\allowbreak{}decision} & Modérateur \\
+  GET & \texttt{/\allowbreak{}admin/\allowbreak{}reports}, \texttt{/\allowbreak{}admin/\allowbreak{}hidden-contents/\allowbreak{}\{type\}} & Administrateur \\
+  POST & \texttt{/\allowbreak{}admin/\allowbreak{}reports/\allowbreak{}\{id\}/\allowbreak{}decision} & Administrateur \\
+  POST & \texttt{/\allowbreak{}admin/\allowbreak{}hidden-contents/\allowbreak{}\{type\}/\allowbreak{}\{id\}/\allowbreak{}restore} & Administrateur \\
+  \addlinespace
+  \multicolumn{3}{@{}l}{\textbf{\textcolor{DarGreen}{Messagerie, offres et visites}}} \\*
+  GET, POST & \texttt{/\allowbreak{}conversations} & Actif \\
+  GET & \texttt{/\allowbreak{}conversations/\allowbreak{}\{id\}/\allowbreak{}thread} & Participants \\
+  GET, POST & \texttt{/\allowbreak{}conversations/\allowbreak{}\{id\}/\allowbreak{}messages} & Participants \\
+  PUT, DELETE & \texttt{/\allowbreak{}conversations/\allowbreak{}\{id\}/\allowbreak{}block} & Participants \\
+  POST & \texttt{/\allowbreak{}conversations/\allowbreak{}\{id\}/\allowbreak{}offers}, \texttt{.../\allowbreak{}visits} & Participants \\
+  POST & \texttt{.../\allowbreak{}offers/\allowbreak{}\{offerId\}/\allowbreak{}accept}, \texttt{/\allowbreak{}refuse}, \texttt{/\allowbreak{}counter} & Destinataire \\
+  POST & \texttt{.../\allowbreak{}offers/\allowbreak{}\{offerId\}/\allowbreak{}cancel} & Auteur de l'offre \\
+  POST & \texttt{.../\allowbreak{}visits/\allowbreak{}\{visitId\}/\allowbreak{}confirm}, \texttt{/\allowbreak{}cancel} & Participants \\
+  GET & \texttt{/\allowbreak{}notifications}, \texttt{/\allowbreak{}notifications/\allowbreak{}unread-count} & Actif \\
+  \addlinespace
+  \multicolumn{3}{@{}l}{\textbf{\textcolor{DarGreen}{Espace professionnel}}} \\*
+  GET, POST & \texttt{/\allowbreak{}semsar-applications[/\allowbreak{}mine]} & Actif \\
+  POST & \texttt{/\allowbreak{}semsar-applications/\allowbreak{}\{id\}/\allowbreak{}documents}, \texttt{/\allowbreak{}submit} & Demandeur \\
+  GET & \texttt{/\allowbreak{}admin/\allowbreak{}semsar-applications} & Administrateur \\
+  POST & \texttt{/\allowbreak{}admin/\allowbreak{}semsar-applications/\allowbreak{}\{id\}/\allowbreak{}decision}, \texttt{/\allowbreak{}revocation} & Administrateur \\
+  GET & \texttt{/\allowbreak{}semsars/\allowbreak{}\{userId\}} & Public \\
+  GET, PUT & \texttt{/\allowbreak{}semsars/\allowbreak{}me} & Semsar \\
+  GET, POST & \texttt{/\allowbreak{}crm/\allowbreak{}prospects} & Semsar \\
+  PUT & \texttt{/\allowbreak{}crm/\allowbreak{}prospects/\allowbreak{}\{id\}/\allowbreak{}stage} & Semsar \\
+  GET & \texttt{/\allowbreak{}crm/\allowbreak{}dashboard} & Semsar \\
+  \addlinespace
+  \multicolumn{3}{@{}l}{\textbf{\textcolor{DarGreen}{Intelligence artificielle}}} \\*
+  POST & \texttt{/\allowbreak{}chat/\allowbreak{}messages} & Actif \\
+  POST, PUT & \texttt{/\allowbreak{}chat/\allowbreak{}conversations/\allowbreak{}\{id\}/\allowbreak{}confirmations/\allowbreak{}\{confirmationId\}} & Membre concerné \\
+  DELETE & \texttt{/\allowbreak{}chat/\allowbreak{}conversations/\allowbreak{}\{id\}} & Membre concerné \\
+\end{longtable}
+\normalsize
+
+\chapter{Extraits de code illustrant des règles critiques}
+\label{annexe:code}
+
+Le code complet est public : \url{\depot} \cite{depot}. Les deux extraits suivants proviennent du backend, dans la version
+\href{\depot/tree/69a3520ec03216f80e06afb0f2b916f4e8ce5c0c}{\texttt{69a3520}} du 1\ier{} janvier 2027. Chacun applique une règle dont la violation exposerait un membre. Les
+commentaires sont en anglais, comme dans tout le projet.
+
+\section{Une ressource privée ne révèle pas son existence}
+
+Seules les deux personnes concernées accèdent à une conversation. Toute autre personne, administrateur compris, reçoit la réponse
+\texttt{404}, comme si la conversation n'existait pas. Une réponse \texttt{403} confirmerait son existence. Les messages, les offres et les
+visites passent par cette méthode.
+
+\begin{lstlisting}[caption={Accès réservé aux participants (\texttt{deal/service/ConversationAccess.java})}, label={code:prive}]
+/** Anybody else, administrators included, is told that the conversation does not exist. */
+private static Participation asParticipant(Optional<Conversation> conversation, User me) {
+    return conversation
+            .filter(found -> found.hasParticipant(me.getId()))
+            .map(found -> new Participation(found, me))
+            .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
+}
+\end{lstlisting}
+
+La règle est vérifiée par le test \path{onlyTheParticipantsReachAConversation}.
+
+\section{Une action de DarAI ne s'exécute qu'une fois, après accord}
+
+Confirmer une carte la retire d'abord de la mémoire. La méthode est synchronisée : si deux appuis arrivent en même temps,
+un seul obtient l'action, l'autre reçoit \texttt{404}. Le serveur exécute les détails qu'il a gardés, et non ceux que
+l'application enverrait.
+
+\begin{lstlisting}[caption={Confirmation à usage unique (\texttt{chat/service/ChatConversation.java} et \texttt{ChatService.java})}, label={code:accord}]
+/** Each confirmation is answered once: a second tap finds nothing. */
+synchronized Optional<Prepared> takeConfirmation(UUID confirmationId) {
+    return Optional.ofNullable(confirmations.remove(confirmationId));
+}
+
+private static ActionDesk.Prepared take(ChatConversation conversation, UUID confirmationId) {
+    return conversation.takeConfirmation(confirmationId)
+            .orElseThrow(() -> new ResourceNotFoundException("Confirmation not found"));
+}
+\end{lstlisting}
+
+La règle est vérifiée par le test \path{aSentenceInDarijaPreparesTheCommunityAndTheCardCreatesItOnce}.
+
+\begin{thebibliography}{99}
+  \addcontentsline{toc}{chapter}{Bibliographie}
+  \bibitem{fifa} FIFA, \emph{Extraordinary FIFA Congress appoints hosts of 2030 and 2034 editions of FIFA World Cup}, \url{https://inside.fifa.com/organisation/congress/media-releases/extraordinary-congress-appoints-hosts-of-2030-and-2034-editions-of-fifa-world-cup}.
+  \bibitem{avito} Avito, \emph{La Boutique Avito}, \url{https://www.avitoboutique.ma/}.
+  \bibitem{mubawab} Mubawab, \emph{Inscription professionnelle}, \url{https://www.mubawab.ma/fr/create-business}.
+  \bibitem{rentimo} Rentimo, \emph{Présentation de la gestion locative courte durée}, \url{https://rentimo.ma/fr}.
+  \bibitem{rentimotarif} Rentimo, \emph{Tarifs}, \url{https://rentimo.ma/fr/tarifs}.
+  \bibitem{airbnbmsg} Airbnb, \emph{Centre d'aide : messagerie}, \url{https://www.airbnb.com/help/article/145}.
+  \bibitem{airbnbfee} Airbnb, \emph{Centre d'aide : frais de service}, \url{https://www.airbnb.com/help/article/1857}.
+  \bibitem{reddit} Reddit Help, \emph{Fonctionnement des votes}, \url{https://support.reddithelp.com/hc/en-us/articles/7419626610708-What-are-upvotes-and-downvotes}.
+  \bibitem{hubspot} HubSpot, \emph{Free CRM Software}, \url{https://www.hubspot.com/products/crm}.
+  \bibitem{kanban} Kanban Guides, \emph{The Kanban Guide}, mai 2025, \url{https://kanbanguides.org/the-kanban-guide/}.
+  \bibitem{springsec} Spring, \emph{OAuth 2.0 Resource Server}, \url{https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/index.html}.
+  \bibitem{keycloak} Keycloak, \emph{Documentation}, \url{https://www.keycloak.org/documentation}.
+  \bibitem{oidc} OpenID Foundation, \emph{OpenID Connect Core 1.0}, \url{https://openid.net/specs/openid-connect-core-1_0.html}.
+  \bibitem{pkce} IETF, \emph{RFC 7636 : Proof Key for Code Exchange by OAuth Public Clients}, \url{https://www.rfc-editor.org/rfc/rfc7636}.
+  \bibitem{flutter} Flutter, \emph{Documentation}, \url{https://docs.flutter.dev/}.
+  \bibitem{osm} OpenStreetMap, \emph{Droits d'auteur et licence des données}, \url{https://www.openstreetmap.org/copyright}.
+  \bibitem{osmtiles} OpenStreetMap Foundation, \emph{Tile Usage Policy}, \url{https://operations.osmfoundation.org/policies/tiles/}.
+  \bibitem{photon} komoot, \emph{Photon, moteur de recherche de lieux}, \url{https://github.com/komoot/photon}.
+  \bibitem{osrm} Project OSRM, \emph{Open Source Routing Machine}, \url{https://project-osrm.org/}.
+  \bibitem{orangers} etudiant.ma, \emph{EMSI Les Orangers}, \url{https://etudiant.ma/etablissements/emsi-les-orangers}.
+  \bibitem{ollama} Ollama, \emph{Documentation}, \url{https://docs.ollama.com/}.
+  \bibitem{gitleaks} Gitleaks, \emph{Détection de secrets dans un dépôt Git}, \url{https://github.com/gitleaks/gitleaks}.
+  \bibitem{trivy} Aqua Security, \emph{Trivy}, \url{https://trivy.dev/}.
+  \bibitem{cndp} CNDP, \emph{Commission nationale de contrôle de la protection des données à caractère personnel}, \url{https://www.cndp.ma/}.
+  \bibitem{depot} M.-A. Hjirt et N. Ben Boujema, \emph{DarBikhir, code source du projet}, \url{https://github.com/HJIRT-MA/DarBikhir}.
+\end{thebibliography}
+
+\end{document}
