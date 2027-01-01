@@ -47,6 +47,14 @@ Un test compare `app-guide.json` au code de l'application : chaque écran et cha
 
 Le modèle ne reçoit que les outils du sujet de la conversation (`ActionTools.Topic`) : moins d'outils, moins d'erreurs et une réponse plus rapide.
 
+## Recherches et suggestions
+
+- « Je cherche un logement près de… » lance la recherche tout de suite, même si le modèle a seulement montré le lieu ou posé une question (`ChatService.forgottenSearch`). « Dar » veut dire n'importe quel logement.
+- Quand rien ne correspond, `ListingFinder` essaie un changement à la fois : rayon plus large (5, 10, 20, 50 km), deux quartiers voisins, budget de l'annonce la moins chère, puis les autres critères. Si aucun ne suffit, il propose toutes les annonces autour, puis toutes celles de l'application.
+- Chaque suggestion est comptée avant d'être montrée, avec son nombre : « Jusqu'à 10 km (3) ». Sans résultat, elle n'apparaît pas. S'il n'y a aucune annonce en ligne, la réponse le dit.
+- La conversation garde les critères exacts de chaque suggestion : un appui donne ce qui a été compté, sans le modèle, même plus tard.
+- Supprimer un compte, changer un mot de passe, payer ou créer une alerte : DarAI répond qu'il ne le fait pas (`ActionReader.manual`).
+
 ## Actions avec accord
 
 | Domaine | Depuis le chat, avec une carte | Reste manuel |
@@ -78,7 +86,8 @@ Les textes des cartes sont dans `chat/actions.json`, en cinq langues ; un test v
 | Limites | 500 caractères par message, 40 messages par heure et par membre, une réponse à la fois, 2 réponses simultanées sur le serveur |
 | Mémoire | 6 derniers échanges et 9 000 caractères au plus envoyés au modèle ; la recherche et les annonces affichées sont gardées à part |
 | Conservation | En mémoire une heure au plus, ni base de données ni journal ; « Nouvelle conversation » efface tout de suite |
-| Langue | Détectée par le serveur : français, anglais, arabe, darija en lettres arabes ou latines. Un bouton de suggestion ne change pas la langue |
+| Langue | Détectée par le serveur : français, anglais, arabe, darija en lettres arabes ou latines. Un bouton de suggestion ne change pas la langue. L'événement `started` la donne à l'application, qui écrit les titres et les boutons des cartes dans cette langue (`dar_ai_words.dart`) |
+| Sens de lecture | Un texte arabe se lit de droite à gauche même s'il commence par un nom français, et ce nom reste en un seul morceau (`text_side.dart`) |
 | Actions | Rien n'est fait sans le bouton de confirmation. Chaque détail peut être corrigé avant. Une confirmation ne sert qu'une fois |
 | Chiffres | Une phrase qui contient un nombre de trois chiffres ou plus, absent de la question et des résultats, n'est pas envoyée |
 | Texte des membres | La description n'est jamais envoyée au modèle : pendant les essais, il répétait un faux prix qui y était caché. Le titre est une donnée. Une instruction cachée dans une annonce ne peut au pire que proposer une confirmation, que le membre refuse |

@@ -204,11 +204,17 @@ abstract class ChatTestBase extends ApiIntegrationTest {
 
     protected String listing(String district, double lat, double lng, int price, String type, int bedrooms)
             throws Exception {
+        return listing(district, "Casablanca", lat, lng, price, type, bedrooms);
+    }
+
+    protected String listing(
+            String district, String city, double lat, double lng, int price, String type, int bedrooms)
+            throws Exception {
         String id = idOf(create(owner, "/listings", """
-                {"title": "Logement", "description": "Une description assez longue.", "city": "Casablanca",
+                {"title": "Logement", "description": "Une description assez longue.", "city": "%s",
                  "district": "%s", "latitude": %s, "longitude": %s, "price": %d, "propertyType": "%s",
                  "rentalType": "LONG_TERM", "bedrooms": %d, "bathrooms": 1, "area": 60, "furnished": false}
-                """.formatted(district, lat, lng, price, type, bedrooms)));
+                """.formatted(city, district, lat, lng, price, type, bedrooms)));
         publish(id);
         return id;
     }

@@ -149,7 +149,7 @@ class ActionTools {
         return listed(kind, arguments, conversation)
                 .map(chosen -> desk.prepare(ready.about(chosen), conversation, jwt))
                 .orElseGet(() -> arguments.text("target")
-                        .map(name -> desk.prepareFor(ready, name, conversation, jwt))
+                        .map(name -> desk.prepareFor(ready, new ActionReader.Order(ready, name), conversation, jwt))
                         .orElseGet(() -> desk.prepare(ready, conversation, jwt)));
     }
 
@@ -159,8 +159,12 @@ class ActionTools {
         List<ActionTarget> items = conversation.items();
         boolean isSameKind = !items.isEmpty() && (items.getFirst().kind() == kind
                 || kind == ActionTarget.Kind.POST && items.getFirst().kind().isPost());
-        return isSameKind ? arguments.count("number", 1, items.size()).map(number -> items.get(number - 1))
-                : Optional.empty();
+        if (!isSameKind) {
+            return Optional.empty();
+        }
+        // "Comment on it", when only one is on the screen.
+        return items.size() == 1 && arguments.text("target").isEmpty() ? Optional.of(items.getFirst())
+                : arguments.count("number", 1, items.size()).map(number -> items.get(number - 1));
     }
 
     private ActionDesk.Reply list(ActionTarget.Kind kind, String name, ChatConversation conversation, Jwt jwt) {

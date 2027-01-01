@@ -146,7 +146,7 @@ Branch `feat/j6-ai-staging`, from `main`.
 
 - [x] One screen, one conversation, one service and one name; the sentence reader of J6 answers when the model is off.
 - [x] Actions from the chat, each one approved on a card.
-- [ ] Answers in real darija, with suggestions that always give a result.
+- [x] Answers in real darija, with suggestions that always give a result.
 - [ ] One floating navigation bar on every screen.
 - [ ] "Créer une communauté" in the drawer and in the menus.
 

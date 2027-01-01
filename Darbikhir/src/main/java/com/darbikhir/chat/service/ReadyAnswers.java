@@ -76,6 +76,12 @@ class ReadyAnswers {
                 : say(language, "missingWords", "words", String.join(" ", missingWords)) + text;
     }
 
+    /** "Jusqu’à 10 km (3)": what changes, and how many listings it gives. */
+    String suggestion(ReplyLanguage language, ListingFinder.Alternative alternative) {
+        return say(language, "try." + alternative.change(), "value", alternative.value())
+                + " (" + alternative.listings() + ")";
+    }
+
     String details(ReplyLanguage language, ListingResponse listing) {
         String notGiven = say(language, "notGiven");
         String features = listing.features().stream().sorted()

@@ -15,10 +15,15 @@ enum ReplyLanguage {
 
     private static final Pattern ARABIC_LETTERS = Pattern.compile("\\p{IsArabic}{2}");
     private static final Pattern DARIJA_IN_ARABIC = words(
-            "بغيت|بغينا|واش|شنو|كيفاش|فين|ديال|شي|قريب ل|بشحال|شحال|دابا|عافاك|كاين|غير|ديالي|مزيان|وريني|خصني|رخيص|رخيصة|بيوت");
+            "بغيت|بغينا|واش|شنو|كيفاش|فين|ديال|شي|قريب ل|بشحال|شحال|دابا|عافاك|كاين|غير|ديالي|مزيان|وريني|خصني|رخيص|رخيصة|بيوت"
+                    + "|كا?نقلبو?|قلب ليا|كتقلب|ضار|الضار|حدا|حدايا|نقادو?|قاد ليا|سميتو|سميتها|تجمع|هاد|هادي|هادو|هادشي|بزاف"
+                    + "|ديالو|ديالها|ديالنا|ليا|ليها|لينا|والو|زوين|زوينة|برطمة|البرطمة|كراو?ي|نكريو?|نكري|بوست|صيفط|صيفطي|حط|زيد"
+                    + "|وري|ورينا|بلاصة|البلاصة|شوية|كتر|ماشي|خاصني|خصنا|باغي|باغية|باغيين|كنبغي|عطيني|دير|ديري|ندير|نحط|نكتب|نشوف"
+                    + "|كيدير|كاينة|كاينين|علاش|شكون|فاش|باش|معايا|فلوس|الفلوس|رخص|ارخص ليا|جوج|بيت النعاس|حيد|بدل|سيفط|لغي|أكد");
     /** The digits 3, 7 and 9 inside a word stand for Arabic letters. */
     private static final Pattern DARIJA_IN_LATIN = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])(?:bghit|bghina|wach|chno|chnou|kifach|kifash|dyal|dial|chi|bch7al|ch7al|daba|3afak"
+            "(?<![\\p{L}\\p{N}])(?:bghit|bghina|wach|chno|chnou|kifach|kifash|dyal|dial|chi|hada|hado|chouf|chof|liya|walo|zwin|zwina|ndir|nzid|sifet|sift|smito|smiyto|bezzaf"
+                    + "|kan9elleb|kanqelleb|kanqleb|n9elleb|7da|hda|khoya|bch7al|ch7al|daba|3afak"
                     + "|afak|kayn|kayna|dyali|mzyan|werrini|wrini|khassni|khasni|rkhis|rkhas|rkhissa|lia|9rib|salam"
                     + "|\\p{L}+[379]\\p{L}+|[379](?!eme|ème|ch|dh|km|bed|pi|room)\\p{L}{2,})(?![\\p{L}\\p{N}])",
             Pattern.CASE_INSENSITIVE);

@@ -178,8 +178,12 @@ class ActionDesk {
     }
 
     /** Finds the target by its name, then goes on. */
-    Reply prepareFor(ActionDraft draft, String name, ChatConversation conversation, Jwt jwt) {
+    Reply prepareFor(ActionDraft draft, ActionReader.Order order, ChatConversation conversation, Jwt jwt) {
+        String name = order.targetName();
         List<ActionTarget> found = options(draft.type(), name, conversation, jwt);
+        if (found.isEmpty() && order.isGuess()) {
+            return prepare(draft, conversation, jwt);
+        }
         if (found.isEmpty()) {
             return new Reply(answers.say(conversation.language(), "say.noneNamed", "name", name));
         }
@@ -213,7 +217,7 @@ class ActionDesk {
         List<String> choices = fields.options(field, conversation.language()).stream()
                 .map(ChatEvent.Option::label).toList();
         return new Reply(before + fields.question(draft, field, conversation.language()),
-                choices.isEmpty() ? List.of() : List.of(new ChatEvent.Suggestions(choices)));
+                choices.isEmpty() ? List.of() : List.of(new ChatEvent.Suggestions(choices, true)));
     }
 
     private Confirmation card(ActionDraft draft, ChatConversation conversation) {
@@ -393,6 +397,18 @@ class ActionDesk {
             return title.contains(wanted) || wanted.contains(title);
         }).toList();
         return named.size() == 1 ? Optional.of(named.getFirst()) : Optional.empty();
+    }
+
+    /** What an action gave, so that the member can go on with it: "comment on it". */
+    Optional<ActionTarget> result(ActionDraft draft, ActionRunner.Done done) {
+        ActionTarget.Kind kind = "post".equals(done.open()) ? ActionTarget.Kind.POST
+                : "conversation".equals(done.open()) ? ActionTarget.Kind.CONVERSATION : null;
+        if (kind == null) {
+            return Optional.empty();
+        }
+        String title = draft.find("title").orElseGet(() -> draft.target() == null ? "" : draft.target().title());
+        return Optional.of(new ActionTarget(kind, done.route().substring(done.route().lastIndexOf('/') + 1), title,
+                null, done.route(), null));
     }
 
     // --- The member decides ---

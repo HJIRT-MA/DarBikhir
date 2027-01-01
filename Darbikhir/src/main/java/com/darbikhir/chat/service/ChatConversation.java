@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class ChatConversation {
 
     private static final int MAX_TURNS = 6;
+    private static final int MAX_SUGGESTIONS = 60;
     /** About 3,500 tokens: with the rules and the tools, the context of the model stays under its limit. */
     private static final int MAX_CHARACTERS = 9_000;
     private static final int MAX_CONFIRMATIONS = 5;
@@ -38,6 +39,12 @@ final class ChatConversation {
     private List<ExploreListingPinDto> shown = List.of();
     private List<ActionTarget> items = List.of();
     private Set<ActionTools.Topic> topics = Set.of();
+    private final Map<String, ListingCriteria> suggestions = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, ListingCriteria> eldest) {
+            return size() > MAX_SUGGESTIONS;
+        }
+    };
     private volatile ActionDesk.Pending pending;
     private ReplyLanguage language = ReplyLanguage.FRENCH;
 
@@ -91,6 +98,15 @@ final class ChatConversation {
 
     void list(List<ActionTarget> targets) {
         items = List.copyOf(targets);
+    }
+
+    /** What the button of a suggestion searches, so that a tap gives what was counted. */
+    Optional<ListingCriteria> suggestion(String text) {
+        return Optional.ofNullable(suggestions.get(text));
+    }
+
+    void suggest(String text, ListingCriteria search) {
+        suggestions.put(text, search);
     }
 
     /** What the member talks about: "the second one" keeps the subject of the last message. */

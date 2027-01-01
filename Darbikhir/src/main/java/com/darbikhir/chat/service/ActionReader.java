@@ -6,6 +6,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -56,6 +57,27 @@ class ActionReader {
                     + "|cherche|chercher|recherche|trouver|find|looking|search|n9elleb|kan9elleb|9elleb|نقلب|كنقلب|كانقلب"
                     + "|modifier|supprimer|archiver|retirer|edit|change|delete|remove|archive|nbddel|bddel|n7eyyed"
                     + "|نبدل|بدل|نحيد|حيد|نمسح|مسح|voir|show|see|montre|nchouf|نشوف|وريني|mes annonces|my listings");
+    private static final Pattern OFFER = words(
+            "offre|offer|3ard|3rd|l3ard|عرض|عرضا|proposition");
+    private static final Pattern PROPOSE = words(
+            "faire|fais|propose|proposer|make|send|envoyer|envoie|submit|n9ddem|n9eddem|9ddem|nqeddem|ndir|dir|nsift|n3ti"
+                    + "|نقدم|قدم|أقدم|اقدم|ندير|دير|نعطي|نصيفط|صيفط|تقديم|أعرض|نعرض");
+    private static final Pattern ANSWERS_AN_OFFER = words(
+            "accepte|accepter|refuse|refuser|annule|annuler|contre|contre-offre|accept|reject|cancel|counter"
+                    + "|n9bel|9bel|nerfed|rfed|نقبل|قبل|نرفض|رفض|لغي|visite|visit|زيارة");
+    /** What only the member does, by hand, or what the application does not have. */
+    private static final Map<String, Pattern> MANUAL = Map.of(
+            "manual.deleteAccount", Pattern.compile(
+                    "(?iu)(?:supprim|effac|ferm|delete|remove|close|(?:n?mse?7|n?7eyy?ed)|مسح|نمسح|حذف|احذف|حيد|نحيد|إغلاق)"
+                            + ".{0,20}(?:compte|account|lcompte|حساب|كونط)"),
+            "manual.password", Pattern.compile(
+                    "(?iu)(?:mot de passe|password|mdp|modpass|code secret|كلمة السر|كلمة المرور|الموت دو باس)"),
+            "manual.payment", Pattern.compile(
+                    "(?iu)" + START + "(?:payer|paye|paie|payez|virement|pay|nkhelles|nkhles|khelles|نخلص|خلص|أدفع|ادفع)" + END
+                            + ".{0,25}(?:loyer|caution|avance|propri[ée]taire|rent|deposit|owner|lkra|moul|الكراء|كرا|العربون|التسبيق|مول)"),
+            "manual.alert", Pattern.compile(
+                    "(?iu)(?:alerte|pr[ée]viens[- ]moi|avertis[- ]moi|notify me when|alert me|let me know when"
+                            + "|3lemni|nebbehni|نبهني|علمني ملي|تنبيه)"));
     private static final Pattern NAME = Pattern.compile(
             "(?:appel[ée]e?s?|nomm[ée]e?s?|qui s'appelle|s'appelle|intitul[ée]e?s?|du nom de|nom ?:|au nom de"
                     + "|called|named|name is|titled"
@@ -68,6 +90,10 @@ class ActionReader {
     private static final Pattern AFTER_NAME = Pattern.compile(
             "\\s+(?:qui|avec|with|where|about|et (?:d[ée]cris|ajoute)|and (?:describe|add)|w fiha|fiha|bach|و ?فيها|فيها|باش|وصفها)"
                     + "\\s.*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    /** "A post in Casablanca": probably a community, without the word. */
+    private static final Pattern IN = Pattern.compile(
+            START + "(?:dans|in|sur|f|fi|ف|في)\\s+(\\p{L}[\\p{L}\\p{N} '-]{1,40})$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern CONTENT = Pattern.compile("[:：]\\s*(.{2,})$", Pattern.DOTALL);
 
     private final RuleBasedQueryParser parser;
@@ -80,8 +106,15 @@ class ActionReader {
         this.fields = fields;
     }
 
-    /** @param targetName community to write in, or null */
-    record Order(ActionDraft draft, String targetName) {
+    /**
+     * @param targetName community to write in, or null
+     * @param isGuess    the sentence does not say that it is a community
+     */
+    record Order(ActionDraft draft, String targetName, boolean isGuess) {
+
+        Order(ActionDraft draft, String targetName) {
+            this(draft, targetName, false);
+        }
     }
 
     /** Quick and without any search, to know whether a sentence can be answered when the model is off. */
@@ -89,6 +122,9 @@ class ActionReader {
         String text = message.replace('’', '\'');
         if (QUESTION.matcher(text).find()) {
             return Optional.empty();
+        }
+        if (OFFER.matcher(text).find() && PROPOSE.matcher(text).find() && !ANSWERS_AN_OFFER.matcher(text).find()) {
+            return Optional.of(ActionType.MAKE_OFFER);
         }
         // What comes after the colon is the post itself, and may contain any word.
         String order = CONTENT.matcher(text).replaceFirst("");
@@ -105,13 +141,29 @@ class ActionReader {
         return Optional.empty();
     }
 
+    /** Key of the text that says what DarAI does not do. */
+    static Optional<String> manual(String message) {
+        String text = CONTENT.matcher(message.replace('’', '\'')).replaceFirst("");
+        return MANUAL.entrySet().stream().filter(entry -> entry.getValue().matcher(text).find())
+                .map(Map.Entry::getKey).sorted().findFirst();
+    }
+
     Optional<Order> read(String message, Jwt jwt) {
         String text = message.replace('’', '\'').strip();
         return typeOf(text).map(type -> switch (type) {
             case CREATE_COMMUNITY -> new Order(newCommunity(text, jwt), null);
             case WRITE_POST -> newPost(text, jwt);
+            case MAKE_OFFER -> new Order(newOffer(text, jwt), null);
             default -> new Order(newListing(text, jwt), null);
         });
+    }
+
+    private ActionDraft newOffer(String text, Jwt jwt) {
+        ActionDraft draft = ActionDraft.of(ActionType.MAKE_OFFER);
+        ListingSearchRequest understood = parser.parse(text, 0, 1);
+        BigDecimal amount = understood.maxPrice() != null ? understood.maxPrice() : understood.minPrice();
+        return amount == null ? draft
+                : fill(draft, "amount", amount.toPlainString(), jwt).orElse(draft);
     }
 
     private ActionDraft newCommunity(String text, Jwt jwt) {
@@ -143,7 +195,11 @@ class ActionReader {
                     .replaceAll("[«»\"“”.,!?؟،]", " ").strip()
                     .replaceFirst("(?iu)^(?:de|des|du|d'|of|dyal|dial|ديال|تاع)\\s*", "").strip();
         }
-        return new Order(draft, name == null || name.length() < 2 ? null : name);
+        if (name == null) {
+            Matcher place = IN.matcher(order.strip());
+            return new Order(draft, place.find() ? place.group(1).strip() : null, true);
+        }
+        return new Order(draft, name.length() < 2 ? null : name);
     }
 
     /** The words of a search describe the home as well; only the order itself is taken away. */

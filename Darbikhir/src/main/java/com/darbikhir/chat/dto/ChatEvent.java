@@ -19,7 +19,8 @@ public sealed interface ChatEvent {
     /** Name of the server-sent event. */
     String name();
 
-    record Started(UUID conversationId) implements ChatEvent {
+    /** @param language of the answer, for the words that the application adds around it */
+    record Started(UUID conversationId, String language) implements ChatEvent {
         @Override
         public String name() {
             return "started";
@@ -111,8 +112,12 @@ public sealed interface ChatEvent {
         }
     }
 
-    /** Answers the member can give with one tap. */
-    record Suggestions(List<String> suggestions) implements ChatEvent {
+    /**
+     * What the member can answer with one tap.
+     *
+     * @param isChoice true for the answers to a question; false for searches that give a result, now and later
+     */
+    record Suggestions(List<String> suggestions, boolean isChoice) implements ChatEvent {
         @Override
         public String name() {
             return "suggestions";

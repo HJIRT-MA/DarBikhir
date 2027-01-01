@@ -169,8 +169,13 @@ class ChatTools {
             criteria = criteria.withPlace(places.places().getFirst(), null);
             unknownWords = places.ignoredWords();
         }
-        criteria = refined(criteria, arguments, message, conversation.shown());
+        return show(refined(criteria, arguments, message, conversation.shown()), unknownWords, conversation, jwt, events);
+    }
 
+    private Answered show(
+            ListingCriteria criteria, List<String> unknownWords, ChatConversation conversation, Jwt jwt,
+            Consumer<ChatEvent> events) {
+        ReplyLanguage language = conversation.language();
         ListingFinder.Found found = listingFinder.find(criteria, jwt);
         conversation.show(criteria, found.listings());
         events.accept(new ChatEvent.Listings(found.listings(), found.total(), toEvent(criteria)));
@@ -184,15 +189,27 @@ class ChatTools {
             result.put("wordsNotFoundInPlaceName", unknownWords);
         }
         if (found.listings().isEmpty()) {
-            result.put("alternatives", found.alternatives());
-            if (!found.alternatives().isEmpty()) {
-                events.accept(new ChatEvent.Suggestions(found.alternatives().stream()
-                        .map(ListingFinder.Alternative::suggestion).toList()));
+            List<String> suggestions = new ArrayList<>();
+            for (ListingFinder.Alternative alternative : found.alternatives()) {
+                String suggestion = answers.suggestion(language, alternative);
+                suggestions.add(suggestion);
+                conversation.suggest(suggestion, alternative.criteria());
+            }
+            result.put("suggestedButtons", suggestions);
+            if (!suggestions.isEmpty()) {
+                events.accept(new ChatEvent.Suggestions(suggestions, false));
             }
         } else {
             result.put("shownAsCards", summaries(found.listings(), criteria.place() != null));
         }
-        return new Answered(result, answers.found(conversation.language(), found, criteria.place(), unknownWords));
+        return new Answered(result, answers.found(language, found, criteria.place(), unknownWords));
+    }
+
+    /** A tap on a suggestion: the search that was counted, without the model. */
+    Optional<String> suggested(
+            String text, ChatConversation conversation, Jwt jwt, Consumer<ChatEvent> events) {
+        return conversation.suggestion(text)
+                .map(criteria -> show(criteria, List.of(), conversation, jwt, events).answer());
     }
 
     private static ListingCriteria refined(
@@ -367,7 +384,7 @@ class ChatTools {
             ToolArguments arguments, ChatConversation conversation, Consumer<ChatEvent> events) {
         return guide.find(arguments.text("topic").orElse(""), SecurityContextHolder.getContext().getAuthentication())
                 .<Object>map(topic -> {
-                    events.accept(new ChatEvent.Screen(topic.button(), topic.route(), false));
+                    events.accept(new ChatEvent.Screen(topic.buttonIn(conversation.language()), topic.route(), false));
                     List<String> steps = topic.stepsIn(conversation.language());
                     return new Answered(Map.of("steps", steps, "button", topic.button()),
                             answers.steps(conversation.language(), steps));
@@ -384,7 +401,7 @@ class ChatTools {
             return explainApp(arguments, conversation, events);
         }
         AppGuide.Topic topic = guide.find(name, member).orElseThrow();
-        events.accept(new ChatEvent.Screen(topic.button(), topic.route(), true));
+        events.accept(new ChatEvent.Screen(topic.buttonIn(conversation.language()), topic.route(), true));
         return new Answered(Map.of("opened", topic.button()), answers.say(conversation.language(), "say.open"));
     }
 

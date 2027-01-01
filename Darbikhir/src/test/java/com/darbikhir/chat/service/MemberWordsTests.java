@@ -44,7 +44,9 @@ class MemberWordsTests {
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "une maison plutôt | true",
-            "bghit dar | true",
+            "bghit dar | false",
+            "كانقلب على ضار | false",
+            "bghit villa | true",
             "ghir li fihom 2 byout | false",
             "sift message l moul dar | false",
             "عيط لمول الدار | false",
@@ -52,6 +54,22 @@ class MemberWordsTests {
     })
     void readsWhenATypeMayBeNamed(String text, boolean expected) {
         assertThat(MemberWords.mayNameAType(text)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "كانقلب على ضار حدا مدرسة emsi orangers | true",
+            "bghit dar 9rib l EMSI | true",
+            "je cherche un studio à Agdal | true",
+            "I need a room in Rabat | true",
+            "فين كاينة مدرسة emsi | false",
+            "où se trouve l'appartement | false",
+            "comment trouver un logement ? | false",
+            "bghit nhder m3a moul dar | false",
+            "je cherche une école | false",
+    })
+    void readsThatTheMemberLooksForAHome(String text, boolean expected) {
+        assertThat(MemberWords.searchForAHome(text)).isEqualTo(expected);
     }
 
     @ParameterizedTest

@@ -70,6 +70,11 @@ final class AnswerGuard implements Consumer<String> {
         return accepted.toString().strip();
     }
 
+    /** What was held back will not be said. */
+    void forget() {
+        accepted.setLength(0);
+    }
+
     private void release(String sentence) {
         if (sentence.isBlank() && accepted.isEmpty() || !isTrusted(sentence)) {
             return;

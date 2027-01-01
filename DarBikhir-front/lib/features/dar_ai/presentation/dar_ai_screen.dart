@@ -18,6 +18,7 @@ import '../../listings/presentation/listing_form_screen.dart';
 import '../models/dar_ai.dart';
 import 'dar_ai_button.dart';
 import 'dar_ai_controller.dart';
+import 'dar_ai_words.dart';
 import 'text_side.dart';
 import 'widgets/action_editor.dart';
 import 'widgets/chat_listing_card.dart';
@@ -252,17 +253,18 @@ class _DarAiScreenState extends State<DarAiScreen> {
                         child: waiting != null
                             ? _buildSignIn(waiting)
                             : exchanges.isEmpty
-                            ? _buildWelcome()
-                            : ListView.builder(
-                                controller: _scrollController,
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                                itemCount: exchanges.length,
-                                itemBuilder: (context, index) => _buildExchange(
-                                  exchanges[index],
-                                  isLast: index == exchanges.length - 1,
-                                ),
-                              ),
+                                ? _buildWelcome()
+                                : ListView.builder(
+                                    controller: _scrollController,
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 16, 16, 8),
+                                    itemCount: exchanges.length,
+                                    itemBuilder: (context, index) =>
+                                        _buildExchange(
+                                      exchanges[index],
+                                      isLast: index == exchanges.length - 1,
+                                    ),
+                                  ),
                       ),
                       _buildInput(),
                     ],
@@ -324,6 +326,7 @@ class _DarAiScreenState extends State<DarAiScreen> {
 
   Widget _buildExchange(Exchange exchange, {required bool isLast}) {
     final error = exchange.error;
+    final words = exchange.words;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -334,12 +337,18 @@ class _DarAiScreenState extends State<DarAiScreen> {
         for (final part in exchange.parts)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _buildPart(exchange, part, isLast: isLast),
+            // The cards are laid out like the sentence above them.
+            child: Directionality(
+              textDirection: words.language.isRightToLeft
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
+              child: _buildPart(exchange, part, isLast: isLast),
+            ),
           ),
         if (exchange.isWriting)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: _Working(tool: exchange.tool),
+            child: _Working(tool: exchange.tool, words: words),
           ),
         if (error != null) ...[
           ErrorMessage(message: error),
@@ -349,11 +358,11 @@ class _DarAiScreenState extends State<DarAiScreen> {
               children: [
                 TextButton(
                   onPressed: () => context.go(AppRoutes.explore),
-                  child: const Text('Recherche habituelle'),
+                  child: Text(words.say('usualSearch')),
                 ),
                 TextButton(
                   onPressed: _controller.retry,
-                  child: const Text('Réessayer'),
+                  child: Text(words.say('retry')),
                 ),
               ],
             ),
@@ -363,13 +372,14 @@ class _DarAiScreenState extends State<DarAiScreen> {
     );
   }
 
-  Widget _buildPart(Exchange exchange, AnswerPart part, {required bool isLast}) =>
+  Widget _buildPart(Exchange exchange, AnswerPart part,
+          {required bool isLast}) =>
       switch (part) {
         TextPart(:final text) => Align(
             alignment: AlignmentDirectional.centerStart,
             child: _Bubble(text: text, isMine: false),
           ),
-        ListingsPart() => _buildListings(part),
+        ListingsPart() => _buildListings(part, exchange.words),
         MapPart(:final pins) => Align(
             alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
@@ -377,8 +387,8 @@ class _DarAiScreenState extends State<DarAiScreen> {
               icon: const Icon(Icons.map_outlined, size: 18),
               label: Text(
                 pins.length == 1
-                    ? 'Revoir l’annonce sur la carte'
-                    : 'Revoir les ${pins.length} annonces sur la carte',
+                    ? exchange.words.say('seeAgainOne')
+                    : exchange.words.say('seeAgain', n: pins.length),
               ),
             ),
           ),
@@ -394,10 +404,10 @@ class _DarAiScreenState extends State<DarAiScreen> {
                       color: DarBikhirColors.primaryGreen,
                     ),
                     title: Text(place.name),
-                    subtitle: Text(place.subtitle),
-                    trailing: const Icon(
+                    subtitle: Text(exchange.words.place(place)),
+                    trailing: Icon(
                       Icons.map_outlined,
-                      semanticLabel: 'Voir sur la carte',
+                      semanticLabel: exchange.words.say('seeOnMap'),
                     ),
                   ),
               ],
@@ -443,19 +453,20 @@ class _DarAiScreenState extends State<DarAiScreen> {
               ],
             ),
           ),
-        // An older suggestion would change another search than the one it was made for.
-        SuggestionsPart(:final suggestions) => isLast && !exchange.isWriting
-            ? Wrap(
-                spacing: 8,
-                children: [
-                  for (final suggestion in suggestions)
-                    ActionChip(
-                      label: Text(suggestion),
-                      onPressed: () => _ask(suggestion, isSuggested: true),
-                    ),
-                ],
-              )
-            : const SizedBox.shrink(),
+        // A suggested search still gives its result later; an old question has no answer any more.
+        SuggestionsPart(:final suggestions, :final isChoice) =>
+          (isLast ? !exchange.isWriting : !isChoice)
+              ? Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final suggestion in suggestions)
+                      ActionChip(
+                        label: Text(readable(suggestion)),
+                        onPressed: () => _ask(suggestion, isSuggested: true),
+                      ),
+                  ],
+                )
+              : const SizedBox.shrink(),
         ConfirmationPart() => ConfirmationCard(
             key: ValueKey(part.id),
             confirmation: part,
@@ -500,24 +511,14 @@ class _DarAiScreenState extends State<DarAiScreen> {
     );
   }
 
-  Widget _buildListings(ListingsPart part) {
+  Widget _buildListings(ListingsPart part, DarAiWords words) {
     final theme = Theme.of(context);
-    final labels = part.criteria.labels;
     final count = part.pins.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          [
-            part.total == 0
-                ? 'Aucune annonce'
-                : count < part.total
-                    ? '$count premières annonces sur ${part.total}'
-                    : count == 1
-                        ? '1 annonce'
-                        : '$count annonces',
-            ...labels,
-          ].join(' · '),
+          readable(words.found(part)),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w600,
@@ -529,6 +530,7 @@ class _DarAiScreenState extends State<DarAiScreen> {
             child: ChatListingCard(
               key: ValueKey('chat-${pin.id}'),
               pin: pin,
+              words: words,
               photoUrl: _photoUrl(pin),
               onOpen: () => context.push(AppRoutes.listing(pin.id)),
               onShowOnMap: () => _showOnMap([pin]),
@@ -540,7 +542,7 @@ class _DarAiScreenState extends State<DarAiScreen> {
             child: OutlinedButton.icon(
               onPressed: () => _showOnMap(part.pins),
               icon: const Icon(Icons.map_outlined, size: 18),
-              label: Text('Voir les $count sur la carte'),
+              label: Text(words.say('seeAllOnMap', n: count)),
             ),
           ),
       ],
@@ -552,18 +554,22 @@ class _DarAiScreenState extends State<DarAiScreen> {
         child: Row(
           children: [
             Expanded(
-              child: TextField(
-                controller: _textController,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: DarAiController.maxLength,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                decoration: const InputDecoration(
-                  hintText: 'Votre question',
-                  counterText: '',
-                  border: OutlineInputBorder(),
-                  isDense: true,
+              child: ValueListenableBuilder(
+                valueListenable: _textController,
+                builder: (context, value, _) => TextField(
+                  controller: _textController,
+                  textDirection: value.text.isEmpty ? null : sideOf(value.text),
+                  minLines: 1,
+                  maxLines: 4,
+                  maxLength: DarAiController.maxLength,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _send(),
+                  decoration: const InputDecoration(
+                    hintText: 'Votre question',
+                    counterText: '',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
                 ),
               ),
             ),
@@ -594,12 +600,11 @@ class _Bubble extends StatelessWidget {
           color:
               isMine ? DarBikhirColors.primaryGreen : DarBikhirColors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: isMine
-              ? null
-              : Border.all(color: Theme.of(context).dividerColor),
+          border:
+              isMine ? null : Border.all(color: Theme.of(context).dividerColor),
         ),
         child: SelectableText(
-          text,
+          readable(text),
           textDirection: sideOf(text),
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: isMine ? Colors.white : null,
@@ -610,25 +615,29 @@ class _Bubble extends StatelessWidget {
 }
 
 class _Working extends StatelessWidget {
-  const _Working({required this.tool});
+  const _Working({required this.tool, required this.words});
 
   final String? tool;
+  final DarAiWords words;
 
-  String get _label => switch (tool) {
-        'search_listings' => 'Recherche des annonces…',
-        'get_listing_details' => 'Lecture de l’annonce…',
-        'find_place' => 'Recherche du lieu…',
-        'search_communities' => 'Recherche des communautés…',
-        'my_listings' ||
-        'my_favorites' ||
-        'my_conversations' ||
-        'my_notifications' ||
-        'my_prospects' ||
-        'search_posts' =>
-          'Lecture…',
-        null || 'explain_app' || 'open_screen' => 'DarAI réfléchit…',
-        _ => 'Préparation…',
-      };
+  String get _label => words.say(
+        switch (tool) {
+          'search_listings' ||
+          'find_place' ||
+          'search_communities' ||
+          'search_posts' =>
+            'searching',
+          'get_listing_details' ||
+          'my_listings' ||
+          'my_favorites' ||
+          'my_conversations' ||
+          'my_notifications' ||
+          'my_prospects' =>
+            'reading',
+          null || 'explain_app' || 'open_screen' || 'show_on_map' => 'thinking',
+          _ => 'preparing',
+        },
+      );
 
   @override
   Widget build(BuildContext context) => Semantics(

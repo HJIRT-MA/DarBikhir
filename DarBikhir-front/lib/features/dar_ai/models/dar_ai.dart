@@ -2,6 +2,7 @@ import '../../community/models/community.dart';
 import '../../explore/models/explore.dart';
 import '../../listings/data/photo_picker.dart';
 import '../../listings/models/listing.dart';
+import '../presentation/dar_ai_words.dart';
 
 /// What the server sends while DarAI answers. Same names as `ChatEvent` on the server.
 sealed class DarAiEvent {
@@ -10,7 +11,10 @@ sealed class DarAiEvent {
   /// Returns null for an event that this version of the app does not know.
   static DarAiEvent? fromJson(String name, Map<String, dynamic> json) =>
       switch (name) {
-        'started' => AnswerStarted(json['conversationId'] as String),
+        'started' => AnswerStarted(
+            json['conversationId'] as String,
+            language: DarAiLanguage.of(json['language'] as String?),
+          ),
         'working' => ToolStarted(json['tool'] as String),
         'text' => TextWritten(json['text'] as String),
         'listings' => PartAdded(ListingsPart.fromJson(json)),
@@ -32,6 +36,7 @@ sealed class DarAiEvent {
         'suggestions' => PartAdded(
             SuggestionsPart(
               (json['suggestions'] as List).whereType<String>().toList(),
+              isChoice: json['isChoice'] == true,
             ),
           ),
         'confirmation' => PartAdded(ConfirmationPart.fromJson(json)),
@@ -42,9 +47,13 @@ sealed class DarAiEvent {
 }
 
 class AnswerStarted extends DarAiEvent {
-  const AnswerStarted(this.conversationId);
+  const AnswerStarted(
+    this.conversationId, {
+    this.language = DarAiLanguage.french,
+  });
 
   final String conversationId;
+  final DarAiLanguage language;
 }
 
 class ToolStarted extends DarAiEvent {
@@ -82,10 +91,7 @@ sealed class AnswerPart {
 
   /// Something to tap, shown after the sentence that introduces it.
   bool get isButton => switch (this) {
-        ScreenPart() ||
-        SuggestionsPart() ||
-        ConfirmationPart() =>
-          true,
+        ScreenPart() || SuggestionsPart() || ConfirmationPart() => true,
         _ => false,
       };
 }
@@ -174,9 +180,12 @@ class ItemsPart extends AnswerPart {
 }
 
 class SuggestionsPart extends AnswerPart {
-  const SuggestionsPart(this.suggestions);
+  const SuggestionsPart(this.suggestions, {this.isChoice = false});
 
   final List<String> suggestions;
+
+  /// Answers to a question: an old question is not answered any more.
+  final bool isChoice;
 }
 
 enum ConfirmationStatus { waiting, sending, accepted, refused, expired }
@@ -410,8 +419,8 @@ class SearchCriteria {
         isFurnished: json['furnished'] as bool?,
         features: ListingFeature.values
             .where(
-              (feature) =>
-                  (json['features'] as List? ?? const []).contains(feature.code),
+              (feature) => (json['features'] as List? ?? const [])
+                  .contains(feature.code),
             )
             .toSet(),
       );
@@ -428,31 +437,6 @@ class SearchCriteria {
   final int? minBedrooms;
   final bool? isFurnished;
   final Set<ListingFeature> features;
-
-  /// Short labels, so that the member can check them.
-  List<String> get labels {
-    final min = minPrice;
-    final max = maxPrice;
-    final radius = radiusKm;
-    return [
-      if (placeName case final name?)
-        radius == null ? name : '$name · ${formatDistance(radius * 1000)}',
-      if (min != null && max != null)
-        '${formatPrice(min)} à ${formatPrice(max)}'
-      else if (max != null)
-        'Max ${formatPrice(max)}'
-      else if (min != null)
-        'Min ${formatPrice(min)}',
-      if (propertyType case final type?) type.label,
-      if (rentalType case final type?) type.label,
-      if (bedrooms case final count?)
-        count == 1 ? '1 chambre' : '$count chambres',
-      if (minBedrooms case final count?) '$count ch. ou plus',
-      if (isFurnished case final furnished?)
-        furnished ? 'Meublé' : 'Non meublé',
-      for (final feature in features) feature.label,
-    ];
-  }
 }
 
 List<ExplorePin> _pins(Map<String, dynamic> json) =>

@@ -9,18 +9,26 @@ import '../../listings/data/listing_repository.dart';
 import '../../listings/data/photo_picker.dart';
 import '../data/dar_ai_repository.dart';
 import '../models/dar_ai.dart';
+import 'dar_ai_words.dart';
 
 /// A question and its answer.
 class Exchange {
-  Exchange._(this.question, {required this.isSuggested});
+  Exchange._(
+    this.question, {
+    required this.isSuggested,
+    required this._language,
+  });
 
   final String question;
   final bool isSuggested;
   final List<AnswerPart> _parts = [];
+  DarAiLanguage _language;
   String? _tool;
   String? _error;
   bool _isWriting = true;
 
+  /// What the app writes around this answer.
+  DarAiWords get words => DarAiWords(_language);
   List<AnswerPart> get parts => List.unmodifiable(_parts);
 
   /// The tool that is running, to say why it takes time.
@@ -42,15 +50,6 @@ class DarAiController extends ChangeNotifier {
   static bool _always() => true;
 
   static const maxLength = 500;
-
-  static const _unavailable =
-      'DarAI ne répond pas pour le moment. Réessayez dans un instant, '
-      'ou utilisez la recherche habituelle.';
-  static const _busy =
-      'Beaucoup de personnes utilisent DarAI en ce moment. '
-      'Réessayez dans une minute.';
-
-  static const _notDone = 'Cette action n’a pas pu être faite. Réessayez.';
 
   final DarAiRepository _repository;
 
@@ -89,7 +88,11 @@ class DarAiController extends ChangeNotifier {
       _notify();
       return;
     }
-    final exchange = Exchange._(question, isSuggested: isSuggested);
+    final exchange = Exchange._(
+      question,
+      isSuggested: isSuggested,
+      language: _exchanges.lastOrNull?._language ?? DarAiLanguage.french,
+    );
     _exchanges.add(exchange);
     _notify();
     await _answer(exchange);
@@ -118,7 +121,7 @@ class DarAiController extends ChangeNotifier {
         hasEnded = event is AnswerFinished || event is AnswerFailed;
         _apply(exchange, event);
       }
-      if (!hasEnded) exchange._error = _unavailable;
+      if (!hasEnded) exchange._error = exchange.words.say('unavailable');
     } on AppException catch (e) {
       if (cancelToken.isCancelled) return;
       if (e.type == AppErrorType.notFound && knownConversation != null) {
@@ -127,17 +130,14 @@ class DarAiController extends ChangeNotifier {
         return _answer(exchange);
       }
       exchange._error = switch (e.type) {
-        AppErrorType.conflict =>
-          'DarAI termine sa réponse précédente. Réessayez dans un instant.',
-        AppErrorType.tooManyRequests =>
-          'Vous avez envoyé beaucoup de messages. Réessayez dans une heure, '
-              'ou utilisez la recherche habituelle.',
-        AppErrorType.backendUnavailable => _unavailable,
+        AppErrorType.conflict => exchange.words.say('stillAnswering'),
+        AppErrorType.tooManyRequests => exchange.words.say('tooMany'),
+        AppErrorType.backendUnavailable => exchange.words.say('unavailable'),
         _ => e.message,
       };
     } catch (_) {
       if (cancelToken.isCancelled) return;
-      exchange._error = _unavailable;
+      exchange._error = exchange.words.say('unavailable');
     }
     exchange
       .._isWriting = false
@@ -148,8 +148,9 @@ class DarAiController extends ChangeNotifier {
   void _apply(Exchange exchange, DarAiEvent event) {
     final parts = exchange._parts;
     switch (event) {
-      case AnswerStarted(:final conversationId):
+      case AnswerStarted(:final conversationId, :final language):
         _conversationId = conversationId;
+        exchange._language = language;
       case ToolStarted(:final tool):
         exchange._tool = tool;
       case TextWritten(:final text):
@@ -170,7 +171,7 @@ class DarAiController extends ChangeNotifier {
           onScreenRequested?.call(part.route);
         }
       case AnswerFailed(:final isBusy):
-        exchange._error = isBusy ? _busy : _unavailable;
+        exchange._error = exchange.words.say(isBusy ? 'busy' : 'unavailable');
       case AnswerFinished():
         break;
     }
@@ -221,7 +222,7 @@ class DarAiController extends ChangeNotifier {
     } on AppException catch (e) {
       _fail(card, e);
     } catch (_) {
-      _replace(card.id, card.copyWith(error: _notDone));
+      _replace(card.id, card.copyWith(error: _wordsOf(card.id).say('notDone')));
     }
   }
 
@@ -256,7 +257,7 @@ class DarAiController extends ChangeNotifier {
     } on AppException catch (e) {
       error = e.message;
     } catch (_) {
-      error = _notDone;
+      error = _wordsOf(card.id).say('notDone');
     }
     _replace(
       card.id,
@@ -290,14 +291,13 @@ class DarAiController extends ChangeNotifier {
     }
     _replace(card.id, card.copyWith(status: ConfirmationStatus.sending));
     try {
-      final edited =
-          await _repository.edit(conversationId, card.id, values);
+      final edited = await _repository.edit(conversationId, card.id, values);
       _replace(card.id, edited.card?.copyWith(photos: card.photos) ?? card);
       return edited.problems;
     } on AppException catch (e) {
       _fail(card, e);
     } catch (_) {
-      _replace(card.id, card.copyWith(error: _notDone));
+      _replace(card.id, card.copyWith(error: _wordsOf(card.id).say('notDone')));
     }
     return const {};
   }
@@ -322,14 +322,22 @@ class DarAiController extends ChangeNotifier {
         status:
             isExpired ? ConfirmationStatus.expired : ConfirmationStatus.waiting,
         error: isExpired
-            ? 'Cette demande n’est plus valable : elle a déjà été traitée, '
-                'ou elle date de plus d’une heure.'
+            ? _wordsOf(card.id).say('expired')
             : isExplained
                 ? e.serverMessage ?? e.message
                 : e.message,
       ),
     );
   }
+
+  DarAiWords _wordsOf(String confirmationId) => _exchanges
+      .firstWhere(
+        (exchange) => exchange._parts.any(
+          (part) => part is ConfirmationPart && part.id == confirmationId,
+        ),
+        orElse: () => _exchanges.last,
+      )
+      .words;
 
   ConfirmationPart? _confirmation(String id) => _exchanges
       .expand((exchange) => exchange._parts)

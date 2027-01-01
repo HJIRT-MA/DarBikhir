@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -37,8 +38,11 @@ public class ListingFinder {
     private static final double DISTRICT_RADIUS_KM = 2;
     private static final double PLACE_RADIUS_KM = 3;
     private static final double UNKNOWN_CITY_RADIUS_KM = 15;
-    private static final double WIDER = 3;
+    private static final List<Double> WIDER_KM = List.of(5., 10., 20., 50.);
     private static final double MAX_RADIUS_KM = 50;
+    private static final int MAX_ALTERNATIVES = 5;
+    private static final int MAX_AREAS = 2;
+    private static final int MAX_CLOSE = 30;
 
     private final ListingRepository listingRepository;
     private final PlaceDirectory directory;
@@ -50,12 +54,16 @@ public class ListingFinder {
         this.userService = userService;
     }
 
-    /** @param alternatives one change that gives listings, only when nothing matches */
+    /** @param alternatives changes that give listings, only when nothing matches; empty when there is no listing */
     record Found(List<ExploreListingPinDto> listings, long total, List<Alternative> alternatives) {
     }
 
-    /** @param suggestion what the member can answer, in French like the rest of the application */
-    record Alternative(String change, String suggestion, long listings) {
+    /**
+     * @param change   key of {@code try.*} in answers.json
+     * @param value    the new price, distance or place
+     * @param listings how many it gives now, never zero
+     */
+    record Alternative(String change, String value, ListingCriteria criteria, long listings) {
     }
 
     @Transactional(readOnly = true)
@@ -76,48 +84,77 @@ public class ListingFinder {
         return new Found(listings, page.getTotalElements(), ids.isEmpty() ? alternatives(criteria) : List.of());
     }
 
-    /** One criterion is relaxed at a time, and only the changes that give a listing are offered. */
+    /** The smallest change first: one criterion at a time, then everything around, then everything there is. */
     private List<Alternative> alternatives(ListingCriteria criteria) {
         List<Alternative> found = new ArrayList<>();
+        boolean hasArea = criteria.place() != null;
+        if (hasArea) {
+            widerArea("radius", criteria).ifPresent(found::add);
+            found.addAll(nearbyAreas(criteria));
+        }
         if (criteria.maxPrice() != null) {
             ListingCriteria dearer = criteria.withPrices(criteria.maxPrice(), null).withSort(ListingSort.PRICE_ASC);
-            Page<Listing> cheapest = listingRepository.findAll(matching(dearer, false), firstPage(dearer));
-            cheapest.stream().findFirst().map(Listing::getPrice).ifPresent(price -> {
-                String amount = roundedUp(price).toPlainString();
-                found.add(new Alternative("raise the maximum price to " + amount + " DH",
-                        "Budget jusqu’à " + amount + " DH", count(criteria.withPrices(null, roundedUp(price)))));
-            });
+            listingRepository.findAll(matching(dearer, false), firstPage(dearer)).stream().findFirst()
+                    .map(Listing::getPrice).ifPresent(price -> add(found, "price", roundedUp(price).toPlainString(),
+                            criteria.withPrices(null, roundedUp(price))));
         }
         if (criteria.minPrice() != null) {
-            add(found, criteria.withPrices(null, criteria.maxPrice()),
-                    "remove the minimum price", "Sans prix minimum");
-        }
-        if (criteria.place() != null && criteria.place().kind() != PlaceKind.CITY) {
-            double radius = Math.min(MAX_RADIUS_KM, Math.ceil(radiusKm(criteria) * WIDER));
-            String distance = "%.0f km".formatted(radius);
-            add(found, criteria.withPlace(criteria.place(), radius),
-                    "search up to " + distance + " around", "Dans un rayon de " + distance);
+            add(found, "noMinimum", "", criteria.withPrices(null, criteria.maxPrice()));
         }
         if (criteria.bedrooms() != null || criteria.minBedrooms() != null) {
-            add(found, criteria.withBedrooms(null, null),
-                    "accept any number of bedrooms", "N’importe quel nombre de chambres");
+            add(found, "bedrooms", "", criteria.withBedrooms(null, null));
         }
         if (criteria.propertyType() != null) {
-            add(found, criteria.withPropertyType(null), "accept any type of property", "Tous les types de biens");
+            add(found, "type", "", criteria.withPropertyType(null));
         }
         if (criteria.furnished() != null) {
-            add(found, criteria.withFurnished(null), "accept furnished or not", "Meublé ou non");
+            add(found, "furnished", "", criteria.withFurnished(null));
         }
         if (!criteria.features().isEmpty()) {
-            add(found, criteria.withFeatures(Set.of()), "accept without the equipment", "Sans les équipements");
+            add(found, "features", "", criteria.withFeatures(Set.of()));
         }
-        return found;
+        if (found.isEmpty() && hasArea) {
+            ListingCriteria around = ListingCriteria.NONE.withPlace(criteria.place(), criteria.radiusKm());
+            add(found, "here", criteria.place().name(), around);
+            if (found.isEmpty()) {
+                widerArea("around", around).ifPresent(found::add);
+            }
+        }
+        if (found.isEmpty()) {
+            add(found, "all", "", ListingCriteria.NONE);
+        }
+        return found.stream().limit(MAX_ALTERNATIVES).toList();
     }
 
-    private void add(List<Alternative> found, ListingCriteria criteria, String change, String suggestion) {
+    private Optional<Alternative> widerArea(String change, ListingCriteria criteria) {
+        // A whole city has no distance until the member gives one.
+        double now = criteria.radiusKm() == null && criteria.place().kind() == PlaceKind.CITY
+                ? 0 : radiusKm(criteria);
+        return WIDER_KM.stream().filter(radius -> radius > now)
+                .map(radius -> criteria.withPlace(criteria.place(), radius))
+                .map(wider -> new Alternative(change, "%.0f".formatted(wider.radiusKm()), wider, count(wider)))
+                .filter(wider -> wider.listings() > 0).findFirst();
+    }
+
+    /** The districts, or the cities, of the closest listings that match everything else. */
+    private List<Alternative> nearbyAreas(ListingCriteria criteria) {
+        GeoPoint center = center(criteria.place());
+        Specification<Listing> around = matching(criteria.withPlace(null, null), false)
+                .and(ListingAreaSpecifications.within(center, 1_000 * MAX_RADIUS_KM))
+                .and(ListingAreaSpecifications.closestFirst(center));
+        return listingRepository.findAll(around, PageRequest.of(0, MAX_CLOSE)).stream()
+                .map(Listing::getZoneKey).distinct()
+                .flatMap(key -> directory.all().stream().filter(area -> area.key().equals(key)))
+                .filter(area -> !area.key().equals(criteria.place().zoneKey()))
+                .map(area -> criteria.withPlace(PlaceFinder.toResponse(area), null))
+                .map(there -> new Alternative("area", there.place().name(), there, count(there)))
+                .filter(there -> there.listings() > 0).limit(MAX_AREAS).toList();
+    }
+
+    private void add(List<Alternative> found, String change, String value, ListingCriteria criteria) {
         long listings = count(criteria);
         if (listings > 0) {
-            found.add(new Alternative(change, suggestion, listings));
+            found.add(new Alternative(change, value, criteria, listings));
         }
     }
 

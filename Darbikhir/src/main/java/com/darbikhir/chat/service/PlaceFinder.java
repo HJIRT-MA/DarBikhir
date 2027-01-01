@@ -67,7 +67,7 @@ class PlaceFinder {
         return place.center().distanceTo(new GeoPoint(near.lat(), near.lng()));
     }
 
-    private static PlaceResponse toResponse(Place place) {
+    static PlaceResponse toResponse(Place place) {
         PlaceKind kind = switch (place.kind()) {
             case CITY -> PlaceKind.CITY;
             case DISTRICT -> PlaceKind.DISTRICT;

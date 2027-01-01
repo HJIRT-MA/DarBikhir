@@ -43,7 +43,7 @@ class ConfirmationCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                confirmation.title,
+                readable(confirmation.title),
                 style: theme.textTheme.titleSmall
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
@@ -91,7 +91,8 @@ class ConfirmationCard extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: ListingThumbnail(url: photoUrl, title: pin.title, size: 52),
+              child:
+                  ListingThumbnail(url: photoUrl, title: pin.title, size: 52),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -198,7 +199,9 @@ class ConfirmationCard extends StatelessWidget {
                 color: DarBikhirColors.primaryGreen,
               ),
               const SizedBox(width: 6),
-              Expanded(child: Text(text, textDirection: sideOf(text))),
+              Expanded(
+                child: Text(readable(text), textDirection: sideOf(text)),
+              ),
             ],
           ),
         ),
@@ -246,7 +249,10 @@ class _FieldRow extends StatelessWidget {
           // Read in its own direction, but always on the side of its label.
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Text(field.text, textDirection: sideOf(field.text)),
+            child: Text(
+              readable(field.text),
+              textDirection: sideOf(field.text),
+            ),
           ),
         ],
       ),

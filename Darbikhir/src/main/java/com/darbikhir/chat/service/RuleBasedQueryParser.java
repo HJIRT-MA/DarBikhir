@@ -119,7 +119,13 @@ public class RuleBasedQueryParser {
             "في", "من", "على", "مع", "عن", "الى", "بدون", "بلا", "اقل", "اكثر", "بين", "و", "او",
             "بغيت", "ابحث", "اريد", "للكراء", "كراء", "ايجار", "درهم", "دراهم", "حي", "منطقة",
             "نظيف", "جميل", "جميلة", "كبير", "كبيرة", "صغير", "صغيرة", "مشرق", "حديث",
-            "قريب", "بعيد", "جديد", "جديدة", "متاح", "متاحة", "اليوم", "غدا", "شهر", "ماشي"
+            "قريب", "بعيد", "جديد", "جديدة", "متاح", "متاحة", "اليوم", "غدا", "شهر", "ماشي",
+            "كانقلب", "كنقلب", "كانقلبو", "كنقلبو", "نقلب", "نقلبو", "قلب", "ليا", "لينا", "باغي", "باغية", "بغينا", "خصني",
+            "خاصني", "عافاك", "شي", "واحد", "واحدة", "حدا", "قريبة", "جنب", "قرب", "ديال", "ديالي", "نكري", "نكريو", "لكرا",
+            "سكن", "سكنى", "مسكن", "اريده", "ابغي", "كنبغي", "زوين", "زوينة", "رخيص", "رخيصة", "فيها", "لي", "اللي", "هو", "هي",
+            "kan9elleb", "kan9eleb", "kan9leb", "kanqelleb", "kanqleb", "n9elleb", "n9eleb", "n9leb", "9elleb", "3la", "ela",
+            "9rib", "9riba", "qrib", "qriba", "7da", "hda", "khassni", "khasni", "lia", "liya", "3afak", "baghi", "nekri", "nkri",
+            "homes", "houses", "school", "ecole"
     ).map(RuleBasedQueryParser::normalizeLetters).collect(Collectors.toUnmodifiableSet());
 
     private static final String NUMBER =
@@ -267,7 +273,7 @@ public class RuleBasedQueryParser {
         if (consumeAny(text, "appartement", "appart", "apart", "apartment", "flat", "bartma", "birtma", "شقة")) {
             return PropertyType.APARTMENT;
         }
-        if (consumeAny(text, "maison", "villa", "house", "home", "دار", "منزل", "فيلا")
+        if (consumeAny(text, "maison", "villa", "house", "home", "دار", "ضار", "منزل", "فيلا")
                 || consume(text, TRADITIONAL_HOUSE)) {
             return PropertyType.HOUSE;
         }

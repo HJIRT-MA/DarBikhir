@@ -157,6 +157,10 @@ class ChatActionIntegrationTests extends ChatTestBase {
         String post = accept(card).path("route").asString().substring("/posts/".length());
         read(member, "/communities/" + slug + "/posts").andExpect(jsonPath("$.content[0].id").value(post));
 
+        calls("post_action", "{\"action\": \"COMMENT\", \"body\": \"شكرا\"}");
+        accept(only(ask("كتب فيه تعليق: شكرا"), "confirmation"));
+        read(member, "/posts/" + post + "/comments").andExpect(jsonPath("$.content[0].body").value("شكرا"));
+
         calls("search_posts", "{\"which\": \"MINE\"}");
         assertThat(only(ask("montre mes publications"), "items").at("/items/0/route").asString())
                 .isEqualTo("/posts/" + post);
@@ -175,6 +179,13 @@ class ChatActionIntegrationTests extends ChatTestBase {
                 "confirmation");
         assertThat(valueOf(card, "body")).isEqualTo("je cherche un colocataire");
         assertThat(card.path("target").asString()).isEqualTo(name);
+
+        // Without the word "community", and when the place is none of them.
+        conversationId = null;
+        card = only(ask("Publie un post dans " + name + " : bonjour"), "confirmation");
+        assertThat(card.path("target").asString()).isEqualTo(name);
+        conversationId = null;
+        assertThat(named(ask("Publie un post dans l’application : bonjour"), "confirmation")).isEmpty();
     }
 
     @Test
@@ -280,7 +291,6 @@ class ChatActionIntegrationTests extends ChatTestBase {
     @Test
     void anOfferIsMadeThenAcceptedWithTheAmountOfTheCard() throws Exception {
         String conversation = conversation();
-        calls("conversation_action", "{\"action\": \"MAKE_OFFER\"}");
         assertThat(textOf(ask("je veux faire une offre"))).isEqualTo("Quel montant proposez-vous, en dirhams ?");
         accept(only(ask("2 700"), "confirmation"));
 

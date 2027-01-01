@@ -24,7 +24,19 @@ final class MemberWords {
             PropertyType.STUDIO, words("studios?|stoudio|ستوديو|استوديو|سطوديو"));
 
     private static final Pattern OTHER_TYPES = words(
-            "maisons?|villas?|riads?|houses?|chambres?|rooms?|dar|diour|bit|دار|ديور|منزل|بيت|فيلا|غرفة");
+            "maisons?|villas?|riads?|houses?|chambres?|rooms?|bit|منزل|بيت|فيلا|غرفة");
+
+    /** In Darija, "dar" is any home. */
+    private static final Pattern HOMES = words(
+            "dar|diour|dyour|dour|logements?|maisons?|villas?|riads?|houses?|homes?|chambres?|rooms?|colocations?"
+                    + "|[وفلب]?(?:ال)?(?:دار|ضار|ديور|ضيور|سكن|سكنى|منزل|بيت|فيلا|غرفة|مسكن)");
+    private static final Pattern SEARCHES = words(
+            "cherche|cherchons|chercher|recherche|trouve|trouver|trouve-moi|veux|voudrais|besoin"
+                    + "|looking for|find|search|want|need"
+                    + "|bghit|bghina|baghi|kan9elleb|kan9eleb|kan9leb|kanqelleb|kanqleb|n9elleb|n9eleb|n9leb|9elleb|khassni|khasni"
+                    + "|كا?نقلبو?|نقلبو?|قلب|قلبي|بغيت|بغينا|باغي|باغية|خصني|خاصني|أبحث|ابحث|أريد|اريد|نبحث|ابغي|كنبغي");
+    private static final Pattern WHERE = words(
+            "où|ou se trouve|ou est|where|fin|fine|finhowa|فين|فينها|فينهو|أين|اين|comment|how|kifach|kifash|كيفاش|كيف");
 
     /** "Moul dar" is the owner, not a house. */
     private static final Pattern OWNER = words("moul (?:l ?)?dar|mol (?:l ?)?dar|ل?مول الدار|ل?مولات الدار");
@@ -51,6 +63,18 @@ final class MemberWords {
     static boolean mayNameAType(String text) {
         return OTHER_TYPES.matcher(OWNER.matcher(text).replaceAll(" ")).find()
                 || TYPES.values().stream().anyMatch(type -> type.matcher(text).find());
+    }
+
+    /** A sentence about a home, which is not a question about the way to a place or about the application. */
+    static boolean speakOfAHome(String text) {
+        String said = OWNER.matcher(text).replaceAll(" ");
+        return !WHERE.matcher(said).find() && (HOMES.matcher(said).find()
+                || TYPES.values().stream().anyMatch(type -> type.matcher(said).find()));
+    }
+
+    /** "I am looking for a home": nothing has to be asked before searching. */
+    static boolean searchForAHome(String text) {
+        return speakOfAHome(text) && SEARCHES.matcher(text).find();
     }
 
     private static Pattern words(String words) {

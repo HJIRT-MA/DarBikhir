@@ -125,8 +125,10 @@ public class ChatService {
         String text = PlainText.require(request.text(), "Text");
         ChatConversation conversation = request.conversationId() == null
                 ? null : conversations.require(request.conversationId(), userId);
-        boolean isAnswer = conversation != null && conversation.pending() != null;
+        boolean isSuggestion = conversation != null && conversation.suggestion(text).isPresent();
+        boolean isAnswer = isSuggestion || conversation != null && conversation.pending() != null;
         if (!model.isConfigured() && !isAnswer && ActionReader.typeOf(text).isEmpty()
+                && ActionReader.manual(text).isEmpty()
                 && sentenceReader.search(text, jwt).isEmpty()) {
             throw new ServiceUnavailableException("DarAI is not available");
         }
@@ -154,13 +156,13 @@ public class ChatService {
         ChatConversation conversation = question.handle().conversation;
         boolean hasSlot = false;
         try {
-            events.accept(new ChatEvent.Started(conversation.id()));
+            events.accept(new ChatEvent.Started(conversation.id(), conversation.language().name()));
             hasSlot = slots.tryAcquire(MAX_WAIT.toMillis(), TimeUnit.MILLISECONDS);
             if (!hasSlot) {
                 events.accept(new ChatEvent.Failed(Reason.ASSISTANT_BUSY));
                 return;
             }
-            if (!prepareAction(conversation, question.text(), question.jwt(), events)) {
+            if (!answerAlone(conversation, question.text(), question.jwt(), events)) {
                 converse(conversation, question.text(), question.jwt(), events);
             }
             events.accept(new ChatEvent.Finished());
@@ -178,28 +180,24 @@ public class ChatService {
         }
     }
 
-    /** An answer to a question of DarAI, or an order that needs no model to be understood. */
-    private boolean prepareAction(
+    /** What needs no model: a suggestion, what DarAI never does, an answer to its question, a clear order. */
+    private boolean answerAlone(
             ChatConversation conversation, String text, Jwt jwt, Consumer<ChatEvent> events) {
-        ActionDesk.Pending pending = conversation.pending();
-        Optional<ActionReader.Order> order = pending == null || ActionReader.typeOf(text)
-                .filter(type -> type != pending.draft().type()).isPresent()
-                ? actionReader.read(text, jwt) : Optional.empty();
         ActionDesk.Reply reply;
-        try {
-            if (order.isPresent()) {
-                ActionDraft draft = order.get().draft();
-                reply = order.get().targetName() == null ? desk.prepare(draft, conversation, jwt)
-                        : desk.prepareFor(draft, order.get().targetName(), conversation, jwt);
-            } else if (pending != null) {
-                reply = desk.answer(pending, text, conversation, jwt);
-            } else {
-                return false;
-            }
-        } catch (ResourceNotFoundException | ForbiddenOperationException | BusinessRuleException
-                | TooManyRequestsException ex) {
+        Optional<String> suggested = tools.suggested(text, conversation, jwt, events);
+        // The answer to a question may contain any word.
+        Optional<String> manual = conversation.pending() == null ? ActionReader.manual(text) : Optional.empty();
+        if (suggested.isPresent()) {
             conversation.await(null);
-            reply = new ActionDesk.Reply(desk.explained(ex, null, conversation.language()).getMessage(), List.of());
+            reply = new ActionDesk.Reply(suggested.get(), List.of());
+        } else if (manual.isPresent()) {
+            conversation.await(null);
+            reply = new ActionDesk.Reply(answers.say(conversation.language(), manual.get()), List.of());
+        } else {
+            reply = prepareAction(conversation, text, jwt);
+        }
+        if (reply == null) {
+            return false;
         }
         reply.events().forEach(events);
         events.accept(new ChatEvent.Text(reply.text()));
@@ -210,8 +208,40 @@ public class ChatService {
         return true;
     }
 
+    /** @return null when the model has to understand the message */
+    private ActionDesk.Reply prepareAction(ChatConversation conversation, String text, Jwt jwt) {
+        ActionDesk.Pending pending = conversation.pending();
+        Optional<ActionReader.Order> order = pending == null || ActionReader.typeOf(text)
+                .filter(type -> type != pending.draft().type()).isPresent()
+                ? actionReader.read(text, jwt) : Optional.empty();
+        try {
+            if (order.isPresent()) {
+                ActionDraft draft = order.get().draft();
+                return order.get().targetName() == null ? desk.prepare(draft, conversation, jwt)
+                        : desk.prepareFor(draft, order.get(), conversation, jwt);
+            } else if (pending != null) {
+                return desk.answer(pending, text, conversation, jwt);
+            }
+            return null;
+        } catch (ResourceNotFoundException | ForbiddenOperationException | BusinessRuleException
+                | TooManyRequestsException ex) {
+            conversation.await(null);
+            return new ActionDesk.Reply(desk.explained(ex, null, conversation.language()).getMessage(), List.of());
+        }
+    }
+
     private void converse(ChatConversation conversation, String text, Jwt jwt, Consumer<ChatEvent> events) {
-        AnswerGuard guard = new AnswerGuard(written -> events.accept(new ChatEvent.Text(written)));
+        boolean isHomeSearch = MemberWords.searchForAHome(text);
+        // The first words of the model wait: it sometimes asks a question instead of searching.
+        StringBuilder held = new StringBuilder();
+        boolean[] isHeld = {isHomeSearch};
+        AnswerGuard guard = new AnswerGuard(written -> {
+            if (isHeld[0]) {
+                held.append(written);
+            } else {
+                events.accept(new ChatEvent.Text(written));
+            }
+        });
         List<ModelMessage> history = conversation.history();
         history.forEach(message -> guard.trust(message.text()));
         guard.trust(text);
@@ -238,6 +268,16 @@ public class ChatService {
                 reply = withoutModel(text, jwt, ex);
             }
             guard.flush();
+            if (round == 1) {
+                Optional<ToolCall> search = forgottenSearch(text, isHomeSearch, reply, jwt);
+                if (search.isPresent()) {
+                    guard.forget();
+                    reply = new ModelReply("", List.of(search.get()));
+                } else if (!held.isEmpty()) {
+                    events.accept(new ChatEvent.Text(held.toString()));
+                }
+                isHeld[0] = false;
+            }
             turn.add(ModelMessage.assistant(reply));
             if (reply.toolCalls().isEmpty()) {
                 break;
@@ -275,6 +315,18 @@ public class ChatService {
         }
         conversation.remember(turn);
         log(conversation, done);
+    }
+
+    /** Someone who looks for a home gets homes, even when the model only shows the place or asks a question. */
+    private Optional<ToolCall> forgottenSearch(String text, boolean isHomeSearch, ModelReply reply, Jwt jwt) {
+        List<String> called = reply.toolCalls().stream().map(ToolCall::name).toList();
+        boolean onlyFindsThePlace = called.contains("find_place") && MemberWords.speakOfAHome(text);
+        if (called.contains("search_listings") || !onlyFindsThePlace && !(isHomeSearch && called.isEmpty())) {
+            return Optional.empty();
+        }
+        return sentenceReader.search(text, jwt).filter(search -> search.arguments().has("place"))
+                .or(() -> reply.toolCalls().stream().filter(call -> call.name().equals("find_place")).findFirst()
+                        .map(call -> sentenceReader.searchAt(call.arguments().path("name").asString(""))));
     }
 
     /** The model is off or too slow: a sentence that describes a home is still searched. */
@@ -358,6 +410,7 @@ public class ChatService {
         }
         log.info("SECURITY_AUDIT event=CHAT_ACTION_DONE userId={} action={}", userId, draft.type());
         tell(conversation, "The user confirmed this action and it is done: " + draft.type());
+        desk.result(draft, done).ifPresent(result -> conversation.list(List.of(result)));
         return new ChatDecisionResponse(true, answers.say(language, "done." + draft.type()),
                 done.open() == null ? null : answers.say(language, "open." + done.open()), done.route(),
                 done.draftListingId(),

@@ -14,6 +14,8 @@ import 'package:darbikhir_front/core/errors/app_exception.dart';
 import 'package:darbikhir_front/features/dar_ai/data/dar_ai_repository.dart';
 import 'package:darbikhir_front/features/dar_ai/models/dar_ai.dart';
 import 'package:darbikhir_front/features/dar_ai/presentation/dar_ai_controller.dart';
+import 'package:darbikhir_front/features/dar_ai/presentation/dar_ai_words.dart';
+import 'package:darbikhir_front/features/dar_ai/presentation/text_side.dart';
 import 'package:darbikhir_front/features/auth/models/user_profile.dart';
 import 'package:darbikhir_front/features/auth/presentation/auth_controller.dart';
 import 'package:darbikhir_front/features/explore/models/explore.dart';
@@ -91,7 +93,10 @@ const _community = ConfirmationPart(
       kind: ActionFieldKind.choice,
       value: 'THEME',
       text: 'موضوع',
-      options: [(value: 'THEME', label: 'موضوع'), (value: 'CITY', label: 'مدينة')],
+      options: [
+        (value: 'THEME', label: 'موضوع'),
+        (value: 'CITY', label: 'مدينة')
+      ],
     ),
     ActionField(
       name: 'name',
@@ -109,7 +114,12 @@ const _community = ConfirmationPart(
       text: 'مجموعة ديال stagiaires casa.',
     ),
   ],
-  labels: {'confirm': 'أكد', 'edit': 'بدل', 'cancel': 'لغي', 'running': 'بلاتي…'},
+  labels: {
+    'confirm': 'أكد',
+    'edit': 'بدل',
+    'cancel': 'لغي',
+    'running': 'بلاتي…'
+  },
 );
 
 void main() {
@@ -136,8 +146,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
       DarBikhirApp(
-        authController:
-            AuthController(
+        authController: AuthController(
           repository: auth ?? FakeAuthRepository(profile: profile),
         ),
         listingRepository: FakeListingRepository(),
@@ -248,7 +257,8 @@ void main() {
       expect(find.text('Appartement calme'), findsOneWidget);
       expect(find.text('Grand studio'), findsOneWidget);
       expect(
-        find.textContaining('2 premières annonces sur 12 · Hay Hassani · 2\u00A0km'),
+        find.textContaining(
+            '2 premières annonces sur 12 · Hay Hassani · 2\u00A0km'),
         findsOneWidget,
       );
       await tapOn(tester, find.text('Voir').first);
@@ -290,7 +300,8 @@ void main() {
       expect(find.text('Revoir les 2 annonces sur la carte'), findsOneWidget);
     });
 
-    testWidgets('a refinement stays in the conversation, a new one starts again',
+    testWidgets(
+        'a refinement stays in the conversation, a new one starts again',
         (tester) async {
       repository.answers
         ..add(_answer([const TextWritten('Première réponse.')]))
@@ -312,7 +323,9 @@ void main() {
         'chat-1',
       ]);
       expect(repository.questions.last.isSuggested, isTrue);
-      expect(find.byType(ActionChip), findsNothing);
+      // It still gives its result later.
+      expect(find.text('Budget jusqu’à 4500 DH'), findsNWidgets(2));
+      expect(find.byType(ActionChip), findsOneWidget);
 
       await tester.tap(find.byTooltip('Nouvelle conversation'));
       await tester.pumpAndSettle();
@@ -320,6 +333,25 @@ void main() {
       expect(repository.forgotten, ['chat-1']);
       await ask(tester, 'bonjour');
       expect(repository.questions.last.conversationId, isNull);
+    });
+
+    testWidgets('the answers to an old question cannot be tapped any more',
+        (tester) async {
+      repository.answers
+        ..add(
+          _answer([
+            const TextWritten('Quel type ?'),
+            const PartAdded(
+              SuggestionsPart(['Par ville', 'Par quartier'], isChoice: true),
+            ),
+          ]),
+        )
+        ..add(_answer([const TextWritten('Quelle ville ?')]));
+      await open(tester, profile: testProfile());
+      await ask(tester, 'crée une communauté');
+      expect(find.byType(ActionChip), findsNWidgets(2));
+      await tapOn(tester, find.text('Par ville'));
+      expect(find.byType(ActionChip), findsNothing);
     });
 
     testWidgets('the steps of the app come with a button to the screen',
@@ -409,8 +441,8 @@ void main() {
         (tester) async {
       repository
         ..answers.add(_answer([PartAdded(_contact())]))
-        ..decisionError = AppException.notFound()
-            .withServerMessage('Confirmation not found');
+        ..decisionError =
+            AppException.notFound().withServerMessage('Confirmation not found');
       await open(tester, profile: testProfile());
       await ask(tester, 'contacte le premier');
       await tapOn(tester, find.text('Confirmer'));
@@ -481,7 +513,11 @@ void main() {
     testWidgets('a tap chooses in a list of DarAI, or opens what it shows',
         (tester) async {
       const items = [
-        (title: '1. Casablanca', subtitle: null, route: '/community/casablanca'),
+        (
+          title: '1. Casablanca',
+          subtitle: null,
+          route: '/community/casablanca'
+        ),
         (title: '2. Agdal', subtitle: 'Quartier', route: '/community/agdal'),
       ];
       repository.answers
@@ -526,7 +562,8 @@ void main() {
     });
 
     testWidgets('Arabic is written from right to left', (tester) async {
-      repository.answers.add(_answer([const TextWritten('لقيت جوج ديال الشقق.')]));
+      repository.answers
+          .add(_answer([const TextWritten('لقيت جوج ديال الشقق.')]));
       await open(tester, profile: testProfile());
       await ask(tester, 'بغيت شقة');
       for (final text in ['بغيت شقة', 'لقيت جوج ديال الشقق.']) {
@@ -535,6 +572,37 @@ void main() {
         );
         expect(bubble.textDirection, TextDirection.rtl);
       }
+    });
+
+    testWidgets('what surrounds an answer is in its language', (tester) async {
+      repository.answers.add(
+        Stream.fromIterable([
+          const AnswerStarted('c', language: DarAiLanguage.darijaInArabic),
+          PartAdded(
+            _found(
+              criteria: const SearchCriteria(
+                placeName: 'EMSI Les Orangers',
+                maxPrice: 4000,
+              ),
+            ),
+          ),
+          const PartAdded(SuggestionsPart(['حتى ل 5 كلم (1)'])),
+          const TextWritten('لقيت 2 قريب ل EMSI Les Orangers.'),
+          const AnswerFinished(),
+        ]),
+      );
+      await open(tester, profile: testProfile());
+      await ask(tester, 'كانقلب على ضار');
+      expect(find.textContaining('2 ديال الإعلانات · '), findsOneWidget);
+      expect(find.text('شوف'), findsNWidgets(2));
+      expect(find.text('شوف فالخريطة'), findsNWidgets(2));
+      for (final french in ['annonces', 'Voir', 'chambre', 'mois']) {
+        expect(find.textContaining(french), findsNothing, reason: french);
+      }
+      expect(
+        Directionality.of(tester.element(find.text('حتى ل 5 كلم (1)'))),
+        TextDirection.rtl,
+      );
     });
 
     testWidgets('fits a small phone with large text', (tester) async {
@@ -555,6 +623,49 @@ void main() {
       );
       await ask(tester, 'un appartement');
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('words', () {
+    test('exist in the five languages, with the same values', () {
+      final value = RegExp(r'\{\w+\}');
+      for (final texts in DarAiWords.all) {
+        expect(texts, hasLength(DarAiLanguage.values.length));
+        expect(texts.every((text) => text.trim().isNotEmpty), isTrue);
+        final values = {for (final m in value.allMatches(texts.first)) m[0]};
+        for (final text in texts) {
+          expect({for (final m in value.allMatches(text)) m[0]}, values);
+        }
+      }
+    });
+
+    test('name every type of home, equipment and place', () {
+      const words = DarAiWords(DarAiLanguage.darija);
+      for (final code in [
+        for (final type in PropertyType.values) type.code,
+        for (final type in RentalType.values) ...[type.code, type.priceUnit],
+        for (final feature in ListingFeature.values) feature.code,
+        for (final type in PlaceType.values) type.code,
+      ]) {
+        expect(words.say(code), isNotEmpty);
+      }
+      expect(words.price(2500), contains('500\u00A0DH'));
+      expect(words.distance(350), '350\u00A0m');
+      expect(words.distance(2000), '2\u00A0km');
+    });
+
+    test('a French name does not turn an Arabic sentence around', () {
+      expect(sideOf('EMSI Les Orangers قريبة من هنا'), TextDirection.rtl);
+      expect(sideOf('Un studio à Maârif'), TextDirection.ltr);
+      expect(
+          sideOf('Le quartier المعاريف est très agréable'), TextDirection.ltr);
+      expect(sideOf('2500'), TextDirection.ltr);
+
+      expect(
+        readable('قريب ل EMSI Les Orangers، من 2200'),
+        'قريب ل \u2066EMSI Les Orangers\u2069، من 2200',
+      );
+      expect(readable('Un studio à Maârif'), 'Un studio à Maârif');
     });
   });
 
@@ -722,7 +833,9 @@ void main() {
         'event:screen\ndata:{"label":"Profil","route":"/profile"}\n\n'
         'event:finished\ndata:{}\n\n',
       );
-      final adapter = _EventAdapter([200], [
+      final adapter = _EventAdapter([
+        200
+      ], [
         for (final byte in bytes) Uint8List.fromList([byte]),
       ]);
       final events = await DarAiRepository(
@@ -732,7 +845,12 @@ void main() {
       expect(events, hasLength(5));
       expect((events[1] as TextWritten).text, 'À côté');
       final listings = (events[2] as PartAdded).part as ListingsPart;
-      expect(listings.criteria.labels.first, '2 chambres');
+      expect(
+        const DarAiWords(DarAiLanguage.french)
+            .criteria(listings.criteria)
+            .first,
+        '2 chambres',
+      );
       expect(events.last, isA<AnswerFinished>());
       expect(adapter.requests.single.data, {
         'conversationId': 'chat-1',
@@ -742,7 +860,10 @@ void main() {
     });
 
     test('refreshes the token, then explains a refusal', () async {
-      final adapter = _EventAdapter([401, 503], [
+      final adapter = _EventAdapter([
+        401,
+        503
+      ], [
         utf8.encode('{"error":"SERVICE_UNAVAILABLE"}'),
       ]);
       await expectLater(

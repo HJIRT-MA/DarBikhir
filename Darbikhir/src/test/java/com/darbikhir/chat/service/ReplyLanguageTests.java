@@ -20,6 +20,11 @@ class ReplyLanguageTests {
             "bghit chi appartement f hay hassani b 3000 dh | DARIJA",
             "wach kayn chi 7aja rkhissa | DARIJA",
             "بغيت شي شقة فالحي الحسني | DARIJA_ARABIC",
+            "كانقلب على ضار حدا مدرسة emsi orangers | DARIJA_ARABIC",
+            "بغيت نقاد تجمع جديد سميتو stagiaires casa | DARIJA_ARABIC",
+            "زيد ليا هادي فالمفضلة | DARIJA_ARABIC",
+            "kan9elleb 3la dar 7da EMSI | DARIJA",
+            "un appartement à Dar Bouazza avec parking | FRENCH",
             "أبحث عن شقة في الدار البيضاء | ARABIC"
     })
     void theLanguageOfASentenceIsRecognized(String text, ReplyLanguage expected) {

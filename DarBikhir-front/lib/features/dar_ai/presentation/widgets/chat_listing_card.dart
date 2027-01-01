@@ -2,18 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme.dart';
 import '../../../explore/models/explore.dart';
+import '../dar_ai_words.dart';
+import '../text_side.dart';
 
 /// A listing found by DarAI, with facts that come from the server only.
 class ChatListingCard extends StatelessWidget {
   const ChatListingCard({
     super.key,
     required this.pin,
+    required this.words,
     required this.photoUrl,
     required this.onOpen,
     required this.onShowOnMap,
   });
 
   final ExplorePin pin;
+  final DarAiWords words;
   final String? photoUrl;
   final VoidCallback onOpen;
   final VoidCallback onShowOnMap;
@@ -38,12 +42,13 @@ class ChatListingCard extends StatelessWidget {
                 ListingThumbnail(url: photoUrl, title: pin.title, size: 104),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                    padding:
+                        const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 4),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          pin.priceLabel,
+                          words.priceOf(pin),
                           style: theme.textTheme.titleSmall?.copyWith(
                             color: DarBikhirColors.primaryGreen,
                             fontWeight: FontWeight.w800,
@@ -52,6 +57,7 @@ class ChatListingCard extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           pin.title,
+                          textDirection: sideOf(pin.title),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
@@ -61,11 +67,9 @@ class ChatListingCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           [
-                            pin.propertyType.label,
-                            pin.bedrooms == 1
-                                ? '1 chambre'
-                                : '${pin.bedrooms} chambres',
-                            if (pin.isFurnished) 'Meublé',
+                            words.say(pin.propertyType.code),
+                            words.bedrooms(pin.bedrooms),
+                            if (pin.isFurnished) words.say('furnished'),
                           ].join(' · '),
                           style: muted,
                         ),
@@ -73,7 +77,7 @@ class ChatListingCard extends StatelessWidget {
                           [
                             '${pin.district}, ${pin.city}',
                             if (pin.isDistrictKnown && pin.distanceMeters > 0)
-                              '≈ ${formatDistance(pin.distanceMeters)}',
+                              '≈ ${words.distance(pin.distanceMeters)}',
                           ].join(' · '),
                           style: muted,
                         ),
@@ -87,11 +91,11 @@ class ChatListingCard extends StatelessWidget {
           Wrap(
             alignment: WrapAlignment.end,
             children: [
-              TextButton(onPressed: onOpen, child: const Text('Voir')),
+              TextButton(onPressed: onOpen, child: Text(words.say('see'))),
               TextButton.icon(
                 onPressed: onShowOnMap,
                 icon: const Icon(Icons.map_outlined, size: 18),
-                label: const Text('Voir sur la carte'),
+                label: Text(words.say('seeOnMap')),
               ),
             ],
           ),

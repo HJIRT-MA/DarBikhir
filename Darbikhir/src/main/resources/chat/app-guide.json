@@ -1,87 +1,648 @@
 [
-  {"topic": "PUBLISH_LISTING", "about": "publish or create a rental listing", "button": "Créer une annonce", "route": "/my-listings/new", "access": "PUBLISHER",
-   "steps": {
-     "FRENCH": ["Ouvrez « Mes annonces », puis touchez « Nouvelle annonce ».", "Remplissez le titre, la description, le prix, le type de bien et les autres informations.", "Choisissez l’emplacement sur la carte : les visiteurs ne voient qu’une position approximative.", "Ajoutez au moins une photo (8 au maximum, JPEG ou PNG).", "Touchez « Publier l’annonce »."],
-     "ENGLISH": ["Open « Mes annonces », then tap « Nouvelle annonce ».", "Fill in the title, the description, the price, the type of property and the other details.", "Choose the position on the map: visitors only see an approximate one.", "Add at least one photo (8 at most, JPEG or PNG).", "Tap « Publier l’annonce »."],
-     "ARABIC": ["افتح « Mes annonces » ثم اضغط على « Nouvelle annonce ».", "املأ العنوان والوصف والثمن ونوع السكن وباقي المعلومات.", "اختر الموقع على الخريطة: الزوار يرون موقعا تقريبيا فقط.", "أضف صورة واحدة على الأقل (8 كحد أقصى، JPEG أو PNG).", "اضغط على « Publier l’annonce »."]}},
-  {"topic": "MANAGE_LISTINGS", "about": "edit, archive or see one's own listings", "button": "Mes annonces", "route": "/my-listings", "access": "PUBLISHER",
-   "steps": {
-     "FRENCH": ["Ouvrez « Mes annonces ».", "Touchez « Modifier » pour changer une annonce, « Publier » pour la mettre en ligne ou « Archiver » pour la retirer."],
-     "ENGLISH": ["Open « Mes annonces ».", "Tap « Modifier » to change a listing, « Publier » to put it online or « Archiver » to take it down."],
-     "ARABIC": ["افتح « Mes annonces ».", "اضغط على « Modifier » لتعديل الإعلان، أو « Publier » لنشره، أو « Archiver » لسحبه."]}},
-  {"topic": "BECOME_OWNER", "about": "get the owner role needed to publish", "button": "Ouvrir mon profil", "route": "/profile",
-   "steps": {
-     "FRENCH": ["Ouvrez « Profil ».", "Touchez « Devenir propriétaire », puis « Confirmer »."],
-     "ENGLISH": ["Open « Profil ».", "Tap « Devenir propriétaire », then « Confirmer »."],
-     "ARABIC": ["افتح « Profil ».", "اضغط على « Devenir propriétaire » ثم « Confirmer »."]}},
-  {"topic": "SEARCH_ON_MAP", "about": "search listings on the map, choose a place, radius or route", "button": "Ouvrir la carte", "route": "/explore",
-   "steps": {
-     "FRENCH": ["Ouvrez « Explorer » : la carte montre les annonces avec leur prix.", "Touchez la recherche pour choisir un lieu, un budget et un rayon.", "Déplacez la carte, puis touchez « Rechercher dans cette zone ».", "Touchez un prix pour voir l’annonce."],
-     "ENGLISH": ["Open « Explorer »: the map shows the listings with their price.", "Tap the search bar to choose a place, a budget and a radius.", "Move the map, then tap « Rechercher dans cette zone ».", "Tap a price to see the listing."],
-     "ARABIC": ["افتح « Explorer »: تظهر الإعلانات بأثمنتها على الخريطة.", "اضغط على البحث لاختيار المكان والميزانية والمسافة.", "حرك الخريطة ثم اضغط على « Rechercher dans cette zone ».", "اضغط على الثمن لرؤية الإعلان."]}},
-  {"topic": "SEARCH_IN_LIST", "about": "search listings as a list with filters", "button": "Voir la liste", "route": "/listings",
-   "steps": {
-     "FRENCH": ["Sur la carte, touchez « Voir en liste ».", "Écrivez une ville ou un quartier, puis utilisez les filtres."],
-     "ENGLISH": ["On the map, tap « Voir en liste ».", "Type a city or a district, then use the filters."],
-     "ARABIC": ["على الخريطة، اضغط على « Voir en liste ».", "اكتب مدينة أو حيا ثم استعمل الفلاتر."]}},
-  {"topic": "FAVORITES", "about": "save a listing and find saved listings", "button": "Mes favoris", "route": "/favorites",
-   "steps": {
-     "FRENCH": ["Touchez le cœur d’une annonce pour l’enregistrer.", "Retrouvez vos annonces dans « Favoris »."],
-     "ENGLISH": ["Tap the heart of a listing to save it.", "Find your saved listings in « Favoris »."],
-     "ARABIC": ["اضغط على القلب في الإعلان لحفظه.", "تجد إعلاناتك المحفوظة في « Favoris »."]}},
-  {"topic": "CONTACT_OWNER", "about": "write to an owner and read messages", "button": "Mes messages", "route": "/messages",
-   "steps": {
-     "FRENCH": ["Ouvrez une annonce et touchez « Contacter ».", "Écrivez votre message, puis touchez « Envoyer ».", "Suivez la réponse dans « Messages », depuis le profil."],
-     "ENGLISH": ["Open a listing and tap « Contacter ».", "Write your message, then tap « Envoyer ».", "Follow the answer in « Messages », from the profile."],
-     "ARABIC": ["افتح إعلانا واضغط على « Contacter ».", "اكتب رسالتك ثم اضغط على « Envoyer ».", "تابع الجواب في « Messages » من صفحة الملف الشخصي."]}},
-  {"topic": "OFFERS_AND_VISITS", "about": "negotiate the price, make an offer or book a visit", "button": "Mes messages", "route": "/messages",
-   "steps": {
-     "FRENCH": ["Contactez d’abord le propriétaire depuis l’annonce.", "Dans la conversation, touchez « Proposer une offre ou une visite » à côté du message.", "Indiquez le montant, ou la date et l’heure de la visite.", "L’autre personne peut accepter ou refuser. Accepter une offre est un accord de principe, pas un bail signé."],
-     "ENGLISH": ["First contact the owner from the listing.", "In the conversation, tap « Proposer une offre ou une visite » next to the message.", "Enter the amount, or the date and time of the visit.", "The other person can accept or refuse. Accepting an offer is an agreement in principle, not a signed lease."],
-     "ARABIC": ["تواصل أولا مع صاحب السكن من الإعلان.", "في المحادثة، اضغط على « Proposer une offre ou une visite » بجانب الرسالة.", "أدخل المبلغ، أو تاريخ وساعة الزيارة.", "يمكن للطرف الآخر القبول أو الرفض. قبول العرض اتفاق مبدئي وليس عقد كراء موقعا."]}},
-  {"topic": "NOTIFICATIONS", "about": "see notifications", "button": "Mes notifications", "route": "/notifications",
-   "steps": {
-     "FRENCH": ["Ouvrez « Profil », puis « Notifications »."],
-     "ENGLISH": ["Open « Profil », then « Notifications »."],
-     "ARABIC": ["افتح « Profil » ثم « Notifications »."]}},
-  {"topic": "COMMUNITIES", "about": "read, join and find communities", "button": "Ouvrir la communauté", "route": "/community",
-   "steps": {
-     "FRENCH": ["Ouvrez « Communauté ».", "Choisissez une communauté dans l’onglet « Communautés », puis touchez « Rejoindre ».", "Ses publications apparaissent ensuite dans l’onglet « Accueil »."],
-     "ENGLISH": ["Open « Communauté ».", "Choose a community in the « Communautés » tab, then tap « Rejoindre ».", "Its posts then appear in the « Accueil » tab."],
-     "ARABIC": ["افتح « Communauté ».", "اختر مجموعة من « Communautés » ثم اضغط على « Rejoindre ».", "تظهر منشوراتها بعد ذلك في « Accueil »."]}},
-  {"topic": "WRITE_POST", "about": "ask a question or publish in a community", "button": "Nouvelle publication", "route": "/new-post",
-   "steps": {
-     "FRENCH": ["Ouvrez « Communauté » et touchez « Publier ».", "Choisissez la communauté, puis écrivez un titre et votre message.", "Ajoutez si vous voulez une étiquette, un lien, des photos ou une annonce.", "Touchez « Publier »."],
-     "ENGLISH": ["Open « Communauté » and tap « Publier ».", "Choose the community, then write a title and your message.", "Add a tag, a link, photos or a listing if you want.", "Tap « Publier »."],
-     "ARABIC": ["افتح « Communauté » واضغط على « Publier ».", "اختر المجموعة ثم اكتب العنوان ورسالتك.", "أضف إن شئت وسما أو رابطا أو صورا أو إعلانا.", "اضغط على « Publier »."]}},
-  {"topic": "CREATE_COMMUNITY", "about": "create a new community", "button": "Créer une communauté", "route": "/new-community",
-   "steps": {
-     "FRENCH": ["Dans « Communauté », ouvrez l’onglet « Communautés » et touchez « Créer une communauté ».", "Choisissez ville, quartier ou thème, puis écrivez le nom, la description et les règles.", "Touchez « Créer » : vous devenez modérateur."],
-     "ENGLISH": ["In « Communauté », open the « Communautés » tab and tap « Créer une communauté ».", "Choose city, district or topic, then write the name, the description and the rules.", "Tap « Créer »: you become its moderator."],
-     "ARABIC": ["في « Communauté »، افتح « Communautés » واضغط على « Créer une communauté ».", "اختر مدينة أو حيا أو موضوعا، ثم اكتب الاسم والوصف والقواعد.", "اضغط على « Créer »: تصبح مشرفا عليها."]}},
-  {"topic": "REPORT", "about": "report a fraud, a listing, a post or a comment", "button": "Voir les annonces", "route": "/listings",
-   "steps": {
-     "FRENCH": ["Ouvrez l’annonce, ou la publication dans la communauté.", "Touchez le drapeau « Signaler » et choisissez le motif.", "Ne payez jamais avant d’avoir visité le logement."],
-     "ENGLISH": ["Open the listing, or the post in the community.", "Tap the « Signaler » flag and choose the reason.", "Never pay before you have visited the home."],
-     "ARABIC": ["افتح الإعلان، أو المنشور في المجموعة.", "اضغط على علم « Signaler » واختر السبب.", "لا تدفع أبدا قبل زيارة السكن."]}},
-  {"topic": "PROFILE", "about": "edit the profile, name, city or phone", "button": "Mon profil", "route": "/profile",
-   "steps": {
-     "FRENCH": ["Ouvrez « Profil ».", "Touchez « Modifier le profil », changez vos informations, puis « Enregistrer »."],
-     "ENGLISH": ["Open « Profil ».", "Tap « Modifier le profil », change your details, then « Enregistrer »."],
-     "ARABIC": ["افتح « Profil ».", "اضغط على « Modifier le profil » وغير معلوماتك ثم « Enregistrer »."]}},
-  {"topic": "BECOME_SEMSAR", "about": "become a verified agent (semsar)", "button": "Vérification semsar", "route": "/semsar-application",
-   "steps": {
-     "FRENCH": ["Ouvrez « Profil », puis « Vérification semsar ».", "Touchez « Commencer ma demande » et ajoutez les documents demandés.", "Touchez « Envoyer la demande » : un administrateur la vérifie."],
-     "ENGLISH": ["Open « Profil », then « Vérification semsar ».", "Tap « Commencer ma demande » and add the documents asked for.", "Tap « Envoyer la demande »: an administrator checks it."],
-     "ARABIC": ["افتح « Profil » ثم « Vérification semsar ».", "اضغط على « Commencer ma demande » وأضف الوثائق المطلوبة.", "اضغط على « Envoyer la demande »: يراجعها أحد المشرفين."]}},
-  {"topic": "PRO_SPACE", "about": "agent space with prospects", "button": "Espace pro", "route": "/pro", "access": "SEMSAR",
-   "steps": {
-     "FRENCH": ["Ouvrez « Profil », puis « Espace pro ».", "Touchez « Prospect » pour ajouter un contact, puis changez son étape au fil du suivi."],
-     "ENGLISH": ["Open « Profil », then « Espace pro ».", "Tap « Prospect » to add a contact, then change their stage as you go."],
-     "ARABIC": ["افتح « Profil » ثم « Espace pro ».", "اضغط على « Prospect » لإضافة زبون، ثم غير مرحلته مع تقدم المتابعة."]}},
-  {"topic": "SIGN_OUT", "about": "sign out or see the session", "button": "Mon profil", "route": "/profile",
-   "steps": {
-     "FRENCH": ["Ouvrez « Profil ».", "Touchez « Se déconnecter » en bas de la page."],
-     "ENGLISH": ["Open « Profil ».", "Tap « Se déconnecter » at the bottom of the page."],
-     "ARABIC": ["افتح « Profil ».", "اضغط على « Se déconnecter » أسفل الصفحة."]}}
+  {
+    "topic": "PUBLISH_LISTING",
+    "about": "publish or create a rental listing",
+    "button": "Créer une annonce",
+    "route": "/my-listings/new",
+    "access": "PUBLISHER",
+    "labels": {
+      "ENGLISH": "Create a listing",
+      "ARABIC": "إنشاء إعلان",
+      "DARIJA": "Zid annonce",
+      "DARIJA_ARABIC": "زيد إعلان"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Mes annonces », puis touchez « Nouvelle annonce ».",
+        "Remplissez le titre, la description, le prix, le type de bien et les autres informations.",
+        "Choisissez l’emplacement sur la carte : les visiteurs ne voient qu’une position approximative.",
+        "Ajoutez au moins une photo (8 au maximum, JPEG ou PNG).",
+        "Touchez « Publier l’annonce »."
+      ],
+      "ENGLISH": [
+        "Open « Mes annonces », then tap « Nouvelle annonce ».",
+        "Fill in the title, the description, the price, the type of property and the other details.",
+        "Choose the position on the map: visitors only see an approximate one.",
+        "Add at least one photo (8 at most, JPEG or PNG).",
+        "Tap « Publier l’annonce »."
+      ],
+      "ARABIC": [
+        "افتح « Mes annonces » ثم اضغط على « Nouvelle annonce ».",
+        "املأ العنوان والوصف والثمن ونوع السكن وباقي المعلومات.",
+        "اختر الموقع على الخريطة: الزوار يرون موقعا تقريبيا فقط.",
+        "أضف صورة واحدة على الأقل (8 كحد أقصى، JPEG أو PNG).",
+        "اضغط على « Publier l’annonce »."
+      ],
+      "DARIJA": [
+        "7ell « Mes annonces », w wrek 3la « Nouvelle annonce ».",
+        "Kteb l3ounwan, lwesf, taman, naw3 ddar w lma3loumat lkhrin.",
+        "Khtar lblassa f la carte: nnas kaychoufou ghir blassa ta9ribiya.",
+        "Zid 3la l2a9al tswira w7da (7tta l 8, JPEG wla PNG).",
+        "Wrek 3la « Publier l’annonce »."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Mes annonces » وورك على « Nouvelle annonce ».",
+        "كتب العنوان والوصف والثمن ونوع الدار والمعلومات لخرين.",
+        "ختار البلاصة فالخريطة: الناس كيشوفو غير بلاصة تقريبية.",
+        "زيد على الأقل تصويرة وحدة (حتى ل 8، JPEG ولا PNG).",
+        "ورك على « Publier l’annonce »."
+      ]
+    }
+  },
+  {
+    "topic": "MANAGE_LISTINGS",
+    "about": "edit, archive or see one's own listings",
+    "button": "Mes annonces",
+    "route": "/my-listings",
+    "access": "PUBLISHER",
+    "labels": {
+      "ENGLISH": "My listings",
+      "ARABIC": "إعلاناتي",
+      "DARIJA": "Les annonces dyali",
+      "DARIJA_ARABIC": "الإعلانات ديالي"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Mes annonces ».",
+        "Touchez « Modifier » pour changer une annonce, « Publier » pour la mettre en ligne ou « Archiver » pour la retirer."
+      ],
+      "ENGLISH": [
+        "Open « Mes annonces ».",
+        "Tap « Modifier » to change a listing, « Publier » to put it online or « Archiver » to take it down."
+      ],
+      "ARABIC": [
+        "افتح « Mes annonces ».",
+        "اضغط على « Modifier » لتعديل الإعلان، أو « Publier » لنشره، أو « Archiver » لسحبه."
+      ],
+      "DARIJA": [
+        "7ell « Mes annonces ».",
+        "Wrek 3la « Modifier » bach tbddel annonce, « Publier » bach tnchrha wla « Archiver » bach t7eyydha."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Mes annonces ».",
+        "ورك على « Modifier » باش تبدل إعلان، « Publier » باش تنشرو ولا « Archiver » باش تحيدو."
+      ]
+    }
+  },
+  {
+    "topic": "BECOME_OWNER",
+    "about": "get the owner role needed to publish",
+    "button": "Ouvrir mon profil",
+    "route": "/profile",
+    "labels": {
+      "ENGLISH": "Open my profile",
+      "ARABIC": "فتح ملفي الشخصي",
+      "DARIJA": "7ell l profil dyali",
+      "DARIJA_ARABIC": "حل البروفيل ديالي"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Profil ».",
+        "Touchez « Devenir propriétaire », puis « Confirmer »."
+      ],
+      "ENGLISH": [
+        "Open « Profil ».",
+        "Tap « Devenir propriétaire », then « Confirmer »."
+      ],
+      "ARABIC": [
+        "افتح « Profil ».",
+        "اضغط على « Devenir propriétaire » ثم « Confirmer »."
+      ],
+      "DARIJA": [
+        "7ell « Profil ».",
+        "Wrek 3la « Devenir propriétaire », w mn b3d « Confirmer »."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Profil ».",
+        "ورك على « Devenir propriétaire » ومن بعد « Confirmer »."
+      ]
+    }
+  },
+  {
+    "topic": "SEARCH_ON_MAP",
+    "about": "search listings on the map, choose a place, radius or route",
+    "button": "Ouvrir la carte",
+    "route": "/explore",
+    "labels": {
+      "ENGLISH": "Open the map",
+      "ARABIC": "فتح الخريطة",
+      "DARIJA": "7ell la carte",
+      "DARIJA_ARABIC": "حل الخريطة"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Explorer » : la carte montre les annonces avec leur prix.",
+        "Touchez la recherche pour choisir un lieu, un budget et un rayon.",
+        "Déplacez la carte, puis touchez « Rechercher dans cette zone ».",
+        "Touchez un prix pour voir l’annonce."
+      ],
+      "ENGLISH": [
+        "Open « Explorer »: the map shows the listings with their price.",
+        "Tap the search bar to choose a place, a budget and a radius.",
+        "Move the map, then tap « Rechercher dans cette zone ».",
+        "Tap a price to see the listing."
+      ],
+      "ARABIC": [
+        "افتح « Explorer »: تظهر الإعلانات بأثمنتها على الخريطة.",
+        "اضغط على البحث لاختيار المكان والميزانية والمسافة.",
+        "حرك الخريطة ثم اضغط على « Rechercher dans cette zone ».",
+        "اضغط على الثمن لرؤية الإعلان."
+      ],
+      "DARIJA": [
+        "7ell « Explorer »: la carte katwerri les annonces b taman dyalhom.",
+        "Wrek 3la lbe7t bach tkhtar blassa, budget w ch7al dyal lb3d.",
+        "7errek la carte, w wrek 3la « Rechercher dans cette zone ».",
+        "Wrek 3la taman bach tchouf l’annonce."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Explorer »: الخريطة كتوري الإعلانات بالثمن ديالهم.",
+        "ورك على البحث باش تختار البلاصة والميزانية والبعد.",
+        "حرك الخريطة وورك على « Rechercher dans cette zone ».",
+        "ورك على الثمن باش تشوف الإعلان."
+      ]
+    }
+  },
+  {
+    "topic": "SEARCH_IN_LIST",
+    "about": "search listings as a list with filters",
+    "button": "Voir la liste",
+    "route": "/listings",
+    "labels": {
+      "ENGLISH": "See the list",
+      "ARABIC": "عرض القائمة",
+      "DARIJA": "Chouf la liste",
+      "DARIJA_ARABIC": "شوف اللائحة"
+    },
+    "steps": {
+      "FRENCH": [
+        "Sur la carte, touchez « Voir en liste ».",
+        "Écrivez une ville ou un quartier, puis utilisez les filtres."
+      ],
+      "ENGLISH": [
+        "On the map, tap « Voir en liste ».",
+        "Type a city or a district, then use the filters."
+      ],
+      "ARABIC": [
+        "على الخريطة، اضغط على « Voir en liste ».",
+        "اكتب مدينة أو حيا ثم استعمل الفلاتر."
+      ],
+      "DARIJA": [
+        "F la carte, wrek 3la « Voir en liste ».",
+        "Kteb chi mdina wla 7ay, w st3mel les filtres."
+      ],
+      "DARIJA_ARABIC": [
+        "فالخريطة، ورك على « Voir en liste ».",
+        "كتب شي مدينة ولا حي، وستعمل الفلاتر."
+      ]
+    }
+  },
+  {
+    "topic": "FAVORITES",
+    "about": "save a listing and find saved listings",
+    "button": "Mes favoris",
+    "route": "/favorites",
+    "labels": {
+      "ENGLISH": "My favorites",
+      "ARABIC": "المفضلة",
+      "DARIJA": "Les favoris dyali",
+      "DARIJA_ARABIC": "المفضلة ديالي"
+    },
+    "steps": {
+      "FRENCH": [
+        "Touchez le cœur d’une annonce pour l’enregistrer.",
+        "Retrouvez vos annonces dans « Favoris »."
+      ],
+      "ENGLISH": [
+        "Tap the heart of a listing to save it.",
+        "Find your saved listings in « Favoris »."
+      ],
+      "ARABIC": [
+        "اضغط على القلب في الإعلان لحفظه.",
+        "تجد إعلاناتك المحفوظة في « Favoris »."
+      ],
+      "DARIJA": [
+        "Wrek 3la l9elb dyal l’annonce bach tsjjelha.",
+        "Ghadi tl9a les annonces dyalek f « Favoris »."
+      ],
+      "DARIJA_ARABIC": [
+        "ورك على القلب ديال الإعلان باش تسجلو.",
+        "غادي تلقى الإعلانات ديالك ف « Favoris »."
+      ]
+    }
+  },
+  {
+    "topic": "CONTACT_OWNER",
+    "about": "write to an owner and read messages",
+    "button": "Mes messages",
+    "route": "/messages",
+    "labels": {
+      "ENGLISH": "My messages",
+      "ARABIC": "رسائلي",
+      "DARIJA": "Les messages dyali",
+      "DARIJA_ARABIC": "الميساجات ديالي"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez une annonce et touchez « Contacter ».",
+        "Écrivez votre message, puis touchez « Envoyer ».",
+        "Suivez la réponse dans « Messages », depuis le profil."
+      ],
+      "ENGLISH": [
+        "Open a listing and tap « Contacter ».",
+        "Write your message, then tap « Envoyer ».",
+        "Follow the answer in « Messages », from the profile."
+      ],
+      "ARABIC": [
+        "افتح إعلانا واضغط على « Contacter ».",
+        "اكتب رسالتك ثم اضغط على « Envoyer ».",
+        "تابع الجواب في « Messages » من صفحة الملف الشخصي."
+      ],
+      "DARIJA": [
+        "7ell annonce w wrek 3la « Contacter ».",
+        "Kteb lmessage dyalek, w wrek 3la « Envoyer ».",
+        "Tbe3 ljawab f « Messages », mn l profil."
+      ],
+      "DARIJA_ARABIC": [
+        "حل إعلان وورك على « Contacter ».",
+        "كتب الميساج ديالك وورك على « Envoyer ».",
+        "تبع الجواب ف « Messages »، من البروفيل."
+      ]
+    }
+  },
+  {
+    "topic": "OFFERS_AND_VISITS",
+    "about": "negotiate the price, make an offer or book a visit",
+    "button": "Mes messages",
+    "route": "/messages",
+    "labels": {
+      "ENGLISH": "My messages",
+      "ARABIC": "رسائلي",
+      "DARIJA": "Les messages dyali",
+      "DARIJA_ARABIC": "الميساجات ديالي"
+    },
+    "steps": {
+      "FRENCH": [
+        "Contactez d’abord le propriétaire depuis l’annonce.",
+        "Dans la conversation, touchez « Proposer une offre ou une visite » à côté du message.",
+        "Indiquez le montant, ou la date et l’heure de la visite.",
+        "L’autre personne peut accepter ou refuser. Accepter une offre est un accord de principe, pas un bail signé."
+      ],
+      "ENGLISH": [
+        "First contact the owner from the listing.",
+        "In the conversation, tap « Proposer une offre ou une visite » next to the message.",
+        "Enter the amount, or the date and time of the visit.",
+        "The other person can accept or refuse. Accepting an offer is an agreement in principle, not a signed lease."
+      ],
+      "ARABIC": [
+        "تواصل أولا مع صاحب السكن من الإعلان.",
+        "في المحادثة، اضغط على « Proposer une offre ou une visite » بجانب الرسالة.",
+        "أدخل المبلغ، أو تاريخ وساعة الزيارة.",
+        "يمكن للطرف الآخر القبول أو الرفض. قبول العرض اتفاق مبدئي وليس عقد كراء موقعا."
+      ],
+      "DARIJA": [
+        "Lwel, hder m3a moul ddar mn l’annonce.",
+        "F lconversation, wrek 3la « Proposer une offre ou une visite » 7da lmessage.",
+        "Kteb lmebla9, wla nhar w sa3a dyal zziara.",
+        "Lakhor y9der y9bel wla yrfed. Ila 9bel l3ard, rah ghir ttifa9 mebda2i, machi contrat msinyi."
+      ],
+      "DARIJA_ARABIC": [
+        "اللول، هضر مع مول الدار من الإعلان.",
+        "فالمحادثة، ورك على « Proposer une offre ou une visite » حدا الميساج.",
+        "كتب المبلغ، ولا النهار والساعة ديال الزيارة.",
+        "لاخر يقدر يقبل ولا يرفض. إلا قبل العرض، راه غير اتفاق مبدئي، ماشي عقد مسيني."
+      ]
+    }
+  },
+  {
+    "topic": "NOTIFICATIONS",
+    "about": "see notifications",
+    "button": "Mes notifications",
+    "route": "/notifications",
+    "labels": {
+      "ENGLISH": "My notifications",
+      "ARABIC": "إشعاراتي",
+      "DARIJA": "Les notifications dyali",
+      "DARIJA_ARABIC": "الإشعارات ديالي"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Profil », puis « Notifications »."
+      ],
+      "ENGLISH": [
+        "Open « Profil », then « Notifications »."
+      ],
+      "ARABIC": [
+        "افتح « Profil » ثم « Notifications »."
+      ],
+      "DARIJA": [
+        "7ell « Profil », w mn b3d « Notifications »."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Profil » ومن بعد « Notifications »."
+      ]
+    }
+  },
+  {
+    "topic": "COMMUNITIES",
+    "about": "read, join and find communities",
+    "button": "Ouvrir la communauté",
+    "route": "/community",
+    "labels": {
+      "ENGLISH": "Open communities",
+      "ARABIC": "فتح المجتمعات",
+      "DARIJA": "7ell les communautés",
+      "DARIJA_ARABIC": "حل المجموعات"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Communauté ».",
+        "Choisissez une communauté dans l’onglet « Communautés », puis touchez « Rejoindre ».",
+        "Ses publications apparaissent ensuite dans l’onglet « Accueil »."
+      ],
+      "ENGLISH": [
+        "Open « Communauté ».",
+        "Choose a community in the « Communautés » tab, then tap « Rejoindre ».",
+        "Its posts then appear in the « Accueil » tab."
+      ],
+      "ARABIC": [
+        "افتح « Communauté ».",
+        "اختر مجموعة من « Communautés » ثم اضغط على « Rejoindre ».",
+        "تظهر منشوراتها بعد ذلك في « Accueil »."
+      ],
+      "DARIJA": [
+        "7ell « Communauté ».",
+        "Khtar communauté f « Communautés », w wrek 3la « Rejoindre ».",
+        "Mn b3d, les posts dyalha kaybanou f « Accueil »."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Communauté ».",
+        "ختار مجموعة ف « Communautés » وورك على « Rejoindre ».",
+        "من بعد، البوستات ديالها كيبانو ف « Accueil »."
+      ]
+    }
+  },
+  {
+    "topic": "WRITE_POST",
+    "about": "ask a question or publish in a community",
+    "button": "Nouvelle publication",
+    "route": "/new-post",
+    "labels": {
+      "ENGLISH": "New post",
+      "ARABIC": "منشور جديد",
+      "DARIJA": "Post jdid",
+      "DARIJA_ARABIC": "بوست جديد"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Communauté » et touchez « Publier ».",
+        "Choisissez la communauté, puis écrivez un titre et votre message.",
+        "Ajoutez si vous voulez une étiquette, un lien, des photos ou une annonce.",
+        "Touchez « Publier »."
+      ],
+      "ENGLISH": [
+        "Open « Communauté » and tap « Publier ».",
+        "Choose the community, then write a title and your message.",
+        "Add a tag, a link, photos or a listing if you want.",
+        "Tap « Publier »."
+      ],
+      "ARABIC": [
+        "افتح « Communauté » واضغط على « Publier ».",
+        "اختر المجموعة ثم اكتب العنوان ورسالتك.",
+        "أضف إن شئت وسما أو رابطا أو صورا أو إعلانا.",
+        "اضغط على « Publier »."
+      ],
+      "DARIJA": [
+        "7ell « Communauté » w wrek 3la « Publier ».",
+        "Khtar lcommunauté, w kteb l3ounwan w lmessage.",
+        "Ila bghiti, zid étiquette, lien, tsawer wla annonce.",
+        "Wrek 3la « Publier »."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Communauté » وورك على « Publier ».",
+        "ختار المجموعة، وكتب العنوان والميساج.",
+        "إلا بغيتي، زيد وسم، رابط، تصاور ولا إعلان.",
+        "ورك على « Publier »."
+      ]
+    }
+  },
+  {
+    "topic": "CREATE_COMMUNITY",
+    "about": "create a new community",
+    "button": "Créer une communauté",
+    "route": "/new-community",
+    "labels": {
+      "ENGLISH": "Start a community",
+      "ARABIC": "إنشاء مجتمع",
+      "DARIJA": "Qad communauté",
+      "DARIJA_ARABIC": "قاد مجموعة"
+    },
+    "steps": {
+      "FRENCH": [
+        "Dans « Communauté », ouvrez l’onglet « Communautés » et touchez « Créer une communauté ».",
+        "Choisissez ville, quartier ou thème, puis écrivez le nom, la description et les règles.",
+        "Touchez « Créer » : vous devenez modérateur."
+      ],
+      "ENGLISH": [
+        "In « Communauté », open the « Communautés » tab and tap « Créer une communauté ».",
+        "Choose city, district or topic, then write the name, the description and the rules.",
+        "Tap « Créer »: you become its moderator."
+      ],
+      "ARABIC": [
+        "في « Communauté »، افتح « Communautés » واضغط على « Créer une communauté ».",
+        "اختر مدينة أو حيا أو موضوعا، ثم اكتب الاسم والوصف والقواعد.",
+        "اضغط على « Créer »: تصبح مشرفا عليها."
+      ],
+      "DARIJA": [
+        "F « Communauté », 7ell « Communautés » w wrek 3la « Créer une communauté ».",
+        "Khtar mdina, 7ay wla mawdou3, w kteb smiya, lwesf w l9awa3id.",
+        "Wrek 3la « Créer »: katwelli modérateur."
+      ],
+      "DARIJA_ARABIC": [
+        "ف « Communauté »، حل « Communautés » وورك على « Créer une communauté ».",
+        "ختار مدينة، حي ولا موضوع، وكتب السمية والوصف والقواعد.",
+        "ورك على « Créer »: كتولي المشرف ديالها."
+      ]
+    }
+  },
+  {
+    "topic": "REPORT",
+    "about": "report a fraud, a listing, a post or a comment",
+    "button": "Voir les annonces",
+    "route": "/listings",
+    "labels": {
+      "ENGLISH": "See the listings",
+      "ARABIC": "عرض الإعلانات",
+      "DARIJA": "Chouf les annonces",
+      "DARIJA_ARABIC": "شوف الإعلانات"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez l’annonce, ou la publication dans la communauté.",
+        "Touchez le drapeau « Signaler » et choisissez le motif.",
+        "Ne payez jamais avant d’avoir visité le logement."
+      ],
+      "ENGLISH": [
+        "Open the listing, or the post in the community.",
+        "Tap the « Signaler » flag and choose the reason.",
+        "Never pay before you have visited the home."
+      ],
+      "ARABIC": [
+        "افتح الإعلان، أو المنشور في المجموعة.",
+        "اضغط على علم « Signaler » واختر السبب.",
+        "لا تدفع أبدا قبل زيارة السكن."
+      ],
+      "DARIJA": [
+        "7ell l’annonce, wla lpost f lcommunauté.",
+        "Wrek 3la ddrapo « Signaler » w khtar ssbab.",
+        "3emmrek ma tkhelles 9bel ma tchouf ddar."
+      ],
+      "DARIJA_ARABIC": [
+        "حل الإعلان، ولا البوست فالمجموعة.",
+        "ورك على العلام « Signaler » وختار السبب.",
+        "عمرك ما تخلص قبل ما تشوف الدار."
+      ]
+    }
+  },
+  {
+    "topic": "PROFILE",
+    "about": "edit the profile, name, city or phone",
+    "button": "Mon profil",
+    "route": "/profile",
+    "labels": {
+      "ENGLISH": "My profile",
+      "ARABIC": "ملفي الشخصي",
+      "DARIJA": "L profil dyali",
+      "DARIJA_ARABIC": "البروفيل ديالي"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Profil ».",
+        "Touchez « Modifier le profil », changez vos informations, puis « Enregistrer »."
+      ],
+      "ENGLISH": [
+        "Open « Profil ».",
+        "Tap « Modifier le profil », change your details, then « Enregistrer »."
+      ],
+      "ARABIC": [
+        "افتح « Profil ».",
+        "اضغط على « Modifier le profil » وغير معلوماتك ثم « Enregistrer »."
+      ],
+      "DARIJA": [
+        "7ell « Profil ».",
+        "Wrek 3la « Modifier le profil », bddel lma3loumat dyalek, w mn b3d « Enregistrer »."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Profil ».",
+        "ورك على « Modifier le profil »، بدل المعلومات ديالك، ومن بعد « Enregistrer »."
+      ]
+    }
+  },
+  {
+    "topic": "BECOME_SEMSAR",
+    "about": "become a verified agent (semsar)",
+    "button": "Vérification semsar",
+    "route": "/semsar-application",
+    "labels": {
+      "ENGLISH": "Agent verification",
+      "ARABIC": "توثيق السمسار",
+      "DARIJA": "Vérification semsar",
+      "DARIJA_ARABIC": "توثيق السمسار"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Profil », puis « Vérification semsar ».",
+        "Touchez « Commencer ma demande » et ajoutez les documents demandés.",
+        "Touchez « Envoyer la demande » : un administrateur la vérifie."
+      ],
+      "ENGLISH": [
+        "Open « Profil », then « Vérification semsar ».",
+        "Tap « Commencer ma demande » and add the documents asked for.",
+        "Tap « Envoyer la demande »: an administrator checks it."
+      ],
+      "ARABIC": [
+        "افتح « Profil » ثم « Vérification semsar ».",
+        "اضغط على « Commencer ma demande » وأضف الوثائق المطلوبة.",
+        "اضغط على « Envoyer la demande »: يراجعها أحد المشرفين."
+      ],
+      "DARIJA": [
+        "7ell « Profil », w mn b3d « Vérification semsar ».",
+        "Wrek 3la « Commencer ma demande » w zid lwra9 li mtloubin.",
+        "Wrek 3la « Envoyer la demande »: wa7d l’admin kaychoufha."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Profil » ومن بعد « Vérification semsar ».",
+        "ورك على « Commencer ma demande » وزيد الوراق المطلوبين.",
+        "ورك على « Envoyer la demande »: واحد المشرف كيشوفها."
+      ]
+    }
+  },
+  {
+    "topic": "PRO_SPACE",
+    "about": "agent space with prospects",
+    "button": "Espace pro",
+    "route": "/pro",
+    "access": "SEMSAR",
+    "labels": {
+      "ENGLISH": "Pro space",
+      "ARABIC": "الفضاء المهني",
+      "DARIJA": "Espace pro",
+      "DARIJA_ARABIC": "الفضاء المهني"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Profil », puis « Espace pro ».",
+        "Touchez « Prospect » pour ajouter un contact, puis changez son étape au fil du suivi."
+      ],
+      "ENGLISH": [
+        "Open « Profil », then « Espace pro ».",
+        "Tap « Prospect » to add a contact, then change their stage as you go."
+      ],
+      "ARABIC": [
+        "افتح « Profil » ثم « Espace pro ».",
+        "اضغط على « Prospect » لإضافة زبون، ثم غير مرحلته مع تقدم المتابعة."
+      ],
+      "DARIJA": [
+        "7ell « Profil », w mn b3d « Espace pro ».",
+        "Wrek 3la « Prospect » bach tzid klyan, w bddel lmer7ala dyalo m3a lwe9t."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Profil » ومن بعد « Espace pro ».",
+        "ورك على « Prospect » باش تزيد كليان، وبدل المرحلة ديالو مع الوقت."
+      ]
+    }
+  },
+  {
+    "topic": "SIGN_OUT",
+    "about": "sign out or see the session",
+    "button": "Mon profil",
+    "route": "/profile",
+    "labels": {
+      "ENGLISH": "My profile",
+      "ARABIC": "ملفي الشخصي",
+      "DARIJA": "L profil dyali",
+      "DARIJA_ARABIC": "البروفيل ديالي"
+    },
+    "steps": {
+      "FRENCH": [
+        "Ouvrez « Profil ».",
+        "Touchez « Se déconnecter » en bas de la page."
+      ],
+      "ENGLISH": [
+        "Open « Profil ».",
+        "Tap « Se déconnecter » at the bottom of the page."
+      ],
+      "ARABIC": [
+        "افتح « Profil ».",
+        "اضغط على « Se déconnecter » أسفل الصفحة."
+      ],
+      "DARIJA": [
+        "7ell « Profil ».",
+        "Wrek 3la « Se déconnecter » lta7t f la page."
+      ],
+      "DARIJA_ARABIC": [
+        "حل « Profil ».",
+        "ورك على « Se déconnecter » لتحت فالصفحة."
+      ]
+    }
+  }
 ]

@@ -126,32 +126,79 @@ class ChatIntegrationTests extends ChatTestBase {
     }
 
     @Test
-    void anEmptySearchIsSaidWithRealAlternatives() throws Exception {
-        listing("Hay Hassani", 33.5659, -7.6740, 4500, "APARTMENT", 2);
+    void anEmptySearchOffersOnlyChangesThatGiveListings() throws Exception {
+        String dearer = listing("Hay Hassani", 33.5659, -7.6740, 4500, "APARTMENT", 2);
         calls("search_listings",
                 "{\"place\": \"Hay Hassani\", \"maxPrice\": 1000, \"propertyType\": \"APARTMENT\"}");
         List<Event> events = ask("I want an apartment in Hay Hassani for 1000 DH");
         assertThat(only(events, "listings").path("total").asInt()).isZero();
+        assertThat(only(events, "started").path("language").asString()).isEqualTo("ENGLISH");
         assertThat(textOf(events)).startsWith("I found no listing like this in Hay Hassani.");
-        assertThat(only(events, "suggestions").path("suggestions").valueStream().map(JsonNode::asString))
-                .containsExactly("Budget jusqu’à 4500 DH");
+        assertThat(suggestionsIn(events)).containsExactly("Budget up to 4500 DH (1)");
 
-        // The buttons are in French, but the member still writes in English.
-        calls("search_listings", "{\"maxPrice\": 4500}");
-        events = eventsOf(create(member, "/chat/messages",
-                message("Je veux un budget jusqu’à 4500 DH").replace("{", "{\"suggested\":true,")).andReturn());
-        assertThat(only(events, "listings").path("total").asInt()).isEqualTo(1);
-        assertThat(model.received.getLast().getFirst().text()).contains("Answer only in English");
+        // A tap gives exactly what was counted, without the model, even after another search.
+        calls("search_listings", "{\"place\": \"Rabat\", \"newSearch\": true}");
+        ask("show me listings in Rabat");
+        model.received.clear();
+        assertThat(idsOf(only(ask("Budget up to 4500 DH (1)"), "listings"))).containsExactly(dearer);
+        assertThat(model.received).isEmpty();
     }
 
     @Test
-    void nothingIsOfferedWhenNoChangeHelps() throws Exception {
+    void aSearchAroundASchoolOffersAWiderAreaAndTheClosestDistrict() throws Exception {
+        String oasis = listing("Oasis", 33.5580, -7.6400, 2500, "STUDIO", 1);
+        // The small model only shows the place, or asks a question: the homes are searched anyway.
+        for (boolean onlyAsks : new boolean[] {false, true}) {
+            conversationId = null;
+            if (onlyAsks) {
+                says("شنو هي الميزانية ديالك؟");
+            } else {
+                calls("find_place", "{\"name\": \"EMSI Orangers\"}");
+            }
+            List<Event> events = ask("كانقلب على ضار حدا مدرسة emsi orangers");
+            assertThat(named(events, "places")).isEmpty();
+            assertThat(only(events, "started").path("language").asString()).isEqualTo("DARIJA_ARABIC");
+            assertThat(only(events, "listings").at("/criteria/place/name").asString()).isEqualTo("EMSI Les Orangers");
+            assertThat(only(events, "listings").at("/criteria/propertyType").isNull()).isTrue();
+            assertThat(textOf(events)).startsWith("ما لقيت حتى إعلان").doesNotContain("الميزانية");
+            List<String> suggestions = suggestionsIn(events);
+            assertThat(suggestions).containsExactly("حتى ل 5 كلم (1)", "ف Oasis (1)");
+            for (String suggestion : suggestions) {
+                assertThat(idsOf(only(ask(suggestion), "listings"))).containsExactly(oasis);
+            }
+        }
+    }
+
+    @Test
+    void whenNoSingleChangeHelpsTheRestOfTheApplicationIsOffered() throws Exception {
+        String far = listing("Agdal", "Rabat", 34.0000, -6.8500, 6000, "APARTMENT", 2);
+        calls("search_listings",
+                "{\"place\": \"Hay Hassani\", \"maxPrice\": 1000, \"propertyType\": \"STUDIO\"}");
+        List<Event> events = ask("un studio à Hay Hassani à 1000 DH");
+        assertThat(suggestionsIn(events)).containsExactly("Toutes les annonces (1)");
+        assertThat(idsOf(only(ask("Toutes les annonces (1)"), "listings"))).containsExactly(far);
+    }
+
+    @Test
+    void nothingIsOfferedWhenThereIsNoListing() throws Exception {
         calls("search_listings", "{\"place\": \"Hay Hassani\", \"maxPrice\": 1000}");
         List<Event> events = ask("quelque chose à Hay Hassani à 1000 DH");
         assertThat(named(events, "suggestions")).isEmpty();
-        assertThat(textOf(events)).isEqualTo(
-                "Je n’ai trouvé aucune annonce avec ces critères à Hay Hassani. "
-                        + "Essayez un autre quartier ou d’autres critères.");
+        assertThat(textOf(events)).isEqualTo("Je n’ai trouvé aucune annonce à Hay Hassani : "
+                + "il n’y en a aucune en ligne pour le moment.");
+    }
+
+    @Test
+    void theStepsAreInDarijaAndWhatIsManualIsSaid() throws Exception {
+        calls("explain_app", "{\"topic\": \"CREATE_COMMUNITY\"}");
+        List<Event> events = ask("كيفاش نقاد مجموعة؟");
+        assertThat(textOf(events)).startsWith("ها كيفاش:").contains("ختار مدينة");
+        assertThat(only(events, "screen").path("label").asString()).isEqualTo("قاد مجموعة");
+        assertThat(textOf(ask("supprime mon compte"))).contains("ne permet pas de supprimer un compte");
+    }
+
+    private static List<String> suggestionsIn(List<Event> events) {
+        return only(events, "suggestions").path("suggestions").valueStream().map(JsonNode::asString).toList();
     }
 
     @Test

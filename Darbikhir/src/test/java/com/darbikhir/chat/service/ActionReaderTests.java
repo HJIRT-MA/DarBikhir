@@ -22,6 +22,9 @@ class ActionReaderTests {
             je veux publier mon studio à Maârif                | PUBLISH_LISTING
             bghit nzid annonce                                 | PUBLISH_LISTING
             بغيت نحط إعلان ديال برطمة                          | PUBLISH_LISTING
+            bghit n9ddem 3ard b 2500 dh                        | MAKE_OFFER
+            je veux faire une offre de 3000 dh                 | MAKE_OFFER
+            بغيت نقدم عرض ديال 2500 درهم                       | MAKE_OFFER
             I want to list my apartment                        | PUBLISH_LISTING
             """)
     void ordersAreUnderstoodWithoutTheModel(String text, ActionType expected) {
@@ -33,8 +36,29 @@ class ActionReaderTests {
             "Comment créer une communauté ?", "كيفاش نقاد تجمع", "how do I publish a listing?",
             "كانقلب على ضار حدا مدرسة emsi orangers", "je cherche un studio à Maârif", "bghit chi bertma f Agdal",
             "montre mes annonces", "ajoute cette annonce à mes favoris", "bghit nzid had annonce",
-            "je veux rejoindre la communauté Agdal", "supprime ma publication", "bonjour"})
+            "je veux rejoindre la communauté Agdal", "supprime ma publication", "accepte l’offre",
+            "fais une contre-offre à 2800", "bonjour"})
     void questionsSearchesAndOtherActionsAreLeftToTheModel(String text) {
         assertThat(ActionReader.typeOf(text)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            supprime mon compte                                | manual.deleteAccount
+            بغيت نمسح الحساب ديالي                             | manual.deleteAccount
+            change mon mot de passe                            | manual.password
+            je veux payer le loyer                             | manual.payment
+            préviens-moi quand il y a un studio                | manual.alert
+            """)
+    void whatTheMemberDoesByHandIsSaid(String text, String expected) {
+        assertThat(ActionReader.manual(text)).contains(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "je peux payer 3000 dh pour un studio", "supprime ma publication", "supprime ce favori",
+            "écris un post : j’ai perdu mon mot de passe"})
+    void theRestIsNotManual(String text) {
+        assertThat(ActionReader.manual(text)).isEmpty();
     }
 }
