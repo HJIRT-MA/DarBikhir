@@ -399,6 +399,43 @@ void main() {
       expect(location(router), AppRoutes.conversation(dealConversationId));
     });
 
+    for (final isAccepted in [true, false]) {
+      testWidgets(
+          'a community ${isAccepted ? 'opens once it is created' : 'refused on the card does not open'}',
+          (tester) async {
+        repository
+          ..answers.add(_answer(const [PartAdded(_community)]))
+          ..outcome = DarAiOutcome(
+            text: isAccepted ? 'المجموعة تقادات.' : 'ما تقاد والو.',
+            openLabel: isAccepted ? 'حل المجموعة' : null,
+            route: isAccepted ? AppRoutes.communityPosts('casablanca') : null,
+          );
+        final router = await open(tester, profile: testProfile());
+        await ask(tester, 'نقاد تجمع');
+        // The three buttons are side by side.
+        expect(
+          tester.getCenter(find.text('بدل')).dy,
+          tester.getCenter(find.text('أكد')).dy,
+        );
+        final button = find.text(isAccepted ? 'أكد' : 'لغي');
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(repository.decisions.single.isAccepted, isAccepted);
+        if (!isAccepted) {
+          expect(location(router), AppRoutes.darAi);
+          return;
+        }
+        expect(location(router), AppRoutes.communityPosts('casablanca'));
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(location(router), AppRoutes.darAi);
+        expect(find.text('المجموعة تقادات.'), findsOneWidget);
+      });
+    }
+
     testWidgets('a refused or failed action changes nothing', (tester) async {
       repository
         ..answers.add(_answer([PartAdded(_contact())]))
@@ -472,7 +509,6 @@ void main() {
       expect(repository.decisions, isEmpty);
 
       await tapOn(tester, find.text('أكد'));
-      await tapOn(tester, find.text('حل المجموعة'));
       expect(location(router), '/community/casablanca');
     });
 

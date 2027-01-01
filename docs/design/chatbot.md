@@ -72,7 +72,7 @@ Déroulement :
 1. `ActionReader` reconnaît sans modèle les ordres les plus importants (créer une communauté, écrire une publication, publier une annonce) ; le modèle choisit l'outil pour les autres.
 2. `ActionDesk` demande ce qui manque, une question à la fois, et propose une valeur pour ce qui est facultatif.
 3. La carte montre tous les détails, avec Confirmer, Modifier et Annuler. Modifier crée une nouvelle carte et annule l'ancienne.
-4. Confirmer retire la carte de la mémoire **avant** d'agir : un second appui reçoit `404`. Le serveur exécute les détails qu'il a gardés, pas ceux que l'application enverrait.
+4. Confirmer retire la carte de la mémoire **avant** d'agir : un second appui reçoit `404`. Le serveur exécute les détails qu'il a gardés, pas ceux que l'application enverrait. Une communauté s'ouvre dès qu'elle est créée ; le bouton retour ramène à la conversation.
 5. `ActionRunner` appelle le service habituel, avec sa validation, ses droits et ses limites. En cas d'échec, la carte revient avec la raison et « Réessayer ».
 6. Seul le serveur annonce une réussite : `AnswerGuard` retire les phrases où le modèle prétend avoir agi.
 

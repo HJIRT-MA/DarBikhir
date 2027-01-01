@@ -21,6 +21,11 @@ class ActionReaderTests {
             bghit nkteb post f groupe casa                     | WRITE_POST
             je veux publier mon studio à Maârif                | PUBLISH_LISTING
             bghit nzid annonce                                 | PUBLISH_LISTING
+            publie un studio à Maârif à 3000 dh                | PUBLISH_LISTING
+            mets en location un appartement à Agdal            | PUBLISH_LISTING
+            bghit n7et bertma f Maarif b 3000 dh               | PUBLISH_LISTING
+            بغيت نحط برطمة فالمعاريف ب 3000 درهم               | PUBLISH_LISTING
+            publish a flat in Rabat for 4000                   | PUBLISH_LISTING
             بغيت نحط إعلان ديال برطمة                          | PUBLISH_LISTING
             bghit n9ddem 3ard b 2500 dh                        | MAKE_OFFER
             je veux faire une offre de 3000 dh                 | MAKE_OFFER
@@ -36,6 +41,7 @@ class ActionReaderTests {
             "Comment créer une communauté ?", "كيفاش نقاد تجمع", "how do I publish a listing?",
             "كانقلب على ضار حدا مدرسة emsi orangers", "je cherche un studio à Maârif", "bghit chi bertma f Agdal",
             "montre mes annonces", "ajoute cette annonce à mes favoris", "bghit nzid had annonce",
+            "je veux louer un studio à Maârif", "bghit nkri bertma f Agdal", "montre la liste des studios",
             "je veux rejoindre la communauté Agdal", "supprime ma publication", "accepte l’offre",
             "fais une contre-offre à 2800", "bonjour"})
     void questionsSearchesAndOtherActionsAreLeftToTheModel(String text) {

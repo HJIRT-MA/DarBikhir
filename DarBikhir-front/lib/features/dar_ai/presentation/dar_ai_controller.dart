@@ -62,7 +62,8 @@ class DarAiController extends ChangeNotifier {
   /// Called with the name of an action that the server confirmed, so that the other screens follow.
   final ValueChanged<String>? onActionDone;
 
-  /// Called when the member asked for a screen; only while the screen of DarAI is shown.
+  /// Called when the member asked for a screen or created a community; only while the
+  /// screen of DarAI is shown.
   ValueChanged<String>? onScreenRequested;
 
   /// Called when DarAI opens the map; only while its screen is shown.
@@ -219,6 +220,10 @@ class DarAiController extends ChangeNotifier {
         _notify();
       }
       if (isDraft) await _publish(done);
+      // A new community opens at once. The conversation waits behind it.
+      if (isAccepted && card.action == ConfirmationPart.createCommunity) {
+        if (outcome.route case final route?) onScreenRequested?.call(route);
+      }
     } on AppException catch (e) {
       _fail(card, e);
     } catch (_) {

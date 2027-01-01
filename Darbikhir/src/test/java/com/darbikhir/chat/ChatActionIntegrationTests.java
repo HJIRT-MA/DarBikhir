@@ -5,6 +5,8 @@ import com.darbikhir.chat.model.ChatModelException;
 import com.darbikhir.support.TestImages;
 import com.darbikhir.user.entity.UserStatus;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 
@@ -233,6 +235,16 @@ class ChatActionIntegrationTests extends ChatTestBase {
         upload(owner, "/listings/" + listing + "/images", TestImages.png(120, 80)).andExpect(status().isCreated());
         create(owner, "/listings/" + listing + "/publish", null).andExpect(status().isOk());
         read(VISITOR, "/listings/" + listing).andExpect(jsonPath("$.district").value("Maârif"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"publie un studio meublé à Maârif Casablanca à 3000 dh par mois, 35 m2",
+            "بغيت نحط ستوديو فالمعاريف ب 3000 درهم 35 متر"})
+    void whatTheSentenceSaysIsNotAskedAgain(String text) throws Exception {
+        JsonNode card = only(ask(owner, text), "confirmation");
+        assertThat(valueOf(card, "propertyType")).isEqualTo("STUDIO");
+        assertThat(valueOf(card, "price")).isEqualTo("3000");
+        assertThat(valueOf(card, "area")).isEqualTo("35");
     }
 
     @Test

@@ -51,6 +51,11 @@ class ActionReader {
                     + "|publish|post|list|add|create|advertise|rent out|put"
                     + "|nnecher|necher|npublier|n7et|7et|nzid|ndir|nkri|npublie"
                     + "|ننشر|نشر|انشر|أنشر|نحط|حط|نزيد|زيد|ندير|نكري|نبوبلي|إضافة|اضافة|أضف|اضف");
+    /** Nobody searches with these verbs: with them, "a studio" is enough, without "my" or "listing". */
+    private static final Pattern PUT_ONLINE = words(
+            "publier|publie|publiez|d[ée]poser|d[ée]pose|(?:mettre|mets) en (?:ligne|location)"
+                    + "|publish|advertise|rent out|list|nnecher|necher|npublier|npublie|n7et|7et|n7ett|7ett"
+                    + "|ننشر|نشر|انشر|أنشر|نحط|حط|نبوبلي");
     /** "This listing" is one on the screen, and "search" is not "publish". */
     private static final Pattern NOT_NEW = words(
             "cette|ces|celle|celle-ci|this|that|these|had|hadi|hado|dak|هاد|هادي|هذا|هذه|هادو|favoris?|favorites?|lfavoris|المفضلة"
@@ -78,6 +83,9 @@ class ActionReader {
             "manual.alert", Pattern.compile(
                     "(?iu)(?:alerte|pr[ée]viens[- ]moi|avertis[- ]moi|notify me when|alert me|let me know when"
                             + "|3lemni|nebbehni|نبهني|علمني ملي|تنبيه)"));
+    private static final Pattern AREA = Pattern.compile(
+            "(?<![\\p{L}\\p{N}.,])(\\d{1,5})\\s?(?:m²|m2|m\\^2|m[eè]tres? carr[ée]s?|square met(?:er|re)s?|sqm|متر مربع|متر)"
+                    + "(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern NAME = Pattern.compile(
             "(?:appel[ée]e?s?|nomm[ée]e?s?|qui s'appelle|s'appelle|intitul[ée]e?s?|du nom de|nom ?:|au nom de"
                     + "|called|named|name is|titled"
@@ -136,6 +144,10 @@ class ActionReader {
             return Optional.of(ActionType.CREATE_COMMUNITY);
         }
         if (PUBLISH.matcher(text).find() && LISTING.matcher(text).find() && !NOT_NEW.matcher(text).find()) {
+            return Optional.of(ActionType.PUBLISH_LISTING);
+        }
+        if (PUT_ONLINE.matcher(text).find() && MemberWords.speakOfAHome(text)
+                && !COMMUNITY.matcher(text).find() && !NOT_NEW.matcher(text).find()) {
             return Optional.of(ActionType.PUBLISH_LISTING);
         }
         return Optional.empty();
@@ -208,8 +220,13 @@ class ActionReader {
                 "(?iu)" + START + "(?:je|j'|veux|voudrais|mon|ma|mes|une?|annonces?|bghit|bghina|i|want|to|my|an?|listing"
                         + "|bien|logement|dyali|pour|l'annonce|en ligne|online"
                         + "|بغيت|بغينا|ديالي|إعلان|اعلان|أريد|اريد)" + END, " ").strip();
-        ListingSearchRequest understood = parser.parse(home, 0, 1);
+        Matcher area = AREA.matcher(home);
+        // The number of square metres is neither a price nor a number of rooms.
+        ListingSearchRequest understood = parser.parse(area.replaceAll(" "), 0, 1);
         ActionDraft draft = ActionDraft.of(ActionType.PUBLISH_LISTING);
+        if (area.reset().find()) {
+            draft = fill(draft, "area", area.group(1), jwt).orElse(draft);
+        }
         if (understood.propertyType() != null) {
             draft = draft.with("propertyType", understood.propertyType().name());
         }

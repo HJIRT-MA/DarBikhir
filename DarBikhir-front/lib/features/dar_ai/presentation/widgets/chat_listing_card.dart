@@ -58,6 +58,11 @@ class ChatListingCard extends StatelessWidget {
                         Text(
                           pin.title,
                           textDirection: sideOf(pin.title),
+                          // On the side of the other lines of the card.
+                          textAlign:
+                              Directionality.of(context) == TextDirection.rtl
+                                  ? TextAlign.right
+                                  : TextAlign.left,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(

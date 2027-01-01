@@ -147,6 +147,7 @@ class ConfirmationCard extends StatelessWidget {
   Widget _buildButtons() => Wrap(
         alignment: WrapAlignment.end,
         spacing: 8,
+        runSpacing: 4,
         children: [
           TextButton(
             onPressed: _isWaiting ? () => onDecide(false) : null,
@@ -154,6 +155,8 @@ class ConfirmationCard extends StatelessWidget {
           ),
           if (confirmation.isEditable)
             OutlinedButton(
+              // The theme makes this button as wide as the page.
+              style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
               onPressed: _isWaiting ? onEdit : null,
               child: Text(confirmation.label('edit')),
             ),

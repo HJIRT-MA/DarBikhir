@@ -173,7 +173,8 @@ class _CommunityPostsScreenState extends State<CommunityPostsScreen> {
               children: [
                 if (community.isBanned) ...[
                   const ErrorMessage(
-                    message: 'Vous êtes exclu de cette communauté : vous pouvez '
+                    message:
+                        'Vous êtes exclu de cette communauté : vous pouvez '
                         'la lire, mais plus y participer.',
                   ),
                   const SizedBox(height: 12),
@@ -181,27 +182,30 @@ class _CommunityPostsScreenState extends State<CommunityPostsScreen> {
                 Text(community.description),
                 const SizedBox(height: 8),
                 // On a small phone with large texts, the button goes under the count.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.people_outline_rounded, size: 18),
-                        const SizedBox(width: 6),
-                        Text(
-                          community.memberLabel,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    MembershipButton(
-                      community: community,
-                      onPressed: () => _toggleMembership(community),
-                    ),
-                  ],
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.people_outline_rounded, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            community.memberLabel,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                      MembershipButton(
+                        community: community,
+                        onPressed: () => _toggleMembership(community),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -213,8 +217,7 @@ class _CommunityPostsScreenState extends State<CommunityPostsScreen> {
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               children: [
-                for (final (index, rule)
-                    in community.rules.split('\n').indexed)
+                for (final (index, rule) in community.rules.split('\n').indexed)
                   if (rule.trim().isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
